@@ -93,6 +93,7 @@ html.no-webgl #field { background: radial-gradient(80% 70% at 65% 45%, #0b3a2b 0
 }
 .hud-label.flip-x { left: auto; right: 22px; }
 .hud-label.flip-y { top: auto; bottom: 18px; }
+.hud-over { margin-bottom: 2px; font-size: 12.5px; line-height: 1.4; color: var(--fg-2); }
 .hud-name { font-size: 15px; font-weight: 500; line-height: 1.35; letter-spacing: .01em; }
 .hud-sub { margin-top: 3px; font: 11px/1.4 var(--font-mono); color: var(--fg-3); letter-spacing: .04em; }
 .hud-act { margin-top: 8px; font: 500 11px var(--font-mono); color: var(--jade-300); letter-spacing: .06em; text-transform: uppercase; }

@@ -9,6 +9,14 @@ export const worldToGeo = (x, y) => [y + LAT0, x / KX + LON0];
 
 export const FORM = { NEBULA: 0, MAP: 1, STREAM: 2, SEA: 3 };
 const HI_W = 2048;
+const FOV = 0.62;
+// On the map the pointer's lens is sized on screen, so it looks the same however close the camera is:
+// its reach, lift and push in CSS pixels (what it measured at the full-Japan view).
+const LENS_R_PX = 20, LENS_LIFT_PX = 26, LENS_PUSH_PX = 3.5;
+// The map's slow breathing, in CSS pixels: a shimmer at every zoom, never lights swimming when the camera is close.
+const WOBBLE_PX = 1.2;
+// A light counts as under the pointer within this many pixels of where it is drawn.
+export const PICK_PX = 18;
 
 // ------------------------------------------------------------------------------------------------ math
 const ident = () => { const m = new Float32Array(16); m[0] = m[5] = m[10] = m[15] = 1; return m; };
@@ -60,14 +68,26 @@ layout(location = 0) in vec2 aGeo;
 layout(location = 1) in float aMuni;
 uniform mat4 uPV;
 uniform vec2 uOff;
-uniform float uTime, uMotion, uProg, uStagger, uCount, uSize, uDpr, uGain, uHiOn, uPulse, uAlarm, uIntro;
+uniform float uTime, uMotion, uProg, uStagger, uCount, uSize, uDpr, uGain, uHiOn, uPulse, uAlarm, uIntro, uWobble;
+uniform float uPx;         // world units per CSS pixel at the camera's distance: effects sized on screen
 uniform int uFrom, uTo;
 uniform vec3 uMouse;
+uniform vec3 uLens;        // the pointer's lens in world units for this zoom: reach², lift, push
+uniform vec2 uSel;         // the light the pointer has picked (vertex id) and how lit it is
 uniform vec4 uFocus;
 uniform sampler2D uHi;
 out vec3 vCol;
 
-float h1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+// Each light's three random numbers come from an integer hash of its index: the same on every GPU. (The usual
+// fract(sin(n)) hash loses its precision on real GPUs for indexes this large, and thousands of lights then share
+// the same numbers: on the river they travel together as visible threads.)
+uint hashU(uint x) {
+  x ^= x >> 16; x *= 0x7feb352du;
+  x ^= x >> 15; x *= 0x846ca68bu;
+  x ^= x >> 16;
+  return x;
+}
+float rnd(uint x) { return float(hashU(x) >> 8) * (1.0 / 16777216.0); }
 
 vec3 formation(int f, vec2 g, float cell, vec3 r, float t) {
   if (f == 1) return vec3(g, 0.0);
@@ -99,7 +119,8 @@ void main() {
   float id = float(gl_VertexID);
   // a fixed permutation spreads any prefix of the points evenly over the sea's grid
   float cell = float((gl_VertexID * 7919) % int(uCount));
-  vec3 r = vec3(h1(id + 0.5), h1(id + 17.13), h1(id + 31.71));
+  uint uid = uint(gl_VertexID) * 3u;
+  vec3 r = vec3(rnd(uid), rnd(uid + 1u), rnd(uid + 2u));
   float t = uTime * uMotion;
   vec3 a = formation(uFrom, aGeo, cell, r, t);
   vec3 b = formation(uTo, aGeo, cell, r, t);
@@ -111,20 +132,22 @@ void main() {
   pos.xy += moving * vec2(sin(id * 0.37 + t), cos(id * 0.41 + t)) * (0.6 + r.z);
 
   float onMap = (uTo == 1 ? p : 0.0) + (uFrom == 1 ? 1.0 - p : 0.0);
-  pos.z += onMap * (sin(pos.x * 1.7 + t * 0.6 + r.x * 6.28) + sin(pos.y * 1.3 - t * 0.5 + r.z * 6.28)) * 0.035;
+  pos.z += onMap * (sin(pos.x * 1.7 + t * 0.6 + r.x * 6.28) + sin(pos.y * 1.3 - t * 0.5 + r.z * 6.28)) * uWobble;
 
   vec2 dm = pos.xy - uMouse.xy;
   float md2 = dot(dm, dm);
-  float lens = uMouse.z * exp(-md2 / 0.30);
+  float lens = uMouse.z * exp(-md2 / uLens.x);
   float ripple = uMouse.z * float(uTo == 3) * sin(sqrt(md2) * 3.2 - uTime * 3.0) * exp(-md2 / 18.0) * 0.35;
-  pos.z += (lens * 0.75 + ripple) * uMotion;
-  pos.xy += normalize(dm + 1e-5) * lens * 0.10 * uMotion;
+  pos.z += (lens * uLens.y + ripple) * uMotion;
+  pos.xy += normalize(dm + 1e-5) * lens * uLens.z * uMotion;
 
   vec4 hi = texelFetch(uHi, ivec2(int(aMuni + 0.5), 0), 0) * onMap;
   float hiAmt = max(max(hi.r, hi.g), hi.b);
   float fd = length(pos.xy - uFocus.xy);
-  float ring = uFocus.w * exp(-pow((fd - uPulse * 0.16) * 30.0, 2.0)) * max(0.0, 1.0 - uPulse / 2.6) * onMap * 0.6;
-  float near = uFocus.w * exp(-fd * fd / 0.0009) * onMap;
+  // the answer's pulse: a ring out to about 125 px and a 10 px glow, whatever the zoom
+  float ring = uFocus.w * exp(-pow((fd - uPulse * 48.0 * uPx) / (7.0 * uPx), 2.0)) * max(0.0, 1.0 - uPulse / 2.6) * onMap * 0.6;
+  float near = uFocus.w * exp(-fd * fd / pow(10.0 * uPx, 2.0)) * onMap;
+  float sel = uSel.y * (1.0 - step(0.5, abs(id - uSel.x))) * onMap;
 
   vec4 clip = uPV * vec4(pos, 1.0);
   clip.xy += uOff * clip.w;
@@ -138,11 +161,12 @@ void main() {
   col += hi.b * vec3(1.00, 0.30, 0.22) * 1.45;
   col += (ring * 1.2 + near * 1.1) * vec3(0.75, 1.0, 0.88);
   col += lens * vec3(0.35, 0.95, 0.70) * 0.9;
+  col += sel * vec3(0.62, 1.0, 0.86) * 1.7;
   col = mix(col, vec3(dot(col, vec3(0.33)) * 1.6, col.g * 0.25, col.b * 0.2), uAlarm * 0.85);
   col *= uGain * uIntro;
   vCol = col;
   float zf = pow(20.0 / max(clip.w, 0.5), 0.55);          // points grow slowly as the camera comes closer
-  float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2) * zf;
+  float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2 + sel * 2.4) * zf;
   gl_PointSize = clamp(size * uDpr, 1.0, 12.0 * uDpr);
 }`;
 
@@ -178,6 +202,8 @@ export class Field extends EventTarget {
     this.focus = null; this.focusStr = 0; this.focusT = 0;
     this.alarm = 0;
     this.mouse = { x: 0, y: 0, on: false, wx: 0, wy: 0, str: 0 };
+    this.lens = { r2: 0.30, lift: 0.75, push: 0.10 };
+    this.sel = -1; this.selStr = 0;
     this.scene = null;
     this.frameTimes = [];
     this.gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, premultipliedAlpha: false, powerPreference: "high-performance" });
@@ -203,7 +229,7 @@ export class Field extends EventTarget {
     this.prog = prog;
     this.u = {};
     for (const n of ["uPV", "uOff", "uTime", "uMotion", "uProg", "uStagger", "uCount", "uSize", "uDpr", "uGain", "uHiOn", "uPulse",
-      "uAlarm", "uIntro", "uFrom", "uTo", "uMouse", "uFocus", "uHi"]) this.u[n] = gl.getUniformLocation(prog, n);
+      "uAlarm", "uIntro", "uWobble", "uPx", "uFrom", "uTo", "uMouse", "uLens", "uSel", "uFocus", "uHi"]) this.u[n] = gl.getUniformLocation(prog, n);
     this.vao = gl.createVertexArray();
     this.hiTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.hiTex);
@@ -217,7 +243,9 @@ export class Field extends EventTarget {
   resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, innerWidth < 760 ? 2 : 1.75);
     this.dpr = dpr;
-    this.W = innerWidth; this.H = innerHeight;
+    // the canvas's own box (100lvh can be taller than innerHeight on phones), so pointer, pins and picks line up
+    const box = this.canvas.getBoundingClientRect();
+    this.W = box.width || innerWidth; this.H = box.height || innerHeight;
     this.canvas.width = Math.round(this.W * dpr); this.canvas.height = Math.round(this.H * dpr);
     this.aspect = this.W / this.H;
     this.fitCache = new Map();
@@ -280,25 +308,6 @@ export class Field extends EventTarget {
       list.push(i);
     }
     this.grid = grid; this.cell = cell;
-  }
-
-  nearest(wx, wy, maxDist = 0.5) {
-    const c = this.cell, cx = Math.floor(wx / c), cy = Math.floor(wy / c);
-    let best = -1, bd = maxDist * maxDist;
-    const reach = Math.ceil(maxDist / c);
-    for (let r = 0; r <= reach; r++) {
-      for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-        const list = this.grid.get((cx + dx) * 100003 + (cy + dy));
-        if (!list) continue;
-        for (const i of list) {
-          const ddx = this.geo[2 * i] - wx, ddy = this.geo[2 * i + 1] - wy, d = ddx * ddx + ddy * ddy;
-          if (d < bd) { bd = d; best = i; }
-        }
-      }
-      if (best >= 0 && r >= 1 && (r * c) * (r * c) > bd) break;
-    }
-    return best;
   }
 
   // ---------------------------------------------------------------- scenes and camera
@@ -421,13 +430,81 @@ export class Field extends EventTarget {
   // ---------------------------------------------------------------- interaction
   setPointer(x, y, on) { this.mouse.x = x; this.mouse.y = y; this.mouse.on = on; }
 
-  pick(x, y) {
-    if (!this.ready || this.form.to !== FORM.MAP) return null;
+  // world units per CSS pixel at the depth of a point on the map
+  unitsPerPx(wx, wy) {
+    const P = this.PV;
+    const w = P ? P[3] * wx + P[7] * wy + P[15] : this.cam.dist;
+    return (2 * Math.tan(FOV / 2) * Math.max(w, 0.05)) / this.H;
+  }
+
+  toScreen(x, y, z) {
+    const P = this.PV;
+    const cw = P[3] * x + P[7] * y + P[11] * z + P[15];
+    if (cw <= 0.01) return null;
+    const nx = (P[0] * x + P[4] * y + P[8] * z + P[12]) / cw + this.cam.offX;
+    const ny = (P[1] * x + P[5] * y + P[9] * z + P[13]) / cw + this.cam.offY;
+    return { x: (nx + 1) / 2 * this.W, y: (1 - ny) / 2 * this.H };
+  }
+
+  // where light i is drawn with the lens centred on (cx, cy) at strength str: the shader's displacement, on the CPU
+  lensedScreen(i, cx, cy, str) {
+    const L = this.lens, mo = this.motion;
+    const gx = this.geo[2 * i], gy = this.geo[2 * i + 1];
+    const dx = gx - cx + 1e-5, dy = gy - cy + 1e-5, n = Math.hypot(dx, dy);
+    const lens = str * mo * Math.exp(-((gx - cx) ** 2 + (gy - cy) ** 2) / L.r2);
+    return this.toScreen(gx + (dx / n) * lens * L.push * mo, gy + (dy / n) * lens * L.push * mo, lens * L.lift * mo);
+  }
+
+  // where light i is drawn right now
+  litScreen(i) {
+    if (!this.PV || i < 0) return null;
+    const m = this.mouse;
+    return this.lensedScreen(i, m.wx, m.wy, m.str);
+  }
+
+  // where light i settles once the lens has caught up with a pointer resting at (x, y)
+  steadyScreen(i, x, y) {
+    if (!this.PV || i < 0) return null;
+    const w = this.unproject(x, y);
+    return w ? this.lensedScreen(i, w[0], w[1], 1) : null;
+  }
+
+  // The drawn light nearest to (x, y) on screen. With `steady`, the lights are taken where they settle under a
+  // pointer resting there (a mouse); without, where they are drawn now (a tap, which has no lens yet).
+  pick(x, y, { steady = true } = {}) {
+    const f = this.form;
+    if (!this.ready || !this.PV || f.to !== FORM.MAP || f.prog < 1) return null;
     const w = this.unproject(x, y);
     if (!w) return null;
-    const i = this.nearest(w[0], w[1], Math.max(0.03, this.cam.dist * 0.012));
-    if (i < 0) return null;
-    return { i, lat: this.lat[i], lon: this.lon[i], muni: this.munis[this.muniOf[i]] };
+    const m = this.mouse;
+    const cx = steady ? w[0] : m.wx, cy = steady ? w[1] : m.wy, str = steady ? 1 : m.str;
+    // a lifted light can be drawn well away from where it rests: search that far around the pointer
+    const reach = (PICK_PX + LENS_LIFT_PX * 1.6 + LENS_PUSH_PX + 8) * this.unitsPerPx(w[0], w[1]);
+    const c = this.cell, r2 = reach * reach;
+    const gx0 = Math.floor((w[0] - reach) / c), gx1 = Math.floor((w[0] + reach) / c);
+    const gy0 = Math.floor((w[1] - reach) / c), gy1 = Math.floor((w[1] + reach) / c);
+    let best = -1, bd = PICK_PX * PICK_PX, bs = null;
+    for (let gx = gx0; gx <= gx1; gx++) for (let gy = gy0; gy <= gy1; gy++) {
+      const list = this.grid.get(gx * 100003 + gy);
+      if (!list) continue;
+      for (const i of list) {
+        if (i >= this.drawCount) continue;                       // only lights that are drawn
+        const ex = this.geo[2 * i] - w[0], ey = this.geo[2 * i + 1] - w[1];
+        if (ex * ex + ey * ey > r2) continue;
+        const s = this.lensedScreen(i, cx, cy, str);
+        if (!s) continue;
+        const d = (s.x - x) ** 2 + (s.y - y) ** 2;
+        if (d < bd) { bd = d; best = i; bs = s; }
+      }
+    }
+    if (best < 0) return null;
+    return { i: best, lat: this.lat[best], lon: this.lon[best], muni: this.munis[this.muniOf[best]], x: bs.x, y: bs.y };
+  }
+
+  // the light the pointer has picked glows; -1 lets it go
+  select(i) {
+    if (i === this.sel) return;
+    if (i >= 0) { this.sel = i; this.selStr = 0; this.selOff = false; } else this.selOff = true;
   }
 
   muniIndexes(code) {
@@ -523,6 +600,17 @@ export class Field extends EventTarget {
       if (w) { m.wx = damp(m.wx, w[0], 14, dt); m.wy = damp(m.wy, w[1], 14, dt); }
     }
     m.str = damp(m.str, m.on ? 1 : 0, 5, dt);
+    // the lens: on the map it is sized on screen; on the river and the sea it keeps its world size
+    const mapness = (f.to === FORM.MAP ? f.prog : 0) + (f.from === FORM.MAP ? 1 - f.prog : 0);
+    const upp = this.unitsPerPx(m.wx, m.wy), toward = (a, b) => a + (b - a) * mapness;
+    this.lens.r2 = toward(0.30, (LENS_R_PX * upp) ** 2);
+    this.lens.lift = toward(0.75, LENS_LIFT_PX * upp);
+    this.lens.push = toward(0.10, LENS_PUSH_PX * upp);
+    // the picked light brightens quickly, and fades when it is let go
+    if (this.selOff) {
+      this.selStr = damp(this.selStr, 0, 9, dt);
+      if (this.selStr < 0.01) { this.sel = -1; this.selStr = 0; this.selOff = false; }
+    } else if (this.sel >= 0) this.selStr = damp(this.selStr, 1, 12, dt);
 
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0.008, 0.031, 0.027, 1);
@@ -546,6 +634,11 @@ export class Field extends EventTarget {
       gl.uniform1f(u.uIntro, this.intro);
       gl.uniform1i(u.uFrom, f.from); gl.uniform1i(u.uTo, f.to);
       gl.uniform3f(u.uMouse, m.wx, m.wy, m.str * (this.motion ? 1 : 0));
+      gl.uniform3f(u.uLens, this.lens.r2, this.lens.lift, this.lens.push);
+      gl.uniform2f(u.uSel, this.sel, this.selStr);
+      const px = (2 * Math.tan(FOV / 2) * c.dist) / this.H;
+      gl.uniform1f(u.uPx, px);
+      gl.uniform1f(u.uWobble, WOBBLE_PX * px);
       const fp = this.focus;
       gl.uniform4f(u.uFocus, fp ? fp[0] : 0, fp ? fp[1] : 0, 0, fp ? 1 : 0);
       gl.uniform1f(u.uPulse, fp ? ((this.time - this.focusT) % 2.6) : 0);
