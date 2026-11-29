@@ -61,4 +61,6 @@ sumi/                  Sumiの紹介ページ（Google Playベータテストの
 sumi/beta/             Sumiのページの申し込み欄へ転送
 sumi/privacy/          Sumiのプライバシーポリシー
 original/              サイトの最初のバージョン
+jaden/                 JADEN のページ。本物のエンジンがブラウザ（Pyodide）で動き、データも同梱
+jaden/tools/           JADEN のリポジトリから jaden/py と jaden/data を作り直すスクリプト
 ```

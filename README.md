@@ -61,4 +61,6 @@ sumi/                  Sumi's product page, with its Google Play beta sign-up
 sumi/beta/             redirects to the sign-up on Sumi's page
 sumi/privacy/          Sumi's privacy policy
 original/              the first version of the site
+jaden/                 JADEN's page: the real engine running in the browser (Pyodide), with its data
+jaden/tools/           rebuilds jaden/py and jaden/data from a JADEN checkout
 ```

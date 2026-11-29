@@ -1,0 +1,578 @@
+// The field: every registered town in Japan (191,100 points from MLIT's town list) drawn with WebGL2.
+// The same points re-form for each part of the page: a nebula that condenses into Japan, a river for
+// "how it works", a sea for the evidence. Results light up the municipalities JADEN names: jade when it is
+// sure, amber when several places remain, cinnabar when nothing matches.
+
+const LON0 = 137.2, LAT0 = 36.6, KX = Math.cos(36.6 * Math.PI / 180);
+export const geoToWorld = (lat, lon) => [(lon - LON0) * KX, lat - LAT0];
+export const worldToGeo = (x, y) => [y + LAT0, x / KX + LON0];
+
+export const FORM = { NEBULA: 0, MAP: 1, STREAM: 2, SEA: 3 };
+const HI_W = 2048;
+
+// ------------------------------------------------------------------------------------------------ math
+const ident = () => { const m = new Float32Array(16); m[0] = m[5] = m[10] = m[15] = 1; return m; };
+function mul(a, b) {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+    o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+  }
+  return o;
+}
+function perspective(fovy, aspect, near, far) {
+  const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+  return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+}
+const translate = (x, y, z) => { const m = ident(); m[12] = x; m[13] = y; m[14] = z; return m; };
+const rotX = (a) => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); };
+const rotZ = (a) => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); };
+function invert(a) {
+  const [a00, a01, a02, a03, a10, a11, a12, a13, a20, a21, a22, a23, a30, a31, a32, a33] = a;
+  const b00 = a00 * a11 - a01 * a10, b01 = a00 * a12 - a02 * a10, b02 = a00 * a13 - a03 * a10, b03 = a01 * a12 - a02 * a11;
+  const b04 = a01 * a13 - a03 * a11, b05 = a02 * a13 - a03 * a12, b06 = a20 * a31 - a21 * a30, b07 = a20 * a32 - a22 * a30;
+  const b08 = a20 * a33 - a23 * a30, b09 = a21 * a32 - a22 * a31, b10 = a21 * a33 - a23 * a31, b11 = a22 * a33 - a23 * a32;
+  let det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+  if (!det) return null;
+  det = 1 / det;
+  return new Float32Array([
+    (a11 * b11 - a12 * b10 + a13 * b09) * det, (a02 * b10 - a01 * b11 - a03 * b09) * det, (a31 * b05 - a32 * b04 + a33 * b03) * det, (a22 * b04 - a21 * b05 - a23 * b03) * det,
+    (a12 * b08 - a10 * b11 - a13 * b07) * det, (a00 * b11 - a02 * b08 + a03 * b07) * det, (a32 * b02 - a30 * b05 - a33 * b01) * det, (a20 * b05 - a22 * b02 + a23 * b01) * det,
+    (a10 * b10 - a11 * b08 + a13 * b06) * det, (a01 * b08 - a00 * b10 - a03 * b06) * det, (a30 * b04 - a31 * b02 + a33 * b00) * det, (a21 * b02 - a20 * b04 - a23 * b00) * det,
+    (a11 * b07 - a10 * b09 - a12 * b06) * det, (a00 * b09 - a01 * b07 + a02 * b06) * det, (a31 * b01 - a30 * b03 - a32 * b00) * det, (a20 * b03 - a21 * b01 + a22 * b00) * det,
+  ]);
+}
+const xform = (m, x, y, z, w) => [
+  m[0] * x + m[4] * y + m[8] * z + m[12] * w, m[1] * x + m[5] * y + m[9] * z + m[13] * w,
+  m[2] * x + m[6] * y + m[10] * z + m[14] * w, m[3] * x + m[7] * y + m[11] * z + m[15] * w,
+];
+const damp = (cur, tgt, k, dt) => cur + (tgt - cur) * (1 - Math.exp(-k * dt));
+function dampAngle(cur, tgt, k, dt) {
+  let d = tgt - cur;
+  while (d > Math.PI) d -= 2 * Math.PI;
+  while (d < -Math.PI) d += 2 * Math.PI;
+  return cur + d * (1 - Math.exp(-k * dt));
+}
+
+// ------------------------------------------------------------------------------------------------ shaders
+const VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec2 aGeo;
+layout(location = 1) in float aMuni;
+uniform mat4 uPV;
+uniform vec2 uOff;
+uniform float uTime, uMotion, uProg, uStagger, uCount, uSize, uDpr, uGain, uHiOn, uPulse, uAlarm, uIntro;
+uniform int uFrom, uTo;
+uniform vec3 uMouse;
+uniform vec4 uFocus;
+uniform sampler2D uHi;
+out vec3 vCol;
+
+float h1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+
+vec3 formation(int f, vec2 g, float cell, vec3 r, float t) {
+  if (f == 1) return vec3(g, 0.0);
+  if (f == 0) {
+    vec3 d = normalize(r - 0.5 + 1e-4);
+    float rad = 6.0 + 10.0 * pow(r.z, 0.65);
+    float a = t * 0.045 + r.y * 0.4;
+    d.xy = mat2(cos(a), sin(a), -sin(a), cos(a)) * d.xy;
+    return d * rad * vec3(1.25, 1.0, 0.7) + vec3(0.0, 1.5, -2.0);
+  }
+  if (f == 2) {
+    float s = fract(r.x + t * (0.010 + 0.018 * r.y));
+    float band = r.z - 0.5;
+    float x = (s - 0.5) * 46.0;
+    float y = sin(s * 7.0 + t * 0.22 + band * 1.6) * 2.4 + band * 3.4 + sin(s * 19.0 + r.y * 6.0) * 0.18;
+    float z = cos(s * 5.0 + band * 4.0 + t * 0.18) * 1.7 + (r.y - 0.5) * 1.2;
+    return vec3(x, y, z);
+  }
+  float cols = 640.0;
+  float rows = ceil(uCount / cols);
+  float i = mod(cell, cols), j = floor(cell / cols);
+  float x = (i / cols - 0.5) * 46.0 + (r.x - 0.5) * 0.05;
+  float y = (j / rows - 0.5) * 34.0;
+  float z = sin(x * 0.32 + t * 0.55) * cos(y * 0.27 + t * 0.38) * 0.75 + sin(length(vec2(x, y + 8.0)) * 0.45 - t * 0.7) * 0.35;
+  return vec3(x, y, z);
+}
+
+void main() {
+  float id = float(gl_VertexID);
+  // a fixed permutation spreads any prefix of the points evenly over the sea's grid
+  float cell = float((gl_VertexID * 7919) % int(uCount));
+  vec3 r = vec3(h1(id + 0.5), h1(id + 17.13), h1(id + 31.71));
+  float t = uTime * uMotion;
+  vec3 a = formation(uFrom, aGeo, cell, r, t);
+  vec3 b = formation(uTo, aGeo, cell, r, t);
+  float p = clamp(uProg * (1.0 + uStagger) - r.y * uStagger, 0.0, 1.0);
+  p = p * p * (3.0 - 2.0 * p);
+  vec3 pos = mix(a, b, p);
+  float moving = float(uFrom != uTo) * sin(3.14159 * p);
+  pos.z += moving * (1.2 + 3.5 * r.x);
+  pos.xy += moving * vec2(sin(id * 0.37 + t), cos(id * 0.41 + t)) * (0.6 + r.z);
+
+  float onMap = (uTo == 1 ? p : 0.0) + (uFrom == 1 ? 1.0 - p : 0.0);
+  pos.z += onMap * (sin(pos.x * 1.7 + t * 0.6 + r.x * 6.28) + sin(pos.y * 1.3 - t * 0.5 + r.z * 6.28)) * 0.035;
+
+  vec2 dm = pos.xy - uMouse.xy;
+  float md2 = dot(dm, dm);
+  float lens = uMouse.z * exp(-md2 / 0.30);
+  float ripple = uMouse.z * float(uTo == 3) * sin(sqrt(md2) * 3.2 - uTime * 3.0) * exp(-md2 / 18.0) * 0.35;
+  pos.z += (lens * 0.75 + ripple) * uMotion;
+  pos.xy += normalize(dm + 1e-5) * lens * 0.10 * uMotion;
+
+  vec4 hi = texelFetch(uHi, ivec2(int(aMuni + 0.5), 0), 0) * onMap;
+  float hiAmt = max(max(hi.r, hi.g), hi.b);
+  float fd = length(pos.xy - uFocus.xy);
+  float ring = uFocus.w * exp(-pow((fd - uPulse * 0.16) * 30.0, 2.0)) * max(0.0, 1.0 - uPulse / 2.6) * onMap * 0.6;
+  float near = uFocus.w * exp(-fd * fd / 0.0009) * onMap;
+
+  vec4 clip = uPV * vec4(pos, 1.0);
+  clip.xy += uOff * clip.w;
+  gl_Position = clip;
+
+  float tw = 0.72 + 0.28 * sin(t * (0.5 + r.z * 2.2) + r.x * 40.0);
+  float base = mix(0.42, 0.16, uHiOn * onMap) * tw;
+  vec3 col = mix(vec3(0.05, 0.42, 0.29), vec3(0.42, 1.0, 0.77), r.z * r.z) * base;
+  col += hi.r * vec3(0.30, 1.00, 0.72) * 1.35;
+  col += hi.g * vec3(1.00, 0.62, 0.18) * 1.45;
+  col += hi.b * vec3(1.00, 0.30, 0.22) * 1.45;
+  col += (ring * 1.2 + near * 1.1) * vec3(0.75, 1.0, 0.88);
+  col += lens * vec3(0.35, 0.95, 0.70) * 0.9;
+  col = mix(col, vec3(dot(col, vec3(0.33)) * 1.6, col.g * 0.25, col.b * 0.2), uAlarm * 0.85);
+  col *= uGain * uIntro;
+  vCol = col;
+  float zf = pow(20.0 / max(clip.w, 0.5), 0.55);          // points grow slowly as the camera comes closer
+  float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2) * zf;
+  gl_PointSize = clamp(size * uDpr, 1.0, 12.0 * uDpr);
+}`;
+
+const FS = `#version 300 es
+precision mediump float;
+in vec3 vCol;
+out vec4 o;
+void main() {
+  vec2 c = gl_PointCoord * 2.0 - 1.0;
+  float d = dot(c, c);
+  if (d > 1.0) discard;
+  o = vec4(vCol * exp(-d * 2.6), 1.0);
+}`;
+
+// ------------------------------------------------------------------------------------------------ field
+export class Field extends EventTarget {
+  constructor(canvas, { reducedMotion = false } = {}) {
+    super();
+    this.canvas = canvas;
+    this.motion = reducedMotion ? 0 : 1;
+    this.ready = false;
+    this.count = 0;
+    this.drawCount = 0;
+    this.time = 0;
+    this.form = { from: FORM.NEBULA, to: FORM.NEBULA, prog: 1, start: 0, dur: 1, stagger: 0.6, next: null };
+    this.cam = { tx: 0, ty: 1.5, dist: 40, pitch: 0.5, yaw: 0, offX: 0, offY: 0 };
+    this.camTgt = { ...this.cam };
+    this.gain = 1; this.gainTgt = 1;
+    this.intro = 0;
+    this.hiOn = 0; this.hiOnTgt = 0;
+    this.hiCur = new Float32Array(HI_W * 4); this.hiTgt = new Float32Array(HI_W * 4); this.hiBytes = new Uint8Array(HI_W * 4);
+    this.hiDirty = true;
+    this.focus = null; this.focusStr = 0; this.focusT = 0;
+    this.alarm = 0;
+    this.mouse = { x: 0, y: 0, on: false, wx: 0, wy: 0, str: 0 };
+    this.scene = null;
+    this.frameTimes = [];
+    this.gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, premultipliedAlpha: false, powerPreference: "high-performance" });
+    if (!this.gl) throw new Error("no webgl2");
+    canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.lost = true; });
+    canvas.addEventListener("webglcontextrestored", () => { this.lost = false; this.initGL(); if (this.geo) this.upload(); });
+    this.initGL();
+    this.resize();
+    addEventListener("resize", () => this.resize());
+  }
+
+  initGL() {
+    const gl = this.gl;
+    const sh = (type, src) => {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      return s;
+    };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    this.prog = prog;
+    this.u = {};
+    for (const n of ["uPV", "uOff", "uTime", "uMotion", "uProg", "uStagger", "uCount", "uSize", "uDpr", "uGain", "uHiOn", "uPulse",
+      "uAlarm", "uIntro", "uFrom", "uTo", "uMouse", "uFocus", "uHi"]) this.u[n] = gl.getUniformLocation(prog, n);
+    this.vao = gl.createVertexArray();
+    this.hiTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.hiTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, HI_W, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.hiBytes);
+    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.hiDirty = true;
+  }
+
+  resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, innerWidth < 760 ? 2 : 1.75);
+    this.dpr = dpr;
+    this.W = innerWidth; this.H = innerHeight;
+    this.canvas.width = Math.round(this.W * dpr); this.canvas.height = Math.round(this.H * dpr);
+    this.aspect = this.W / this.H;
+    this.fitCache = new Map();
+  }
+
+  // ---------------------------------------------------------------- data
+  async load(url) {
+    const data = await (await fetch(url)).json();
+    const { munis, points, quant } = data;
+    const n = points.length / 2;
+    const order = new Uint32Array(n);
+    for (let i = 0; i < n; i++) order[i] = i;
+    let seed = 20261129;                                     // fixed shuffle: any prefix is an even sample
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = order[i]; order[i] = order[j]; order[j] = t; }
+    const lat = new Float32Array(n), lon = new Float32Array(n), mu = new Float32Array(n);
+    let k = 0, a = 0, b = 0;
+    for (let m = 0; m < munis.length; m++) {
+      for (let j = 0; j < munis[m][7]; j++, k++) {
+        a += points[2 * k]; b += points[2 * k + 1];
+        const o = order[k];
+        lon[o] = a * quant; lat[o] = b * quant; mu[o] = m;
+      }
+    }
+    this.lat = lat; this.lon = lon; this.muniOf = mu;
+    this.geo = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) { const w = geoToWorld(lat[i], lon[i]); this.geo[2 * i] = w[0]; this.geo[2 * i + 1] = w[1]; }
+    this.count = n;
+    this.drawCount = n;
+    this.munis = munis.map((m, i) => ({ i, code: m[0], pref: m[1], name: m[2], romaji: m[3], prefRomaji: m[4], lat: m[5], lon: m[6], count: m[7], parent: m[8], type: m[9] }));
+    this.byCode = new Map(this.munis.map((m) => [m.code, m]));
+    this.children = new Map();
+    for (const m of this.munis) if (m.parent >= 0) {
+      if (!this.children.has(m.parent)) this.children.set(m.parent, []);
+      this.children.get(m.parent).push(m.i);
+    }
+    this.buildGrid();
+    this.upload();
+    this.fitCache = new Map();
+    this.ready = true;
+    this.dispatchEvent(new Event("ready"));
+  }
+
+  upload() {
+    const gl = this.gl;
+    gl.bindVertexArray(this.vao);
+    const g = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, g); gl.bufferData(gl.ARRAY_BUFFER, this.geo, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const m = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, m); gl.bufferData(gl.ARRAY_BUFFER, this.muniOf, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+  }
+
+  buildGrid() {
+    const cell = 0.06, grid = new Map();
+    for (let i = 0; i < this.count; i++) {
+      const key = Math.floor(this.geo[2 * i] / cell) * 100003 + Math.floor(this.geo[2 * i + 1] / cell);
+      let list = grid.get(key);
+      if (!list) grid.set(key, (list = []));
+      list.push(i);
+    }
+    this.grid = grid; this.cell = cell;
+  }
+
+  nearest(wx, wy, maxDist = 0.5) {
+    const c = this.cell, cx = Math.floor(wx / c), cy = Math.floor(wy / c);
+    let best = -1, bd = maxDist * maxDist;
+    const reach = Math.ceil(maxDist / c);
+    for (let r = 0; r <= reach; r++) {
+      for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const list = this.grid.get((cx + dx) * 100003 + (cy + dy));
+        if (!list) continue;
+        for (const i of list) {
+          const ddx = this.geo[2 * i] - wx, ddy = this.geo[2 * i + 1] - wy, d = ddx * ddx + ddy * ddy;
+          if (d < bd) { bd = d; best = i; }
+        }
+      }
+      if (best >= 0 && r >= 1 && (r * c) * (r * c) > bd) break;
+    }
+    return best;
+  }
+
+  // ---------------------------------------------------------------- scenes and camera
+  setForm(to, { dur = 1.7, stagger = 0.55 } = {}) {
+    const f = this.form;
+    if (!this.motion) { f.from = f.to = to; f.prog = 1; return; }
+    if (f.to === to && f.next === null) return;
+    if (f.prog < 1) { f.next = { to, dur, stagger }; return; }
+    Object.assign(f, { from: f.to, to, prog: 0, start: this.time, dur, stagger, next: null });
+  }
+
+  beginIntro() {
+    this.form = { from: FORM.NEBULA, to: FORM.NEBULA, prog: 1, start: 0, dur: 1, stagger: 0.6, next: null };
+    if (!this.motion) { this.form.from = this.form.to = FORM.MAP; this.introDone = true; return; }
+    this.introStart = this.time;
+    setTimeout(() => this.setForm(FORM.MAP, { dur: 3.4, stagger: 0.85 }), 700);
+  }
+
+  // window: a DOM element whose visible part frames the map; fit: half-extents of the content in world units
+  setScene(scene) {
+    this.scene = scene;
+    if (scene.form !== undefined) this.setForm(scene.form);
+    this.gainTgt = scene.gain ?? 1;
+  }
+
+  windowRect() {
+    const el = this.scene && this.scene.window;
+    const vw = this.W, vh = this.H;
+    if (!el) return { x: 0, y: 0, w: vw, h: vh };
+    const r = el.getBoundingClientRect();
+    const x0 = Math.max(0, r.left), y0 = Math.max(0, r.top), x1 = Math.min(vw, r.right), y1 = Math.min(vh, r.bottom);
+    if (x1 - x0 < 120 || y1 - y0 < 120) return { x: 0, y: 0, w: vw, h: vh };
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
+
+  // half-extents of all points, in the camera's rotated frame (robust to the remote islands)
+  japanExtents(yaw) {
+    const key = Math.round(yaw * 100);
+    if (this.fitCache.has(key)) return this.fitCache.get(key);
+    const c = Math.cos(-yaw), s = Math.sin(-yaw), xs = [], ys = [];
+    for (let i = 0; i < this.count; i += 7) {
+      const x = this.geo[2 * i], y = this.geo[2 * i + 1];
+      xs.push(x * c - y * s); ys.push(x * s + y * c);
+    }
+    xs.sort((a, b) => a - b); ys.sort((a, b) => a - b);
+    const q = (arr, p) => arr[Math.floor(p * (arr.length - 1))];
+    const x0 = q(xs, 0.004), x1 = q(xs, 0.996), y0 = q(ys, 0.006), y1 = q(ys, 0.997);
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const out = { cx: cx * Math.cos(yaw) - cy * Math.sin(yaw), cy: cx * Math.sin(yaw) + cy * Math.cos(yaw), hx: (x1 - x0) / 2, hy: (y1 - y0) / 2, rotated: true };
+    this.fitCache.set(key, out);
+    return out;
+  }
+
+  updateCameraTarget() {
+    const sc = this.scene;
+    if (!sc || !this.ready) return;
+    const win = this.windowRect();
+    const fov = 0.62;
+    const t = this.camTgt;
+    t.pitch = sc.pitch ?? 0.6;
+    t.yaw = typeof sc.yaw === "function" ? sc.yaw(this.aspect) : (sc.yaw ?? 0);
+    t.offX = ((win.x + win.w / 2) / this.W) * 2 - 1;
+    t.offY = 1 - ((win.y + win.h / 2) / this.H) * 2;
+    let fit = sc.fit;
+    if (typeof fit === "function") fit = fit();
+    if (fit === "japan" || !fit) {
+      const e = this.japanExtents(t.yaw);
+      fit = e;
+    }
+    if (sc.dist) {
+      t.tx = fit.cx ?? 0; t.ty = fit.cy ?? 0; t.dist = sc.dist;
+      return;
+    }
+    // rotate the content box into the camera frame, then fit it inside the window
+    const c = Math.cos(-t.yaw), s = Math.sin(-t.yaw);
+    const hx = fit.rotated ? fit.hx : Math.abs(fit.hx * c) + Math.abs(fit.hy * s);
+    const hy = fit.rotated ? fit.hy : Math.abs(fit.hx * s) + Math.abs(fit.hy * c);
+    const tanH = Math.tan(fov / 2);
+    const unitsPerPxAt1 = (2 * tanH) / this.H;               // world units per pixel at distance 1
+    const margin = sc.margin ?? 1.12;
+    const needX = (2 * hx * margin) / (win.w * unitsPerPxAt1);
+    const needY = (2 * hy * Math.cos(t.pitch) * margin) / (win.h * unitsPerPxAt1);
+    t.dist = Math.min(Math.max(needX, needY, sc.minDist ?? 1.2), 90);
+    t.tx = fit.cx; t.ty = fit.cy;
+  }
+
+  matrices(cam) {
+    const fov = 0.62;
+    const P = perspective(fov, this.aspect, 0.05, 300);
+    let V = translate(0, 0, -cam.dist);
+    V = mul(V, rotX(-cam.pitch));
+    V = mul(V, rotZ(-cam.yaw));
+    V = mul(V, translate(-cam.tx, -cam.ty, 0));
+    return mul(P, V);
+  }
+
+  project(lat, lon) {
+    if (!this.PV) return null;
+    const [wx, wy] = geoToWorld(lat, lon);
+    const [x, y, , w] = xform(this.PV, wx, wy, 0, 1);
+    if (w <= 0.01) return null;
+    const nx = x / w + this.cam.offX, ny = y / w + this.cam.offY;
+    return { x: (nx + 1) / 2 * this.W, y: (1 - ny) / 2 * this.H, w };
+  }
+
+  unproject(sx, sy) {
+    if (!this.PV) return null;
+    const inv = invert(this.PV);
+    if (!inv) return null;
+    const nx = (sx / this.W) * 2 - 1 - this.cam.offX, ny = 1 - (sy / this.H) * 2 - this.cam.offY;
+    const a = xform(inv, nx, ny, -1, 1), b = xform(inv, nx, ny, 1, 1);
+    const p0 = [a[0] / a[3], a[1] / a[3], a[2] / a[3]], p1 = [b[0] / b[3], b[1] / b[3], b[2] / b[3]];
+    const dz = p1[2] - p0[2];
+    if (Math.abs(dz) < 1e-6) return null;
+    const t = -p0[2] / dz;
+    if (t < 0) return null;
+    return [p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t];
+  }
+
+  // ---------------------------------------------------------------- interaction
+  setPointer(x, y, on) { this.mouse.x = x; this.mouse.y = y; this.mouse.on = on; }
+
+  pick(x, y) {
+    if (!this.ready || this.form.to !== FORM.MAP) return null;
+    const w = this.unproject(x, y);
+    if (!w) return null;
+    const i = this.nearest(w[0], w[1], Math.max(0.03, this.cam.dist * 0.012));
+    if (i < 0) return null;
+    return { i, lat: this.lat[i], lon: this.lon[i], muni: this.munis[this.muniOf[i]] };
+  }
+
+  muniIndexes(code) {
+    const m = this.byCode.get(code);
+    if (!m) return [];
+    if (m.count === 0 && this.children.has(m.i)) return this.children.get(m.i);
+    return [m.i];
+  }
+
+  // items: [{code, color: 'jade'|'amber'|'cinnabar', w}]
+  highlight(items) {
+    this.hiTgt.fill(0);
+    for (const it of items || []) {
+      const ch = it.color === "amber" ? 1 : it.color === "cinnabar" ? 2 : 0;
+      for (const idx of this.muniIndexes(it.code)) this.hiTgt[idx * 4 + ch] = Math.max(this.hiTgt[idx * 4 + ch], it.w ?? 1);
+    }
+    this.hiOnTgt = items && items.length ? 1 : 0;
+    this.hiDirty = true;
+  }
+
+  setFocus(lat, lon) {
+    if (lat == null) { this.focus = null; return; }
+    this.focus = geoToWorld(lat, lon); this.focusT = this.time; this.focusStr = 1;
+  }
+
+  flash() { this.alarm = 1; }
+
+  // ---------------------------------------------------------------- frame
+  start() {
+    let last = performance.now();
+    const loop = (now) => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (!this.lost) this.frame(dt, now);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+
+  frame(dt, now) {
+    const gl = this.gl;
+    this.time += dt;
+    // adaptive detail: draw fewer points if frames are slow
+    if (this.ready) {
+      this.frameTimes.push(dt);
+      if (this.frameTimes.length > 90) {
+        const avg = this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length;
+        this.frameTimes.length = 0;
+        if (avg > 0.026 && this.drawCount > 50000) this.drawCount = Math.floor(this.drawCount * 0.72);
+        else if (avg < 0.0175 && this.drawCount < this.count) this.drawCount = Math.min(this.count, Math.floor(this.drawCount * 1.15));
+      }
+    }
+    const f = this.form;
+    if (f.prog < 1) {
+      f.prog = Math.min(1, (this.time - f.start) / f.dur);
+      if (f.prog >= 1) {
+        f.from = f.to;
+        if (f.to === FORM.MAP) this.introDone = true;
+        if (f.next) { const n = f.next; f.next = null; Object.assign(f, { from: f.to, to: n.to, prog: 0, start: this.time, dur: n.dur, stagger: n.stagger }); }
+      }
+    }
+    this.updateCameraTarget();
+    const k = this.motion ? 2.6 : 1000;
+    const c = this.cam, t = this.camTgt;
+    for (const key of Object.keys(t)) if (!Number.isFinite(t[key])) t[key] = 0;
+    if (!Number.isFinite(c.dist + c.tx + c.ty + c.pitch + c.yaw + c.offX + c.offY)) Object.assign(c, t);
+    // fly: lift the camera while the target is far away
+    const sep = Math.hypot(t.tx - c.tx, t.ty - c.ty);
+    const liftTo = t.dist + Math.min(sep * 1.4, 22);
+    c.dist = damp(c.dist, liftTo, k * 0.9, dt);
+    c.tx = damp(c.tx, t.tx, k, dt); c.ty = damp(c.ty, t.ty, k, dt);
+    c.pitch = damp(c.pitch, t.pitch, k, dt); c.yaw = dampAngle(c.yaw, t.yaw, k * 0.8, dt);
+    c.offX = damp(c.offX, t.offX, k * 1.4, dt); c.offY = damp(c.offY, t.offY, k * 1.4, dt);
+    this.gain = damp(this.gain, this.gainTgt, 3, dt);
+    this.intro = this.ready ? damp(this.intro, 1, 1.6, dt) : 0;
+    this.hiOn = damp(this.hiOn, this.hiOnTgt, 4, dt);
+    this.alarm = Math.max(0, this.alarm - dt * 1.3);
+    if (this.hiDirty) {
+      let moving = false;
+      for (let i = 0; i < this.hiCur.length; i++) {
+        const v = damp(this.hiCur[i], this.hiTgt[i], 5, dt);
+        if (Math.abs(v - this.hiTgt[i]) > 0.003) { moving = true; this.hiCur[i] = v; } else this.hiCur[i] = this.hiTgt[i];
+        this.hiBytes[i] = Math.round(Math.min(1, this.hiCur[i]) * 255);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, this.hiTex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, HI_W, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.hiBytes);
+      this.hiDirty = moving;
+    }
+    this.PV = this.matrices(c);
+    // pointer in world space
+    const m = this.mouse;
+    if (m.on && this.ready) {
+      const w = this.unproject(m.x, m.y);
+      if (w) { m.wx = damp(m.wx, w[0], 14, dt); m.wy = damp(m.wy, w[1], 14, dt); }
+    }
+    m.str = damp(m.str, m.on ? 1 : 0, 5, dt);
+
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.clearColor(0.008, 0.031, 0.027, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (this.ready) {
+      gl.useProgram(this.prog);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+      const u = this.u;
+      gl.uniformMatrix4fv(u.uPV, false, this.PV);
+      gl.uniform2f(u.uOff, c.offX, c.offY);
+      gl.uniform1f(u.uTime, this.time);
+      gl.uniform1f(u.uMotion, this.motion);
+      gl.uniform1f(u.uProg, f.prog);
+      gl.uniform1f(u.uStagger, f.stagger);
+      gl.uniform1f(u.uCount, this.count);
+      gl.uniform1f(u.uSize, this.W < 760 ? 1.15 : 1.25);
+      gl.uniform1f(u.uDpr, this.dpr);
+      gl.uniform1f(u.uGain, this.gain);
+      gl.uniform1f(u.uHiOn, this.hiOn);
+      gl.uniform1f(u.uAlarm, this.alarm);
+      gl.uniform1f(u.uIntro, this.intro);
+      gl.uniform1i(u.uFrom, f.from); gl.uniform1i(u.uTo, f.to);
+      gl.uniform3f(u.uMouse, m.wx, m.wy, m.str * (this.motion ? 1 : 0));
+      const fp = this.focus;
+      gl.uniform4f(u.uFocus, fp ? fp[0] : 0, fp ? fp[1] : 0, 0, fp ? 1 : 0);
+      gl.uniform1f(u.uPulse, fp ? ((this.time - this.focusT) % 2.6) : 0);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.hiTex); gl.uniform1i(u.uHi, 0);
+      gl.bindVertexArray(this.vao);
+      gl.drawArrays(gl.POINTS, 0, this.drawCount);
+      gl.bindVertexArray(null);
+    }
+    if (this.onFrame) this.onFrame(dt, now);
+  }
+}
+
+// A still picture of the same points for browsers without WebGL2.
+export async function drawStatic(canvas, url) {
+  const data = await (await fetch(url)).json();
+  const ctx = canvas.getContext("2d");
+  const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = "#020807"; ctx.fillRect(0, 0, W, H);
+  const s = Math.min(W / 16, H / 16), cx = W * (W > 760 ? 0.66 : 0.5), cy = H * 0.52;
+  ctx.fillStyle = "rgba(116, 240, 194, .35)";
+  let a = 0, b = 0;
+  for (let k = 0; k < data.points.length / 2; k++) {
+    a += data.points[2 * k]; b += data.points[2 * k + 1];
+    if (k % 2) continue;
+    const [x, y] = geoToWorld(b * data.quant, a * data.quant);
+    ctx.fillRect(cx + (x - 0.1) * s, cy - (y - 1.6) * s, 1, 1);
+  }
+}

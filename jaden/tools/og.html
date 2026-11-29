@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- Renders the link-preview image (og.jpg, 1200×630). Not linked from the site:
+     serve the repository, open tools/og.html at 1200×630, wait for the map, and take a screenshot. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>JADEN preview</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..700,0..100,0..1;1,9..144,300..700,0..100,0..1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+JP:wght@500&display=swap">
+<style>
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #020807; color: #e7f4ee; }
+  canvas { position: fixed; inset: 0; width: 1200px; height: 630px; }
+  .veil { position: fixed; inset: 0; background: linear-gradient(90deg, rgba(2,8,7,.92) 0%, rgba(2,8,7,.7) 36%, rgba(2,8,7,0) 62%); }
+  .text { position: fixed; left: 72px; top: 0; bottom: 0; width: 600px; display: flex; flex-direction: column; justify-content: center; }
+  .brand { display: flex; align-items: center; gap: 14px; font: 600 22px "IBM Plex Mono", monospace; letter-spacing: .3em; color: #74f0c2; }
+  .brand svg { width: 40px; height: 40px; }
+  h1 { margin: 34px 0 0; font: 360 84px/0.95 "Fraunces", serif; letter-spacing: -.025em; font-variation-settings: "opsz" 144, "SOFT" 100, "WONK" 1; }
+  h1 em { font-style: italic; font-weight: 300; color: #74f0c2; text-shadow: 0 0 30px rgba(47, 211, 154, .55); }
+  p { margin: 30px 0 0; font: 20px/1.5 "IBM Plex Sans JP", sans-serif; color: #a7c1b6; }
+  .url { margin-top: 26px; font: 500 16px "IBM Plex Mono", monospace; color: #6f8a7f; letter-spacing: .06em; }
+  .tag { position: fixed; right: 64px; bottom: 50px; padding: 10px 16px; border-radius: 999px; background: rgba(30, 18, 3, .72); border: 1px solid rgba(255, 181, 71, .45); color: #ffd08a; font: 500 15px "IBM Plex Mono", monospace; letter-spacing: .05em; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="win" style="position:fixed;left:560px;top:20px;right:10px;bottom:20px;pointer-events:none"></div>
+<div class="veil"></div>
+<div class="text">
+  <div class="brand"><svg viewBox="-16 -16 32 32"><defs><radialGradient id="jg" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#e2fff2"/><stop offset=".45" stop-color="#2fd39a"/><stop offset="1" stop-color="#0e6b4d"/></radialGradient></defs><circle r="12.5" fill="none" stroke="#74f0c2" stroke-opacity=".4"/><path d="M0-16v5M0 11v5M-16 0h5M11 0h5" stroke="#74f0c2" stroke-opacity=".7" stroke-width="1.2" stroke-linecap="round"/><circle r="4.6" fill="url(#jg)"/></svg>JADEN</div>
+  <h1>Knowing when you <em>don’t</em> know where.</h1>
+  <p>Japanese addresses, verified against official registers — and no guessing when it can’t tell. Try it live in your browser.</p>
+  <div class="url">sushilraj.dev/jaden</div>
+</div>
+<div class="tag">錦町1-2 · 93 possible places · not guessing</div>
+<script type="module">
+  import { Field, FORM } from "../assets/field.js";
+  const examples = await (await fetch("../data/examples.json")).json();
+  const f = new Field(document.getElementById("c"));
+  f.setScene({ form: FORM.MAP, window: document.getElementById("win"), pitch: 0.5, yaw: 0.5, fit: "japan", gain: 1.15, margin: 1.0 });
+  f.start();
+  await f.load("../data/field.json");
+  f.form = { from: FORM.MAP, to: FORM.MAP, prog: 1, start: 0, dur: 1, stagger: .6, next: null };
+  f.introDone = true;
+  f.intro = 1;
+  f.updateCameraTarget();
+  Object.assign(f.cam, f.camTgt);
+  const codes = examples.items["normalize:nishiki"].data.candidates.map((c) => (c.match(/\((\d{6})\)/) || [])[1]).filter(Boolean);
+  f.highlight(codes.map((code) => ({ code, color: "amber" })));
+  setTimeout(() => { document.body.dataset.ready = "1"; }, 2500);
+</script>
+</body>
+</html>
