@@ -89,9 +89,7 @@ const SCENES = {
   console: { form: FORM.MAP, window: $(".map-window"), pitch: 0.5, yaw: 0, fit: () => consoleState?.fit || "japan", gain: 1, minDist: 0.9 },
   stream: { form: FORM.STREAM, window: null, pitch: 0.32, yaw: 0, dist: 30, fit: { cx: 0, cy: 0 }, gain: 1.05 },
   sea: { form: FORM.SEA, window: null, pitch: 1.18, yaw: 0, dist: 15.5, fit: { cx: 0, cy: -9 }, gain: 0.85 },
-  quiet: { form: FORM.MAP, window: null, pitch: 0, yaw: 0, fit: "japan", gain: 0.5, margin: 1.02, pings: true },
-  // the footer: the towns gather into the name
-  word: { form: FORM.WORD, window: $(".wordmark"), pitch: 0.16, yaw: 0, fit: () => field?.wordBox || "japan", gain: 1.1, margin: 1.05 },
+  quiet: { form: FORM.MAP, window: null, pitch: 0, yaw: 0, fit: "japan", gain: 0.5, margin: 1.02 },
 };
 
 function activateScene(name, section) {
@@ -141,7 +139,7 @@ const codeIn = (s) => (String(s).match(/\((\d{6})\)/) || [])[1];
 
 // ------------------------------------------------------------------------------------------------ callouts
 const calloutRoot = $("#callouts");
-let callouts = [], calloutRects = [];
+let callouts = [];
 function setCallouts(items) {
   calloutRoot.textContent = "";
   callouts = items.map((it) => {
@@ -185,7 +183,6 @@ function updateCallouts() {
     }
     if (!c.count) c.el.style.setProperty("--lift", `${lift}px`);
   }
-  calloutRects = placed;                                      // the map's read-out keeps clear of these
 }
 
 // ------------------------------------------------------------------------------------------------ map states for results
@@ -573,7 +570,7 @@ const RENDER = {
       h += `<ul class="bars"><li style="height:0"><span class="thresh" style="left:calc((100% - 68px) * ${thr.toFixed(4)})"></span></li>`;
       h += shown.map((c, i) => `<li class="${i === 0 ? (d.answered ? "yes top" : "top") : ""}" style="--i:${i}"><span class="bar-track"><span class="bar-fill" style="width:${Math.max(0.4, c.probability * 100).toFixed(2)}%"></span></span><span class="bar-name" lang="ja">${esc(c.name)}</span><span class="bar-p">${pct(c.probability, 1)}</span></li>`).join("");
       h += `</ul>`;
-      h += `<p class="msg">${esc(t("r.bar", { t: pct(thr) }))} · ${esc(t("r.none", { p: pct(d.none_probability || 0, 1) }))}</p>`;
+      h += `<p class="msg mono" style="font-size:12px">${esc(t("r.bar", { t: pct(thr) }))} · ${esc(t("r.none", { p: pct(d.none_probability || 0, 1) }))}</p>`;
     }
     h += jsonBlock(d);
     const pmax = top?.probability || 1;
@@ -733,47 +730,17 @@ qInput.addEventListener("blur", () => setTimeout(hideSuggest, 120));
 
 // ------------------------------------------------------------------------------------------------ map hover read-out
 const hudPin = $("#hudPin"), hudLabel = $("#hudLabel");
-const hudOver = $("#hudOver"), hudName = $("#hudName"), hudSub = $("#hudSub"), hudAct = $("#hudAct");
-const STALE_PX = 26;          // a picked light the map carries this far from a resting pointer is let go
-let hudPick = null, hudSeq = 0, hudBox = null, pickQueued = false, lastTap = null, pendingCheck = null;
-let pointer = null, hovering = false, hudQuietUntil = 0, tickResume = 0;
+let hudPick = null, hudSeq = 0, pickPending = null, lastTap = null;
 const overMap = (target) => target === document.body || target === document.documentElement || target === canvas || target.matches?.("main, section[data-scene], footer, .hero-window, .map-window, .console-grid, .how-grid");
 
-// The hero holds still while its map is being read; its examples resume a moment after the pointer leaves.
-function holdTicker(on) {
-  clearTimeout(tickResume);
-  if (on) {
-    if (!tickPaused) { const bar = $("#tickBar"); bar.style.transform = getComputedStyle(bar).transform; bar.style.transition = "none"; }
-    tickPaused = true;
-  } else tickResume = setTimeout(() => { tickPaused = false; }, 1600);
-}
-function setHovering(on) {
-  if (on === hovering) return;
-  hovering = on;
-  holdTicker(on);
-}
-
-function hideHud() {
-  if (!hudPick) return;
-  hudPick = null; pendingCheck = null;
-  hudPin.classList.remove("on");
-  field?.select(-1);
-  if (touch) holdTicker(false);
-}
+function hideHud() { hudPick = null; hudPin.classList.remove("on"); }
 function showHud(p) {
-  hudPick = p; pendingCheck = null;
+  hudPick = p;
   const m = p.muni;
-  // the municipality is known at once; the engine then names the town, so the line grows instead of switching
-  hudOver.textContent = lang === "en" && m?.romaji ? `${m.romaji}${m.prefRomaji ? ", " + m.prefRomaji : ""}` : "";
-  hudOver.hidden = !hudOver.textContent;
-  hudName.textContent = m ? `${m.pref}${m.name}` : "";
-  hudSub.textContent = `${p.lat.toFixed(4)}°N ${p.lon.toFixed(4)}°E · ${m?.code || ""}`;
-  hudAct.textContent = engine.state === "ready" ? t(touch ? "hud.tap" : "hud.click") : t("hud.loading");
-  hudBox = null;
+  $("#hudName").textContent = m ? (lang === "en" && m.romaji ? `${m.romaji}` : `${m.pref}${m.name}`) : "";
+  $("#hudSub").textContent = `${p.lat.toFixed(4)}°N ${p.lon.toFixed(4)}°E · ${m?.code || ""}`;
+  $("#hudAct").textContent = engine.state === "ready" ? t(touch ? "hud.tap" : "hud.click") : t("hud.loading");
   hudPin.classList.add("on");
-  field.select(p.i);
-  if (touch) holdTicker(true);
-  updateHud();
   if (engine.state === "ready") lookUpHud(p);
 }
 async function lookUpHud(p) {
@@ -784,42 +751,19 @@ async function lookUpHud(p) {
     const r = out.data.results?.[0];
     if (!r) return;
     p.address = r.address;
-    hudName.textContent = r.address;
-    hudSub.textContent = `${r.postal_code ? "〒" + r.postal_code + " · " : ""}${r.lg_code} · ${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`;
-    hudAct.textContent = t(touch ? "hud.tap" : "hud.click");
-    hudBox = null;
-    if (pendingCheck === p) checkHudAddress(p);
+    $("#hudName").textContent = r.address;
+    $("#hudName").lang = "ja";
+    $("#hudSub").textContent = `${r.postal_code ? "〒" + r.postal_code + " · " : ""}${r.lg_code} · ${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`;
+    $("#hudAct").textContent = t(touch ? "hud.tap" : "hud.click");
   } catch { /* superseded */ }
-}
-
-// The read-out sits beside the light, on the side where it fits and clears the result labels.
-function placeHudLabel(s) {
-  if (!hudBox) hudBox = { w: hudLabel.offsetWidth, h: hudLabel.offsetHeight };
-  let best = null;
-  for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-    const x0 = sx > 0 ? s.x + 22 : s.x - 22 - hudBox.w, y0 = sy > 0 ? s.y + 18 : s.y - 18 - hudBox.h;
-    const r = { x0, y0, x1: x0 + hudBox.w, y1: y0 + hudBox.h };
-    const outside = r.x0 < 8 || r.x1 > innerWidth - 8 || r.y0 < 76 || r.y1 > innerHeight - 8;
-    const clash = calloutRects.some((q) => r.x0 < q.x1 + 6 && r.x1 > q.x0 - 6 && r.y0 < q.y1 + 6 && r.y1 > q.y0 - 6);
-    const cost = (outside ? 2 : 0) + (clash ? 1 : 0);
-    if (!best || cost < best.cost) best = { sx, sy, cost };
-    if (!cost) break;
-  }
-  hudLabel.classList.toggle("flip-x", best.sx < 0);
-  hudLabel.classList.toggle("flip-y", best.sy < 0);
 }
 function updateHud() {
   if (!hudPick || !field) return;
-  if (hudPick.i >= field.drawCount) { hideHud(); queuePick(); return; }   // slow frames drew fewer lights
-  if (hovering && pointer && !touch) {
-    // the map moved under a resting pointer (scrolling, a camera flight): let the light go and read what is there now
-    const st = field.steadyScreen(hudPick.i, pointer.x, pointer.y);
-    if (!st || Math.hypot(st.x - pointer.x, st.y - pointer.y) > STALE_PX) { hideHud(); queuePick(); return; }
-  }
-  const s = field.litScreen(hudPick.i);                      // the ring sits on the light as it is drawn
-  if (!s) return hideHud();
-  hudPin.style.transform = `translate3d(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px, 0)`;
-  placeHudLabel(s);
+  const pr = field.project(hudPick.lat, hudPick.lon);
+  if (!pr) return hideHud();
+  hudPin.style.transform = `translate3d(${pr.x.toFixed(1)}px, ${pr.y.toFixed(1)}px, 0)`;
+  hudLabel.classList.toggle("flip-x", pr.x > innerWidth - 330);
+  hudLabel.classList.toggle("flip-y", pr.y > innerHeight - 140);
 }
 function checkHudAddress(p) {
   if (!p.address) return;
@@ -827,123 +771,39 @@ function checkHudAddress(p) {
   form("normalize").elements.q.value = p.address;
   for (const c of $$(".chip")) c.classList.remove("on");
   runTool("normalize", { q: p.address }, null);
-  hideHud();
-  hudQuietUntil = performance.now() + 1500;                   // no new read-out while the map flies to the answer
   if (sceneName !== "console") $("#try").scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
 }
-// a click before the town's name has arrived checks it as soon as it does
-function checkWhenNamed(p) {
-  if (p.address) return checkHudAddress(p);
-  pendingCheck = p;
-  if (engine.state !== "ready") engine.start();
-  else lookUpHud(p);
-}
 
-function queuePick() {
-  if (pickQueued) return;
-  pickQueued = true;
+addEventListener("pointermove", (e) => {
+  if (!field || !field.ready || e.pointerType === "touch") return;
+  const mapScene = sceneName === "hero" || sceneName === "console";
+  const on = overMap(e.target);
+  field.setPointer(e.clientX, e.clientY, on);
+  if (!mapScene || !on) { if (hudPick) hideHud(); return; }
+  if (pickPending) { pickPending = [e.clientX, e.clientY]; return; }
+  pickPending = [e.clientX, e.clientY];
   requestAnimationFrame(() => {
-    pickQueued = false;
-    if (!hovering || !pointer || performance.now() < hudQuietUntil) return;
-    const p = field.pick(pointer.x, pointer.y);
-    if (!p) {
-      if (hudPick) {                                          // keep a light until the pointer is clearly off it
-        const st = field.steadyScreen(hudPick.i, pointer.x, pointer.y);
-        if (st && Math.hypot(st.x - pointer.x, st.y - pointer.y) <= STALE_PX) return;
-      }
-      return hideHud();
-    }
+    const [x, y] = pickPending; pickPending = null;
+    const p = field.pick(x, y);
+    if (!p) return hideHud();
     if (hudPick && hudPick.i === p.i) return;
     showHud(p);
   });
-}
-function trackPointer(target) {
-  const on = !!target && overMap(target);
-  field.setPointer(pointer.x, pointer.y, on);
-  const reading = on && (sceneName === "hero" || sceneName === "console");
-  setHovering(reading);
-  if (!reading) { hideHud(); return; }
-  queuePick();
-}
-addEventListener("pointermove", (e) => {
-  if (!field || !field.ready || e.pointerType === "touch") return;
-  pointer = { x: e.clientX, y: e.clientY };
-  trackPointer(e.target);
 }, { passive: true });
-// scrolling moves the page under a resting pointer without any pointer event
-addEventListener("scroll", () => {
-  if (!field || !field.ready || !pointer || touch) return;
-  trackPointer(document.elementFromPoint(pointer.x, pointer.y));
-}, { passive: true });
-document.documentElement.addEventListener("mouseleave", () => {
-  field?.setPointer(0, 0, false); pointer = null; setHovering(false); hideHud();
-});
+document.documentElement.addEventListener("mouseleave", () => { field?.setPointer(0, 0, false); hideHud(); });
 addEventListener("click", (e) => {
   if (!field || !field.ready || !(sceneName === "hero" || sceneName === "console") || !overMap(e.target)) return;
+  const p = field.pick(e.clientX, e.clientY);
+  if (!p) return;
   if (touch) {
-    const p = field.pick(e.clientX, e.clientY, { steady: false });  // a tap aims at the lights as they stand
-    if (!p) return hideHud();
-    if (lastTap && lastTap.i === p.i && hudPick && hudPick.i === p.i) { lastTap = null; return checkWhenNamed(hudPick); }
+    if (lastTap && lastTap.i === p.i && hudPick) { checkHudAddress(hudPick); lastTap = null; return; }
     lastTap = p; showHud(p);
     field.setPointer(e.clientX, e.clientY, true);
     setTimeout(() => field.setPointer(0, 0, false), 900);
     return;
   }
-  if (hudPick) checkWhenNamed(hudPick);                       // a mouse checks the light its ring is on
+  if (hudPick && hudPick.i === p.i) checkHudAddress(hudPick);
 });
-
-// ------------------------------------------------------------------------------------------------ cursor
-// A point of jade light with a trailing ring: the ring opens over things to press, steps aside for the
-// map's own ring, and leaves text fields their caret. Fine pointers only.
-const cursorEl = $("#cursor");
-if (cursorEl && matchMedia("(hover: hover) and (pointer: fine)").matches) {
-  document.documentElement.classList.add("has-cursor");
-  const dot = $(".cursor-dot", cursorEl), ring = $(".cursor-ring", cursorEl);
-  let tx = -100, ty = -100, rx = -100, ry = -100, shown = false, raf = 0, last = 0;
-  const follow = (now) => {
-    // eased by time, not by frame, so the ring keeps up however slowly the page draws
-    const dt = Math.min(0.1, last ? (now - last) / 1000 : 0.016); last = now;
-    const k = reduced ? 1 : 1 - Math.exp(-dt * 16);
-    rx += (tx - rx) * k; ry += (ty - ry) * k;
-    dot.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
-    ring.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0)`;
-    raf = Math.abs(tx - rx) + Math.abs(ty - ry) > 0.4 ? requestAnimationFrame(follow) : (last = 0);
-  };
-  addEventListener("pointermove", (e) => {
-    if (e.pointerType !== "mouse") return;
-    tx = e.clientX; ty = e.clientY;
-    if (!shown) { rx = tx; ry = ty; shown = true; cursorEl.classList.add("on"); }
-    const el = e.target;
-    const text = !!el.closest?.("input:not([type=checkbox]), textarea, [contenteditable]");
-    const link = !text && !!el.closest?.("a, button, summary, label, .chip, [role=tab], [data-copy]");
-    cursorEl.classList.toggle("text", text);
-    cursorEl.classList.toggle("link", link);
-    cursorEl.classList.toggle("map", !text && !link && hovering);
-    if (!raf) raf = requestAnimationFrame(follow);
-  }, { passive: true });
-  addEventListener("pointerdown", () => cursorEl.classList.add("down"));
-  addEventListener("pointerup", () => cursorEl.classList.remove("down"));
-  document.documentElement.addEventListener("mouseleave", () => { cursorEl.classList.remove("on"); shown = false; });
-}
-
-// ------------------------------------------------------------------------------------------------ feature index
-// While the index is on screen it lights one entry at a time, so the list breathes even when nothing is touched.
-const feats = $$(".feat");
-let featI = -1, featTimer = 0;
-function featTick() {
-  feats[featI]?.classList.remove("lit");
-  featI = (featI + 1) % feats.length;
-  feats[featI].classList.add("lit");
-  featTimer = setTimeout(featTick, 2400);
-}
-if (feats.length && !reduced) {
-  new IntersectionObserver((entries) => {
-    for (const e of entries) {
-      if (e.isIntersecting) { if (!featTimer) featTimer = setTimeout(featTick, 600); }
-      else { clearTimeout(featTimer); featTimer = 0; feats[featI]?.classList.remove("lit"); }
-    }
-  }, { threshold: 0.08 }).observe($("#featGrid"));
-}
 
 // ------------------------------------------------------------------------------------------------ how it works
 let stageStep = 1;
@@ -956,10 +816,10 @@ function renderStage() {
   const segs = [["prefecture", c.prefecture, "#8fd9ff"], ["city", c.city, "#74f0c2"], ["town", c.town, "#b8f5a0"], ["chome", `${c.chome}丁目`, "#ffd08a"], ["ban", `${c.ban}番`, "#ffb0c8"], ["go", `${c.go}号`, "#c9b8ff"]];
   const thr = nishiki.threshold;
   const views = [
-    `<div class="raw" lang="ja"><span class="lbl">${esc(t("how.raw"))}</span>${raw}</div><div class="arrow-down">↓</div><div class="clean" lang="ja"><span class="lbl">${esc(t("how.cleaned"))}</span>東京都港区芝公園4-2-8</div><p class="note">〒105-0011 → postal_code</p>`,
-    `<div class="seg" lang="ja">${segs.map(([k, v, col], i) => `<span style="--c:${col};--n:${i}">${esc(v)}<small>${esc(t(`part.${k}`))}</small></span>`).join("")}</div><p class="msg" style="margin-top:28px" lang="ja">京都市中京区<b>寺町通御池上る</b>上本能寺前町 · 札幌市中央区<b>北1条西2丁目</b></p>`,
-    `<ul class="checks" lang="ja">${[["港区", `131032 · ${t("how.src.mic", { d: "2" })}`], ["芝公園", t("how.src.town")], ["4丁目", t("how.src.chome")], ["〒105-0011", t("how.src.postal")]].map(([w, src], i) => `<li style="--n:${i}"><span class="tick">✓</span><span class="what">${esc(w)}</span><span class="src">${esc(src)}</span></li>`).join("")}</ul>`,
-    `<div class="decide">${[["港区芝公園4-2-8", t("how.d.ok"), "ok", t("status.ACCEPTED")], ["錦町1-2", t("how.d.amb"), "warn", `${t("status.AMBIGUOUS")} · ${amb.candidates.length}`], ["東京タワー", t("how.d.bad"), "bad", t("status.UNSUPPORTED")]].map(([q, why, cls, st], i) => `<div class="case" style="--n:${i}"><div><b lang="ja">${esc(q)}</b><small>${esc(why)}</small></div><span class="pill ${cls}">${esc(st)}</span></div>`).join("")}</div>`,
+    `<div class="raw" lang="ja"><small class="mono" style="display:block;font-size:11px;letter-spacing:.12em;color:var(--fg-3);margin-bottom:6px">${esc(t("how.raw").toUpperCase())}</small>${raw}</div><div class="arrow-down">↓</div><div class="clean" lang="ja"><small class="mono" style="display:block;font:11px var(--font-mono);letter-spacing:.12em;color:var(--fg-3);margin-bottom:6px">${esc(t("how.cleaned").toUpperCase())}</small>東京都港区芝公園4-2-8</div><p class="msg mono" style="font-size:12px">〒105-0011 → postal_code</p>`,
+    `<div class="seg" lang="ja">${segs.map(([k, v, col]) => `<span style="--c:${col}">${esc(v)}<small>${esc(t(`part.${k}`))}</small></span>`).join("")}</div><p class="msg" style="margin-top:22px" lang="ja">京都市中京区<b>寺町通御池上る</b>上本能寺前町 · 札幌市中央区<b>北1条西2丁目</b></p>`,
+    `<ul class="checks" lang="ja"><li><span class="tick">✓</span><span class="what">港区</span><span class="src">131032 · ${esc(t("how.src.mic", { d: "2" }))}</span></li><li><span class="tick">✓</span><span class="what">芝公園</span><span class="src">${esc(t("how.src.town"))}</span></li><li><span class="tick">✓</span><span class="what">4丁目</span><span class="src">${esc(t("how.src.chome"))}</span></li><li><span class="tick">✓</span><span class="what">〒105-0011</span><span class="src">${esc(t("how.src.postal"))}</span></li></ul>`,
+    `<div class="decide"><div class="case"><div><b lang="ja">港区芝公園4-2-8</b><small>${esc(t("how.d.ok"))}</small></div><span class="pill ok">${esc(t("status.ACCEPTED"))}</span></div><div class="case"><div><b lang="ja">錦町1-2</b><small>${esc(t("how.d.amb"))}</small></div><span class="pill warn">${esc(t("status.AMBIGUOUS"))} · ${amb.candidates.length}</span></div><div class="case"><div><b lang="ja">東京タワー</b><small>${esc(t("how.d.bad"))}</small></div><span class="pill bad">${esc(t("status.UNSUPPORTED"))}</span></div></div>`,
     `<p class="canon" lang="ja" style="margin:0">錦町1-2</p><ul class="bars"><li style="height:0"><span class="thresh" style="left:calc((100% - 68px) * ${thr.toFixed(4)})"><span>${esc(t("how.w.bar", { t: pct(thr) }))}</span></span></li>${nishiki.candidates.slice(0, 5).map((cd, i) => `<li class="${i ? "" : "top"}" style="--i:${i}"><span class="bar-track"><span class="bar-fill" style="width:${(cd.probability * 100).toFixed(2)}%"></span></span><span class="bar-name" lang="ja">${esc(cd.name)}</span><span class="bar-p">${pct(cd.probability, 1)}</span></li>`).join("")}</ul><p class="msg">${esc(t("r.notanswered"))} — ${esc(t("r.best", { name: nishiki.candidates[0].name, p: pct(nishiki.candidates[0].probability, 1), t: pct(thr) }))}</p>`,
   ];
   body.innerHTML = views.map((v, i) => `<div class="stage-view ${i + 1 === stageStep ? "on" : ""}" data-view="${i + 1}">${v}</div>`).join("");
@@ -1103,12 +963,7 @@ async function boot() {
   runExample("normalize:shiba");
   if (sceneName === "console") applyMapState(consoleState);
   if (field) {
-    field.onFrame = () => {
-      updateCallouts(); updateHud();
-      // A pointer resting on the map reads the light under it as soon as there is one: when the lights settle
-      // after gathering, when a camera flight ends, when more lights are drawn. Pointer events alone miss these.
-      if (hovering && pointer && !hudPick && !touch) queuePick();
-    };
+    field.onFrame = () => { updateCallouts(); updateHud(); };
     field.addEventListener("ready", () => {
       field.beginIntro();
       if (sceneName === "hero") applyMapState(heroState); else if (sceneName === "console") applyMapState(consoleState);
