@@ -1,6 +1,6 @@
 // sushilraj.dev/jaden — the page around the engine.
-import { STRINGS, format } from "./i18n.js?v=c15";
-import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c19";
+import { STRINGS, format } from "./i18n.js?v=c16";
+import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c20";
 import { Engine } from "./engine.js?v=c7";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -109,23 +109,30 @@ try { field = new Field(canvas, { reducedMotion: reduced }); }
 catch { document.documentElement.classList.add("no-webgl"); drawStatic(canvas, "data/field.json").catch(() => {}); }
 
 const yawFor = (aspect) => (aspect > 1.15 ? 0.5 : aspect < 0.8 ? -0.38 : 0.12);
-let heroState = null, consoleState = null, sceneName = "hero", activeSection = "top";
+let heroState = null, consoleState = null, featState = null, sceneName = "hero", activeSection = "top";
 const SCENES = {
-  hero: { form: FORM.MAP, window: $(".hero-window"), pitch: 0.6, yaw: (a) => yawFor(a) + 0.05 * Math.sin(performance.now() / 11000), fit: () => heroState?.fit || "japan", gain: 1, amb: "scan", streams: 3, inset: () => keyInset() },
-  console: { form: FORM.MAP, window: $(".map-window"), pitch: 0.5, yaw: () => 0.06 * Math.sin(performance.now() / 9000), fit: () => consoleState?.fit || "japan", gain: 1, minDist: 0.9, streams: 4, inset: () => keyInset() },
+  hero: { form: FORM.MAP, window: $(".hero-window"), pitch: 0.6, yaw: (a) => yawFor(a) + 0.05 * Math.sin(performance.now() / 11000), fit: () => heroState?.fit || "japan", gain: 1, inset: () => keyInset() },
+  console: { form: FORM.MAP, window: $(".map-window"), pitch: 0.5, yaw: () => 0.06 * Math.sin(performance.now() / 9000), fit: () => consoleState?.fit || "japan", gain: 1, minDist: 0.9, inset: () => keyInset() },
   stream: { form: FORM.STREAM, window: null, pitch: 0.32, yaw: 0, dist: 30, fit: { cx: 0, cy: 0 }, gain: 1.45 },
-  sea: { form: FORM.SEA, window: null, pitch: 1.02, yaw: 0, dist: 13.5, fit: { cx: 0, cy: -8 }, gain: 1.5, amb: "rain", fog: [1.8, 3.6] },
+  sea: { form: FORM.SEA, window: null, pitch: 1.0, yaw: 0, dist: 15, fit: { cx: 0, cy: -5 }, gain: 1.5, amb: "rain", fog: [1.8, 3.6] },
   quiet: { form: FORM.MAP, window: null, pitch: 0, yaw: 0, fit: "japan", gain: 0.5, margin: 1.02 },
   // the quiet parts each have their own life
-  // the features float in a slow, dim cloud of lights: nothing bright runs through the text
-  feat: { form: FORM.NEBULA, window: null, pitch: 0.35, yaw: 0, dist: 34, fit: { cx: 0, cy: 0 }, gain: 0.8 },
+  // The features: Japan, low and turning, its towns lighting up now and then as if addresses were being checked; with
+  // the pointer on an entry, the map flies to that entry's own example, worked out by JADEN, and shows what it found.
+  feat: {
+    form: FORM.MAP, window: null, fit: () => featState?.fit || "japan", gain: 0.85, margin: 1.02, minDist: 0.9,
+    get pitch() { return featState?.fit ? 0.62 : 0.92; },
+    yaw: () => (featState?.fit ? 0.2 : 0.35 + performance.now() * 0.000035),
+    get amb() { return featState ? featState.amb : "pings"; },
+    get drop() { return narrow() ? 0.24 : 0; },                    // on a phone, below the entry being read
+  },
   // the footer: Japan standing up, a skyline of every town
-  fabric: { form: FORM.FABRIC, window: $(".fabric-stage"), pitch: 1.12, yaw: 0.8, fit: "japan", gain: 1.15, margin: 1.15, fog: [1.1, 2.4] },
+  fabric: { form: FORM.FABRIC, window: $(".fabric-stage"), pitch: 1.12, yaw: 0.8, fit: "japan", gain: 1.15, margin: 1.12, drop: 0.2, fog: [1.1, 2.4] },
   use: { form: FORM.MAP, window: null, pitch: 0.75, yaw: () => performance.now() * 0.00004, fit: "japan", gain: 0.6, margin: 1.06 },
   paper: { form: FORM.MAP, window: null, pitch: 0.6, yaw: 0.35, fit: "japan", gain: 0.6, margin: 1.04, amb: "spores" },
 };
 const mapScene = () => sceneName === "hero" || sceneName === "console";
-const currentState = () => (sceneName === "hero" ? heroState : sceneName === "console" ? consoleState : null);
+const currentState = () => (sceneName === "hero" ? heroState : sceneName === "console" ? consoleState : sceneName === "feat" ? featState : null);
 const mapSettled = () => field && field.ready && field.form.to === FORM.MAP && field.form.prog >= 1;
 
 function activateScene(name, section) {
@@ -139,6 +146,7 @@ function activateScene(name, section) {
   }
   if (name === "hero") tickerStart(); else tickerStop();
   if (!mapScene()) hideHud();
+  field?.emphasize(null);
   updateKeyNow();
 }
 
@@ -211,9 +219,9 @@ function updateCallouts() {
       c.w = tag.offsetWidth; c.h = tag.offsetHeight;
       c.base = c.count ? -c.h / 2 : c.el.classList.contains("small") ? 22 : 34;
     }
-    const flip = !c.count && p.x - 14 + c.w > innerWidth - 12;   // near the right edge: hang the label leftwards
+    const flip = !c.count && p.x + c.w > innerWidth - 12;   // near the right edge: hang the label leftwards
     c.el.classList.toggle("left", flip);
-    let x0 = c.count ? p.x - c.w / 2 : flip ? p.x + 14 - c.w : p.x - 14;
+    let x0 = c.count ? p.x - c.w / 2 : flip ? p.x + 1 - c.w : p.x - 1;
     const shift = x0 < 8 ? 8 - x0 : x0 + c.w > innerWidth - 8 ? innerWidth - 8 - x0 - c.w : 0;   // keep the label on screen
     x0 += shift;
     c.el.style.setProperty("--shift", `${shift.toFixed(1)}px`);
@@ -247,12 +255,13 @@ function stateForRecord(d, where) {
     const m = muni(d.lg_code);
     if (lat == null && m) { lat = m.lat; lon = m.lon; }
     const caption = t(hero ? "now.hero.ok" : "now.ok", { place: muniLabel(d.lg_code) });
-    if (lat == null) return { hi: d.lg_code ? [{ code: d.lg_code, color: "jade" }] : [], caption };
+    const ctx = m ? [{ pref: m.pref }] : [];                // the address's first level: its prefecture, faintly round it
+    if (lat == null) return { hi: d.lg_code ? [{ code: d.lg_code, color: "jade" }, ...ctx] : [], caption };
     const half = hero ? (reduced ? null : 0.85) : d.location ? 0.55 : 0.6;
     const postal = d.postal_code && !/0000$/.test(d.postal_code) ? `〒${d.postal_code}` : "";
     const small = hero ? postal : [t("co.answer"), postal].filter(Boolean).join(" · ");
     return {
-      hi: [{ code: d.lg_code, color: "jade" }], focus: { lat, lon }, fit: half ? boxAround(lat, lon, half) : null, caption,
+      hi: [{ code: d.lg_code, color: "jade" }, ...ctx], focus: { lat, lon }, fit: half ? boxAround(lat, lon, half) : null, caption,
       callouts: [{ lat, lon, html: `<span lang="ja">${esc(placeName(d))}</span><small>${esc(small)}</small>` }],
     };
   }
@@ -588,6 +597,7 @@ function jsonBlock(data) {
 
 function render(tool, out, opts = {}, quiet = false) {
   lastRender = { tool, out, opts };
+  field?.emphasize(null);
   if (!out.ok) {
     const err = out.data?.error || {};
     let msg = tl(`err.${err.code}`, err.message || "");
@@ -626,7 +636,7 @@ function partsOf(d) {
   const inferred = { prefecture: c.prefecture_inferred, city: c.municipality_inferred };
   return PART_ORDER.filter((k) => val[k]).map((k, i) => {
     const cls = inferred[k] ? "inferred" : ok[k] ? "ok" : "";
-    return `<li class="part ${cls}" style="--i:${i}" data-note="${esc(t("part.inferred"))}"><b lang="ja">${esc(val[k])}</b><small>${esc(t(`part.${k}`))}</small></li>`;
+    return `<li class="part ${cls}" data-k="${k}" style="--i:${i}" data-note="${esc(t("part.inferred"))}"><b lang="ja">${esc(val[k])}</b><small>${esc(t(`part.${k}`))}</small></li>`;
   }).join("");
 }
 // JADEN explains itself in English; the common explanations, in Japanese for the Japanese page
@@ -728,6 +738,7 @@ const RENDER = {
     if (!top) return { html: h, state: { hi: [], caption: t("now.none") } };
     const pmax = top.probability || 1;
     const hi = cands.slice(0, 40).map((c, i) => ({ code: c.lg_code, color: d.answered && i === 0 ? "jade" : "amber", w: Math.sqrt(c.probability / pmax) }));
+    if (d.answered && muni(top.lg_code)) hi.push({ pref: muni(top.lg_code).pref });
     const ms = cands.slice(0, 12).map((c) => muni(c.lg_code)).filter((m) => m && m.lat != null);
     const labels = cands.slice(0, 4).map((c) => ({ c, m: muni(c.lg_code) })).filter((x) => x.m && x.m.lat != null)
       .map(({ c, m }, i) => ({ lat: m.lat, lon: m.lon, cls: `${d.answered && i === 0 ? "" : "amber"} ${i ? "small" : ""}`, html: `<span lang="ja">${esc(c.name)}</span><small>${esc(t("co.likely", { p: pct(c.probability, 1) }))}</small>` }));
@@ -923,14 +934,15 @@ qInput.addEventListener("blur", () => setTimeout(() => { if (document.activeElem
 
 // ------------------------------------------------------------------------------------------------ map hover read-out
 const hudPin = $("#hudPin"), hudLabel = $("#hudLabel"), hudStem = $("#hudStem");
-let hudPick = null, hudSeq = 0, lookT = 0, lastTap = null, pointer = null, hovering = false;
+let hudPick = null, hudSeq = 0, lookT = 0, lastTap = null, pointer = null, hovering = false, hudXY = null;
 const overMap = (target) => target === document.body || target === document.documentElement || target === canvas || target.matches?.("main, section[data-scene], footer, .hero-window, .map-window, .console-grid, .how-grid");
 
 function hideHud() {
   if (!hudPick) return;
-  hudPick = null; clearTimeout(lookT);
+  hudPick = null; hudXY = null; clearTimeout(lookT);
   hudPin.classList.remove("on"); hudStem.classList.remove("on");
   field?.select(-1);
+  field?.hoverMuni(-1);
   clearTimeout(unpauseTimer);
   unpauseTimer = setTimeout(() => { tickPaused = false; }, 1500);
 }
@@ -950,6 +962,7 @@ function showHud(p) {
   $("#hudAct").textContent = engine.state === "ready" ? t(touch ? "hud.tap" : "hud.click") : engine.state === "error" ? t("hud.down") : t("hud.loading");
   hudPin.classList.add("on"); hudStem.classList.add("on");
   field?.select(p.i);
+  field?.hoverMuni(m ? m.i : -1);
   updateHud();
   // the town is named once the pointer settles on it, not for every light it passes over
   clearTimeout(lookT);
@@ -966,16 +979,19 @@ async function lookUpHud(p) {
     if (hudPick === p) showHud(p);
   } catch { /* superseded */ }
 }
-function updateHud() {
+function updateHud(dt = 0.016) {
   if (!hudPick || !field) return;
   const rest = field.restScreen(hudPick.i), lit = field.litScreen(hudPick.i);
   if (!rest || !lit) return hideHud();
-  // the ring rides the light as the lens lifts it; a stem of light ties it to where the town lies on the map
-  hudPin.style.transform = `translate3d(${lit.x.toFixed(1)}px, ${lit.y.toFixed(1)}px, 0)`;
-  const dx = lit.x - rest.x, dy = lit.y - rest.y, len = Math.hypot(dx, dy);
-  hudStem.style.width = `${Math.max(0, len - 15).toFixed(1)}px`;
+  // the ring rides the light as the lens lifts it, gliding to the next light instead of jumping there; a stem of light
+  // ties it to where the town lies on the map
+  if (!hudXY) hudXY = { x: lit.x, y: lit.y };
+  else { const k = 1 - Math.exp(-dt * 14); hudXY.x += (lit.x - hudXY.x) * k; hudXY.y += (lit.y - hudXY.y) * k; }
+  hudPin.style.transform = `translate3d(${hudXY.x.toFixed(1)}px, ${hudXY.y.toFixed(1)}px, 0)`;
+  const dx = hudXY.x - rest.x, dy = hudXY.y - rest.y, len = Math.hypot(dx, dy);
+  hudStem.style.width = `${Math.max(0, len - 11).toFixed(1)}px`;
   hudStem.style.transform = `translate3d(${rest.x.toFixed(1)}px, ${rest.y.toFixed(1)}px, 0) rotate(${Math.atan2(dy, dx).toFixed(4)}rad)`;
-  placeHudLabel(lit);
+  placeHudLabel(hudXY);
 }
 // The read-out sits beside its light, on the side where it fits and clears the answer's labels, the bar and the map key.
 function placeHudLabel(s) {
@@ -984,7 +1000,7 @@ function placeHudLabel(s) {
   const floor = keyEl.classList.contains("on") ? keyEl.getBoundingClientRect().top - 8 : innerHeight - 8;
   let best = null;
   for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-    const x0 = sx > 0 ? s.x + 22 : s.x - 22 - w, y0 = sy > 0 ? s.y + 18 : s.y - 18 - h;
+    const x0 = sx > 0 ? s.x + 34 : s.x - 34 - w, y0 = sy > 0 ? s.y + 22 : s.y - 22 - h;   // clear of the lens's glow
     const out = x0 < 8 || x0 + w > innerWidth - 8 || y0 < 72 || y0 + h > floor;
     const clash = taken.some((r) => x0 < r.right + 6 && x0 + w > r.left - 6 && y0 < r.bottom + 6 && y0 + h > r.top - 6);
     const cost = (out ? 2 : 0) + (clash ? 1 : 0);
@@ -1178,7 +1194,7 @@ function refreshLabels(now) {
   if (on) {
     const r = visibleWindow();
     const scale = field.viewScale((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2);
-    const cap = sceneName === "hero" ? 3 : 5;                // a few names, never a crowd
+    const cap = currentState()?.callouts?.length || sceneName === "hero" ? 2 : 3;   // a few names, never a crowd
     if (scale != null && scale > 0.011) pick = cityMunis.slice(0, cap).map((c) => ({ ...c, city: true }));
     else if (scale != null) {
       const lit = new Set((currentState()?.hi || []).map((h) => h.code));
@@ -1214,6 +1230,7 @@ function refreshLabels(now) {
   for (const [id, L] of labelPool) if (!keep.has(id)) { L.el.remove(); labelPool.delete(id); }
 }
 function placeLabels() {
+  labelRoot.classList.toggle("hush", !!hudPick);              // the names step back while the pointer reads a place
   if (!labels.length) return;
   const taken = [...calloutRects];
   if (hudPick) {
@@ -1269,7 +1286,12 @@ if (dockEl) {
 // the features' swipe line: how far along the index you are
 const featGridEl = document.getElementById("featGrid"), featProg = document.getElementById("featProgress");
 if (featGridEl && featProg) {
-  const onSwipe = () => { const w = featGridEl.scrollWidth; featProg.style.transform = `scaleX(${w ? Math.min(1, (featGridEl.scrollLeft + featGridEl.clientWidth) / w).toFixed(4) : 1})`; };
+  const onSwipe = () => {
+    const w = featGridEl.scrollWidth; featProg.style.transform = `scaleX(${w ? Math.min(1, (featGridEl.scrollLeft + featGridEl.clientWidth) / w).toFixed(4) : 1})`;
+    // on a phone the entry swiped into view shows its example on the map behind
+    const card = featGridEl.querySelector(".feat");
+    if (narrow() && card && featGridEl.scrollLeft > 4) showFeat(Math.round(featGridEl.scrollLeft / (card.offsetWidth + 20)));
+  };
   featGridEl.addEventListener("scroll", onSwipe, { passive: true });
   addEventListener("resize", onSwipe);
   onSwipe();
@@ -1388,7 +1410,47 @@ function countUp(el) {
   requestAnimationFrame(step);
 }
 
+// ------------------------------------------------------------------------------------------------ the features' examples on the map
+// Each entry's example, worked out by JADEN ahead of time, shown where it lies while the pointer is on the entry (on a
+// phone, while the entry is the one swiped into view). Whole files and the API have no one place: Japan lights up all over.
+const FEAT_EX = ["normalize:shiba", "normalize:kyoto", "normalize:typofix", "normalize:kana", "normalize:shiba", "compare:same", "postal:shiba",
+  "reverse:tower", "extract:email", "*", "*", "resolve:nishiki", "history:hatogaya", "audit:conflict"];
+function featStateFor(i) {
+  const key = FEAT_EX[i];
+  if (!key || !field?.ready) return null;
+  if (key === "*") return { hi: [], amb: "pings" };
+  const e = ex(key);
+  if (!e?.ok) return null;
+  const tool = key.split(":")[0];
+  let st = null;
+  try {
+    if (tool === "reverse") {
+      const r = e.data.results?.[0], m = r && muni(r.lg_code);
+      st = r && m ? { hi: [{ code: r.lg_code, color: "jade" }, { pref: m.pref }], focus: { lat: r.latitude, lon: r.longitude }, fit: boxAround(r.latitude, r.longitude, 0.5) } : null;
+    } else st = RENDER[tool]?.(e.data, {})?.state || null;
+  } catch { st = null; }
+  // behind the text the places glow, softer than on the map above
+  return st ? { ...st, hi: (st.hi || []).map((h) => (h.pref ? h : { ...h, w: (h.w ?? 1) * 0.55 })), callouts: [], alarm: false, amb: null } : null;
+}
+let featAt = -1, featLeave = 0;
+function showFeat(i) {
+  clearTimeout(featLeave);
+  if (i === featAt) return;
+  featAt = i;
+  featState = i >= 0 ? featStateFor(i) : null;
+  if (sceneName === "feat") applyMapState(featState);
+}
+$$(".feat").forEach((card, i) => {
+  card.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") showFeat(i); });
+  // a moment's grace, so moving from one entry to the next does not send the map back to all of Japan in between
+  card.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") { clearTimeout(featLeave); featLeave = setTimeout(() => showFeat(-1), 650); } });
+});
+
 // ------------------------------------------------------------------------------------------------ small interactions
+// the parts of an address name places: point at one in the result and the map lights that place, its municipality or
+// its prefecture, while everything else steps back
+resultEl.addEventListener("pointerover", (e) => { const li = e.target.closest?.(".part"); if (li && sceneName === "console") field?.emphasize(li.dataset.k); });
+resultEl.addEventListener("pointerout", (e) => { const li = e.target.closest?.(".part"); if (li && !li.contains(e.relatedTarget)) field?.emphasize(null); });
 for (const f of $$(".feat")) {
   f.addEventListener("pointermove", (e) => {
     const r = f.getBoundingClientRect();
@@ -1466,7 +1528,7 @@ async function boot() {
   for (const el of $$(".hero .rv")) el.classList.add("in");
   runExample("normalize:shiba");
   if (field) {
-    field.onFrame = (dt, now) => { updateCallouts(); rePick(); updateHud(); updateKey(); refreshLabels(now); placeLabels(); drawLocator(now); };
+    field.onFrame = (dt, now) => { updateCallouts(); rePick(); updateHud(dt); updateKey(); refreshLabels(now); placeLabels(); drawLocator(now); };
     field.addEventListener("ready", () => {
       cityMunis = CITY_LABELS.map(([pref, name, ja, en]) => ({ m: field.munis.find((x) => x.pref === pref && x.name === name), ja, en })).filter((x) => x.m && x.m.lat != null);
       buildLocator();

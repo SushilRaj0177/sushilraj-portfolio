@@ -956,3 +956,86 @@ html[lang="ja"] h2.title, html[lang="ja"] .how-step h3, html[lang="ja"] .chart-w
 .hero .cta { margin-top: 44px; }
 /* the map whispers its names */
 .mlabel.on { opacity: .58; }
+
+/* ---------------------------------------------------------------- the map says each thing once, quietly */
+:root { --ease-soft: cubic-bezier(.22, .8, .24, 1); --halo: 0 0 3px #020807, 0 0 10px #020807, 0 0 24px #020807; }
+/* the answer: its name hangs over its light on a fine stem, with no card round it */
+.callout .tag {
+  left: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  transform: translateX(-1px); font-size: 14px; letter-spacing: .01em; text-shadow: var(--halo);
+}
+.callout.left .tag { left: auto; right: 0; transform: translateX(1px); text-align: right; }
+.callout .tag small { margin-top: 3px; font-size: 10.5px; letter-spacing: .06em; }
+.callout.small .tag { padding: 0; font-size: 12.5px; }
+.callout .stem { background: linear-gradient(to top, rgba(116, 240, 194, .7), rgba(116, 240, 194, 0)); }
+.callout .dot { left: -4px; top: -4px; width: 8px; height: 8px; }
+.callout { transition: opacity .8s var(--ease-soft); }
+.callouts.dim .callout:not(.off) { opacity: .14; }
+/* the read-out: the place under the pointer named beside its light, held legible by a halo of dark, not a card; the ring
+   opens round the light, the name settles in after it, and how to check it comes last */
+.hud-pin { transition: opacity .45s var(--ease-soft); }
+.hud-label {
+  left: 34px; top: 22px; min-width: 0; max-width: 300px; padding: 0; border: 0; background: none; box-shadow: none;
+  backdrop-filter: none; -webkit-backdrop-filter: none; text-shadow: var(--halo), 0 0 40px rgba(2, 8, 7, .85);
+  opacity: 0; transform: translateY(5px); transition: opacity .55s var(--ease-soft) .08s, transform .7s var(--ease-soft) .08s;
+}
+.hud-pin.on .hud-label { opacity: 1; transform: none; }
+.hud-label.flip-x { left: auto; right: 34px; text-align: right; }
+.hud-label.flip-y { top: auto; bottom: 22px; }
+.hud-sub { margin-top: 4px; color: var(--fg-2); }
+.hud-act { margin-top: 7px; font: 500 11px var(--font-mono); letter-spacing: .04em; text-transform: none; color: var(--jade-300); opacity: 0; transition: opacity .7s var(--ease-soft) .5s; }
+.hud-pin.on .hud-act { opacity: .85; }
+.hud-ring {
+  left: -11px; top: -11px; width: 22px; height: 22px; animation: none; opacity: 0; transform: scale(.3);
+  box-shadow: 0 0 14px rgba(47, 211, 154, .45), inset 0 0 8px rgba(47, 211, 154, .25);
+  transition: transform .8s cubic-bezier(.2, 1.35, .3, 1), opacity .4s var(--ease-soft);
+}
+.hud-pin.on .hud-ring { opacity: 1; transform: scale(1); }
+.hud-ring::before { top: -8px; height: 38px; opacity: .35; }
+.hud-ring::after { left: -8px; width: 38px; opacity: .35; }
+.hud-stem { transition: opacity .6s var(--ease-soft); }
+/* place names whisper, and fall silent while the pointer reads a place */
+.mlabel { transition: opacity .9s var(--ease-soft); }
+.mlabel small { color: rgba(167, 193, 182, .62); }
+.maplabels.hush .mlabel.on { opacity: 0; }
+/* the map key, folded: one quiet line under the map, not a box over it */
+.map-key.collapsed { background: none; border-color: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 8px 0 0; }
+.map-key.collapsed::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--line-2) 18%, var(--line-2) 82%, transparent); }
+.map-key.collapsed .key-now { font-size: 12.5px; color: var(--fg-2); text-shadow: var(--halo); }
+.map-key.collapsed .key-actions .small-btn { background: rgba(2, 10, 8, .55); }
+/* a part of the address, pointed at, lights its place on the map */
+.part { transition: background-color .8s var(--ease-soft), box-shadow .8s var(--ease-soft), translate .8s cubic-bezier(.2, 1.25, .3, 1); }
+@media (hover: hover) { .part:hover { translate: 0 -2px; background-color: rgba(47, 211, 154, .12); transition-duration: .45s; } }
+
+/* ---------------------------------------------------------------- hover with weight: things answer the pointer over half a
+   second and let go more slowly still, each in its own way */
+.nav a { transition: color .9s var(--ease-soft); }
+.nav a:hover { transition-duration: .45s; }
+.nav a::after { transition: transform .9s var(--ease-soft); }
+.back, .engine, .pill-btn, .tab, .copy, .small-btn, .key-toggle, .seemap, .suggest li {
+  transition: color .8s var(--ease-soft), border-color .8s var(--ease-soft), background-color .8s var(--ease-soft), box-shadow .8s var(--ease-soft);
+}
+.back:hover, .engine:hover, .pill-btn:hover, .tab:hover, .copy:hover, .small-btn:hover, .key-toggle:hover, .seemap:hover, .suggest li:hover { transition-duration: .4s; }
+.btn { transition: transform .9s cubic-bezier(.2, 1.25, .3, 1), box-shadow 1s var(--ease-soft), background .6s; }
+.btn:hover { transition-duration: .55s, .6s, .4s; }
+.btn .arrow { transition: transform .8s cubic-bezier(.2, 1.35, .3, 1); }
+.go { transition: transform .7s cubic-bezier(.2, 1.25, .3, 1), box-shadow .8s var(--ease-soft); }
+.chip { transition: border-color .8s var(--ease-soft), background-color .8s var(--ease-soft), transform .8s cubic-bezier(.2, 1.25, .3, 1); }
+.chip:hover { transition-duration: .4s; }
+/* features: a hairline draws across the entry under the pointer, its number lights, its title leans in */
+.feat.glass { background: linear-gradient(90deg, rgba(116, 240, 194, .75), rgba(116, 240, 194, .12)) left top / 0 1px no-repeat; transition: background-size 1.1s var(--ease-soft); }
+.feat.glass:hover { background-size: 100% 1px; box-shadow: inset 0 1px 0 var(--line); transition-duration: .8s; }
+.feat h3 { transition: transform 1s var(--ease-soft); }
+.feat p, .feat code { transition: color 1s var(--ease-soft); }
+.feat::after { transition: color 1s var(--ease-soft); }
+@media (hover: hover) {
+  .feat:hover h3 { transform: translateX(6px); transition-duration: .6s; }
+  .feat:hover p { color: var(--fg); transition-duration: .5s; }
+  .feat:hover code { color: var(--fg-2); transition-duration: .5s; }
+  .feat:hover::after { transition-duration: .5s; }
+}
+.foot-grid a { transition: text-decoration-color .9s var(--ease-soft), color .9s var(--ease-soft); }
+.foot-grid a:hover { transition-duration: .45s; }
+.foot-bottom a { transition: color .9s var(--ease-soft), border-color .9s var(--ease-soft); }
+.foot-bottom a:hover { transition-duration: .45s; }
+

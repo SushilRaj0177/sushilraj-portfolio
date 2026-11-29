@@ -1,7 +1,7 @@
 // The field: every registered town in Japan (191,100 points from MLIT's town list) drawn with WebGL2.
-// The same points re-form for each part of the page: a nebula that condenses into Japan, a river for
-// "how it works", a sea for the evidence. Results light up the municipalities JADEN names: jade when it is
-// sure, amber when several places remain, cinnabar when nothing matches.
+// The same points re-form for each part of the page: loose dust that settles into Japan, a river of dust for
+// "how it works", Kyoto's streets at night for the evidence, a skyline of every town for the footer. Results light up
+// the places JADEN names: jade when it is sure, amber when several places remain, cinnabar when nothing matches.
 
 const LON0 = 137.2, LAT0 = 36.6, KX = Math.cos(36.6 * Math.PI / 180);
 export const geoToWorld = (lat, lon) => [(lon - LON0) * KX, lat - LAT0];
@@ -56,6 +56,8 @@ const xform = (m, x, y, z, w) => [
   m[2] * x + m[6] * y + m[10] * z + m[14] * w, m[3] * x + m[7] * y + m[11] * z + m[15] * w,
 ];
 const damp = (cur, tgt, k, dt) => cur + (tgt - cur) * (1 - Math.exp(-k * dt));
+// a critically damped spring: it follows its target with weight and settles without overshooting
+function spring(x, v, tgt, w, dt) { v += (w * w * (tgt - x) - 2 * w * v) * dt; return [x + v * dt, v]; }
 function dampAngle(cur, tgt, k, dt) {
   let d = tgt - cur;
   while (d > Math.PI) d -= 2 * Math.PI;
@@ -68,27 +70,25 @@ const VS = `#version 300 es
 precision highp float;
 layout(location = 0) in vec2 aGeo;
 layout(location = 1) in float aMuni;
-layout(location = 2) in vec2 aWord;      // each light's place in the footer's name
+layout(location = 2) in vec2 aWord;      // x: how crowded the town's place is, so how tall it stands in the footer's skyline
 uniform mat4 uPV;
 uniform vec2 uOff;
-uniform float uTime, uMotion, uProg, uStagger, uCount, uSize, uDpr, uGain, uHiOn, uPulse, uAlarm, uIntro;
+uniform float uTime, uMotion, uProg, uStagger, uSize, uDpr, uGain, uHiOn, uPulse, uAlarm, uIntro;
 uniform int uFrom, uTo;
-uniform vec3 uMouse;
-uniform vec3 uMass[2];     // the evidence's sea: two bodies drifting over spacetime (place, mass)
-uniform vec3 uCursor;      // the pointer on screen (NDC) and the screen's aspect
-uniform vec3 uCamRight, uCamUp;   // the screen's axes in the world, for things that face the eye
+uniform vec3 uMouse;       // the pointer over the ground (world, followed with weight) and how strongly it touches
+uniform vec3 uCursor;      // the pointer on screen (NDC, followed with weight) and the screen's aspect
 uniform vec2 uFog;         // depth haze: where it starts and where it is thickest
 uniform vec3 uLens;        // the pointer's lens: reach², lift, push, scaled so it looks the same at every zoom
-uniform vec4 uFocus;
-uniform vec4 uAmb;        // each quiet part of the page has its own life: scan, pings, rain, spores
-uniform vec4 uDrops[6];   // pings on the map, drops on the sea: place, age (s), strength
-uniform vec2 uSel;        // the light the pointer reads (vertex id) and how lit it is
-uniform vec4 uTouch;      // phones: a ring of light from a touch: place, radius, strength
-uniform vec4 uTrail[8];   // the pointer's wake over the map: place, age (s), strength
+uniform vec4 uFocus;       // the place found, and whether there is one
+uniform vec4 uAmb;         // each quiet part of the page has its own life: -, -, addresses found in the city, spores
+uniform vec4 uDrops[6];    // addresses found in the city: place, age (s), strength
+uniform vec2 uSel;         // the light the pointer reads (vertex id) and how lit it is
+uniform vec4 uTouch;       // phones: a ring of light from a touch: place, radius, strength
+uniform vec4 uTrail[8];    // the pointer's wake over the map: place, age (s), strength
 uniform float uTrailN;
-uniform vec4 uArc[6];     // streams of light between places: from, to
-uniform vec4 uArcMeta[6]; // and each stream's strength, arc height, speed
-uniform sampler2D uHi;
+uniform vec4 uHov;         // the municipality under the pointer, and the one it just left: index, strength, index, strength
+uniform vec3 uEmph;        // the part of the address pointed at in the result: its prefecture, its municipality, its place
+uniform sampler2D uHi;     // per municipality: the place found, places it could be, where a wrong code points, its prefecture
 out vec3 vCol;
 
 // Each light's random numbers come from an integer hash of its index, the same on every GPU. (fract(sin(n)) loses
@@ -96,22 +96,84 @@ out vec3 vCol;
 // together on the river as one visible thread.)
 uint hashU(uint x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; }
 float rnd(uint x) { return float(hashU(x) >> 8) * (1.0 / 16777216.0); }
+// a lot's own random numbers, from where it lies
+vec4 lotRnd(vec2 lot) {
+  uint h = hashU(uint(int(lot.x) + 32768) * 73856093u ^ uint(int(lot.y) + 32768) * 19349663u);
+  return vec4(float(h >> 8), float(hashU(h + 1u) >> 8), float(hashU(h + 2u) >> 8), float(hashU(h + 3u) >> 8)) * (1.0 / 16777216.0);
+}
 
-vec3 formation(int f, vec2 g, vec2 w, float cell, vec3 r, float t) {
+// The footer: Japan standing up. The towns of each small lot stand together as one building, as tall as their place is
+// crowded; every town is a lit window on one of its storeys and the top storey burns. Setbacks narrow the tallest toward
+// the sky and their spires blink red. A tenth of the lights stay on the ground and draw the coast at the buildings' feet,
+// and a slow swell rolls through the skyline from west to east.
+vec3 skyline(vec2 g, float H0, vec3 r, float t, inout vec2 tag) {
+  if (r.y < 0.1 || H0 < 0.02) return vec3(g, 0.0);
+  const float L = 0.045;
+  vec2 lot = floor(g / L);
+  vec4 q = lotRnd(lot);
+  vec2 c = (lot + 0.5 + (q.yz - 0.5) * 0.5) * L;
+  bool tall = q.w > 0.94 && H0 > 0.3;
+  float Hs = H0 * (0.35 + 0.65 * q.x) * (tall ? 1.9 : 1.0);
+  float nf = max(1.0, floor(Hs / 0.05));
+  float k = floor(r.z * nf);
+  float z = (k + 0.5) / nf * Hs * (0.86 + 0.14 * sin(t * 0.6 + c.x * 0.7 - c.y * 0.3));
+  float bw = L * mix(0.04, 0.16, q.y) * (0.6 + 0.4 * min(H0, 1.0)) * (1.0 - 0.55 * smoothstep(0.55, 1.0, (k + 0.5) / nf));
+  vec2 off = (vec2(r.x, fract(r.x * 37.0)) - 0.5) * 2.0 * bw;
+  tag.x = k > nf - 1.5 ? 0.7 : 0.0;
+  if (tall && r.y < 0.118) {
+    z = Hs * (1.0 + 0.2 * r.z); off = vec2(0.0);
+    tag = vec2(0.4, r.z > 0.8 ? 1.0 + q.z * 0.9 : 0.0);
+  }
+  return vec3(c + off, z);
+}
+
+// The evidence: Kyoto's chessboard of streets (碁盤の目, the grid its street-direction addresses are written against), at
+// night. The streets are ribbons of lamps and the great avenues twice as wide, with traffic running each way along them;
+// rows of narrow town houses face the street round every block, their gardens dark in the middle. The city breathes.
+vec3 city(vec3 r, float t, inout vec2 tag) {
+  const float NX = 44.0, NY = 30.0, W = 36.0, D = 24.0, YC = -3.0;   // the city fills what the camera sees of it
+  float bx = W / NX, by = D / NY;
+  float x, y, z = 0.0;
+  float a = fract(r.z * 37.0) + fract(r.z * 91.0) - 1.0;          // across a street: most lamps near its middle
+  if (r.y < 0.42) {
+    bool ew = r.y < 0.21;
+    float j = floor(fract(r.z * 7.31) * (ew ? NY : NX));
+    float w = mod(j, 5.0) == 2.0 ? 0.085 : 0.04;
+    if (ew) { x = (r.x - 0.5) * W; y = ((j + 0.5) / NY - 0.5) * D + YC + a * w; }
+    else { x = ((j + 0.5) / NX - 0.5) * W + a * w; y = (r.x - 0.5) * D + YC; }
+    tag.x = w > 0.05 ? 0.3 : 0.0;
+  } else if (r.y < 0.54) {
+    bool ew = r.y < 0.48;
+    float j = floor(fract(r.z * 5.17) * (ew ? 6.0 : 9.0)) * 5.0 + 2.0;
+    float dir = fract(r.z * 53.0) < 0.5 ? -1.0 : 1.0;
+    float s = fract(r.x + t * (0.005 + 0.007 * fract(r.z * 17.0)) * dir);
+    if (ew) { x = (s - 0.5) * W; y = ((j + 0.5) / NY - 0.5) * D + YC + dir * 0.04; }
+    else { x = ((j + 0.5) / NX - 0.5) * W + dir * 0.04; y = (s - 0.5) * D + YC; }
+    tag.x = 1.0;
+  } else if (r.y < 0.92) {
+    float u = (r.y - 0.54) / 0.38;                                   // what is left of r.y is a fresh random number
+    float bi = floor(r.x * (NX - 1.0)), bj = floor(fract(r.x * 61.0) * (NY - 1.0));
+    float x0 = ((bi + 0.5) / NX - 0.5) * W, y0 = ((bj + 0.5) / NY - 0.5) * D + YC;
+    float side = floor(u * 4.0);
+    float d = fract(u * 31.0) < 0.6 ? 0.09 : 0.17;                  // the house fronts, and their backs
+    float len = (side < 2.0 ? bx : by) - 0.2, n = floor(len / 0.07);
+    float q = 0.1 + (floor(fract(r.z * 3.7) * n) + 0.5) * (len / n);
+    if (side < 1.0) { x = x0 + q; y = y0 + d; }
+    else if (side < 2.0) { x = x0 + q; y = y0 + by - d; }
+    else if (side < 3.0) { x = x0 + d; y = y0 + q; }
+    else { x = x0 + bx - d; y = y0 + q; }
+    z = 0.03 + 0.05 * fract(u * 7.0);
+  } else {
+    x = (r.x - 0.5) * W; y = (r.z - 0.5) * D + YC;
+  }
+  z += sin(x * 0.32 + t * 0.55) * cos(y * 0.27 + t * 0.38) * 0.75 + sin(length(vec2(x, y + 8.0)) * 0.45 - t * 0.7) * 0.35;
+  return vec3(x, y, z);
+}
+
+vec3 formation(int f, vec2 g, vec2 w, vec3 r, float t, inout vec2 tag) {
   if (f == 1) return vec3(g, 0.0);
-  if (f == 4) {
-    // the footer: Japan standing up. Every town rises where it lies, as high as its place is crowded, so the cities stand
-    // as towers of light; a slow swell rolls through the skyline from west to east
-    float h = w.x * (0.82 + 0.18 * sin(t * 0.6 + g.x * 0.7 - g.y * 0.3));
-    return vec3(g, h * r.z);
-  }
-  if (f == 0) {
-    vec3 d = normalize(r - 0.5 + 1e-4);
-    float rad = 6.0 + 10.0 * pow(r.z, 0.65);
-    float a = t * 0.045 + r.y * 0.4;
-    d.xy = mat2(cos(a), sin(a), -sin(a), cos(a)) * d.xy;
-    return d * rad * vec3(1.25, 1.0, 0.7) + vec3(0.0, 1.5, -2.0);
-  }
+  if (f == 4) return skyline(g, w.x, r, t, tag);
+  if (f == 3) return city(r, t, tag);
   if (f == 2) {
     float s = fract(r.x + t * (0.010 + 0.018 * r.y));
     float band = r.z - 0.5;
@@ -120,36 +182,26 @@ vec3 formation(int f, vec2 g, vec2 w, float cell, vec3 r, float t) {
     float z = cos(s * 5.0 + band * 4.0 + t * 0.18) * 1.7 + (r.y - 0.5) * 1.2;
     return vec3(x, y, z);
   }
-  // the evidence: a city's chessboard of streets (Kyoto's 碁盤の目, the grid its street-direction addresses are written
-  // against): lights along every street, the great avenues lit twice, a few in the blocks; the whole city breathes like a sea
-  float x, y;
-  if (r.y < 0.40) {
-    x = (r.x - 0.5) * 46.0; y = ((floor(r.z * 30.0) + 0.5) / 30.0 - 0.5) * 34.0;
-  } else if (r.y < 0.80) {
-    x = ((floor(r.z * 38.0) + 0.5) / 38.0 - 0.5) * 46.0; y = (r.x - 0.5) * 34.0;
-  } else if (r.y < 0.90) {
-    float k = floor(fract(r.z * 7.0) * 6.0) * 5.0 + 2.0;
-    if (r.x < 0.5) { x = (fract(r.x * 2.0) - 0.5) * 46.0; y = ((k + 0.5) / 30.0 - 0.5) * 34.0; }
-    else { x = ((k + 0.5) / 38.0 - 0.5) * 46.0; y = (fract(r.x * 2.0) - 0.5) * 34.0; }
-  } else {
-    x = (r.x - 0.5) * 46.0; y = (r.z - 0.5) * 34.0;
-  }
-  float z = sin(x * 0.32 + t * 0.55) * cos(y * 0.27 + t * 0.38) * 0.75 + sin(length(vec2(x, y + 8.0)) * 0.45 - t * 0.7) * 0.35;
-  return vec3(x, y, z);
+  // the beginning: the towns' dust hangs loose in the air over the country, slowly turning, before it settles
+  vec3 d = (r + fract(r * 7.13) - 1.0) * vec3(9.0, 7.0, 4.0);
+  float an = t * 0.04 + r.y * 0.5;
+  d.xy = mat2(cos(an), sin(an), -sin(an), cos(an)) * d.xy;
+  return vec3(g * 0.5, 1.0) + d;
 }
 
 void main() {
   float id = float(gl_VertexID);
-  // a fixed permutation spreads any prefix of the points evenly over the sea's grid
-  float cell = float((gl_VertexID * 7919) % int(uCount));
   uint uid = uint(gl_VertexID) * 3u;
   vec3 r = vec3(rnd(uid), rnd(uid + 1u), rnd(uid + 2u));
   float t = uTime * uMotion;
-  vec3 a = formation(uFrom, aGeo, aWord, cell, r, t);
-  vec3 b = formation(uTo, aGeo, aWord, cell, r, t);
+  vec2 tagA = vec2(0.0), tagB = vec2(0.0);
+  vec3 a = formation(uFrom, aGeo, aWord, r, t, tagA);
+  vec3 b = a;
+  if (uTo != uFrom) b = formation(uTo, aGeo, aWord, r, t, tagB); else tagB = tagA;
   float p = clamp(uProg * (1.0 + uStagger) - r.y * uStagger, 0.0, 1.0);
   p = p * p * (3.0 - 2.0 * p);
   vec3 pos = mix(a, b, p);
+  vec2 tag = mix(tagA, tagB, p);
   float moving = float(uFrom != uTo) * sin(3.14159 * p);
   pos.z += moving * (1.2 + 3.5 * r.x);
   pos.xy += moving * vec2(sin(id * 0.37 + t), cos(id * 0.41 + t)) * (0.6 + r.z);
@@ -164,48 +216,18 @@ void main() {
   float lens = uMouse.z * exp(-md2 / uLens.x) * max(0.0, 1.0 - onSea - onFab);
   pos.z += lens * uLens.y * uMotion;
   pos.xy += normalize(dm + 1e-5) * lens * uLens.z * uMotion;
-  // round the pointer on the map a sonar ripple keeps running outward
+  // round the pointer on the map a faint ripple keeps running outward
   float rip = uMouse.z * onMap * sin(sqrt(md2 / uLens.x) * 3.0 - uTime * 3.5) * exp(-md2 / (uLens.x * 5.0));
-  pos.z += rip * uLens.y * 0.18 * uMotion;
-
-  // The evidence's sea is a sheet of spacetime. Two drifting bodies are masses: the sheet sinks into a
-  // well around each, is drawn in toward it, and its lights brighten as they fall in. When a mass goes, the sheet is flat.
-  float well = 0.0;
-  if (onSea > 0.0) {
-    for (int k = 1; k < 3; k++) {
-      vec3 M = uMass[k - 1];
-      if (M.z <= 0.0) continue;
-      vec2 d = pos.xy - M.xy;
-      float g = M.z / (1.0 + dot(d, d) / 3.0);
-      well += g;
-      pos.xy -= d * g * 0.12 * onSea * uMotion;
-    }
-    pos.z -= well * 2.4 * onSea * uMotion;
-  }
-  // the bodies themselves: a few lights leave the sheet and gather into a slowly turning sphere resting in each well
-  float body = 0.0;
-  if (onSea > 0.0 && r.y > 0.986) {
-    int k = r.x < 0.5 ? 0 : 1;
-    vec3 M = uMass[k];
-    if (M.z > 0.0) {
-      vec3 o = normalize(vec3(fract(r.x * 2.0), fract(r.y * 71.0), r.z) - 0.5 + 1e-4);   // all round, not one side
-      float a = uTime * 0.35 + float(k) * 2.0;
-      o.xy = mat2(cos(a), sin(a), -sin(a), cos(a)) * o.xy;
-      float rad = 0.62 * sqrt(M.z / 0.75);
-      body = onSea * smoothstep(0.0, 0.3, M.z) * uMotion;
-      pos = mix(pos, vec3(M.xy, -M.z * 2.4 + rad * 0.9) + o * rad * (0.85 + 0.15 * r.z), body);
-    }
-  }
+  pos.z += rip * uLens.y * 0.12 * uMotion;
 
   float ping = 0.0, rain = 0.0;
   if (uAmb.y + uAmb.z > 0.001) for (int k = 0; k < 6; k++) {
     vec4 D = uDrops[k];
     if (D.w <= 0.0) continue;
     float dd = length(pos.xy - D.xy);
-    // the features: a town lights up with a small ring, as if somewhere an address had just been checked
     float life = clamp(1.0 - D.z / 2.6, 0.0, 1.0);
     ping += D.w * life * (exp(-pow((dd - D.z * 0.45) / 0.09, 2.0)) * 0.7 + exp(-dd * dd / 0.012) * life * 1.8);
-    // the evidence: gravitational waves, each a ring that runs out over the sheet and fades
+    // the evidence: an address found at a crossing of the streets, its ring running out through the city
     rain += D.w * (exp(-pow((dd - D.z * 1.7) / 0.32, 2.0)) * exp(-D.z * 0.6) + exp(-dd * dd / 0.25) * exp(-D.z * 5.0) * 1.5);
   }
   ping *= onMap * uAmb.y;
@@ -236,73 +258,64 @@ void main() {
     wake += T.w * exp(-dot(d, d) / (uLens.x * 0.35)) * max(0.0, 1.0 - T.z / 1.2);
   }
   wake *= onMap;
-  // streams: a few lights leave their towns and fly in arcs between places, as if addresses were being checked
-  float arc = 0.0;
-  if (onMap > 0.0 && r.y > 0.9935) {
-    int k = int(floor(fract(r.x * 7.0) * 6.0));
-    vec4 A = uArc[k], M = uArcMeta[k];
-    if (M.x > 0.0) {
-      float sa = fract(uTime * M.z + r.z);
-      vec3 ap = vec3(mix(A.xy, A.zw, sa), sin(3.14159 * sa) * M.y);
-      arc = M.x * onMap * uMotion * (0.6 + 0.4 * sin(sa * 40.0 - uTime * 8.0));
-      pos = mix(pos, ap + (vec3(fract(r.x * 91.0), fract(r.z * 37.0), 0.0) - 0.5) * 0.03 * M.y, M.x * onMap * uMotion);
-    }
-  }
 
   vec4 hi = texelFetch(uHi, ivec2(int(aMuni + 0.5), 0), 0) * onMap;
   float hiAmt = max(max(hi.r, hi.g), hi.b);
+  // The place found, in its municipality, in its prefecture: a ping runs out from the place through the municipality's
+  // towns, then on, fainter, through the prefecture's, and stops at their borders, so the levels of the address show.
   float fd = length(pos.xy - uFocus.xy);
-  float ring = uFocus.w * exp(-pow((fd - uPulse * 0.16) * 30.0, 2.0)) * max(0.0, 1.0 - uPulse / 2.6) * onMap * 0.6;
-  float near = uFocus.w * exp(-fd * fd / 0.0009) * onMap;
+  float wave = uFocus.w * exp(-pow((fd - uPulse * 0.4) / 0.035, 2.0)) * max(0.0, 1.0 - uPulse / 4.2) * (hi.r + hi.a * 0.5 * (1.0 - hi.r));
+  float near = uFocus.w * exp(-fd * fd / 0.0009) * onMap * (1.0 + uEmph.z * 1.6);
+  // the municipality under the pointer lights up whole, so its extent shows; the one it left fades
+  float hov = ((abs(aMuni - uHov.x) < 0.5 ? uHov.y : 0.0) + (abs(aMuni - uHov.z) < 0.5 ? uHov.w : 0.0)) * onMap;
+  // a part of the address pointed at in the result lights its place on the map, and the rest steps back
+  float emIn = max(hi.a * uEmph.x, hi.r * uEmph.y);
+  float emOn = max(uEmph.x, uEmph.y) * onMap;
 
   vec4 clip = uPV * vec4(pos, 1.0);
   clip.xy += uOff * clip.w;
-  // Over the evidence's sheet and the footer the pointer is a lens: light from behind it is bent outward into an
-  // Einstein ring that travels with it, the dust inside magnified (the lens equation, on screen); in the footer the dust
-  // also swirls round it. As the pointer's touch fades, everything returns to exactly where it was.
+  // Over the city the pointer is a loupe: light from behind it is bent outward into a ring that travels with it, the
+  // streets inside magnified (the lens equation, on screen). As its touch fades, everything returns to where it was.
   float lensRing = 0.0;
   float lensOn = onSea * uMouse.z * uMotion;
   if (lensOn > 0.001) {
     vec2 sd = (clip.xy / clip.w - uCursor.xy) * vec2(uCursor.z, 1.0);
     float bb = length(sd), E = 0.12 * lensOn;
     float th = 0.5 * (bb + sqrt(bb * bb + 4.0 * E * E));
-    float sw = 0.0;
-    vec2 dir = mat2(cos(sw), sin(sw), -sin(sw), cos(sw)) * (sd / max(bb, 1e-5));
-    clip.xy = (uCursor.xy + dir * th / vec2(uCursor.z, 1.0)) * clip.w;
+    clip.xy = (uCursor.xy + (sd / max(bb, 1e-5)) * th / vec2(uCursor.z, 1.0)) * clip.w;
     lensRing = exp(-pow((th - E) / (0.2 * E + 1e-4), 2.0)) * lensOn;
   }
   gl_Position = clip;
 
   float tw = 0.72 + 0.28 * sin(t * (0.5 + r.z * 2.2) + r.x * 40.0);
-  float base = mix(0.42, 0.26, uHiOn * onMap) * tw * (1.0 + onFab * 0.6);
+  float base = mix(0.42, 0.26, uHiOn * onMap) * tw * (1.0 + onFab * 0.6) * (1.0 - 0.55 * emOn * (1.0 - emIn));
+  // in the skyline, windows go dark and light again now and then
+  base *= 1.0 - onFab * 0.45 * step(0.62, fract(r.x * 53.0 + floor(t * 0.05 + r.z * 9.0) * 0.618));
+  base *= 1.0 - onFab * (0.35 - 0.35 / (1.0 + aWord.x * 1.5));
   vec3 col = mix(vec3(0.05, 0.42, 0.29), vec3(0.42, 1.0, 0.77), r.z * r.z) * base;
+  col += hi.a * (1.0 - hi.r) * vec3(0.16, 0.62, 0.46) * 0.2;                      // its prefecture, faintly
   col += hi.r * vec3(0.30, 1.00, 0.72) * (1.2 + 0.25 * sin(uTime * 1.6 + r.x * 0.8));   // the place found breathes
   col += hi.g * vec3(1.00, 0.62, 0.18) * 1.45;
   col += hi.b * vec3(1.00, 0.30, 0.22) * 1.45;
-  col += (ring * 1.0 + near * 0.5) * vec3(0.40, 1.0, 0.78);
+  col += emIn * vec3(0.35, 1.00, 0.78) * 0.9;
+  col += (wave * 1.2 + near * 0.5) * vec3(0.40, 1.0, 0.78);
+  col += hov * vec3(0.30, 0.95, 0.72) * 0.5;
   col += lens * vec3(0.35, 0.95, 0.70) * 0.9;
-  // now and then a scan crosses the country from west to east and leaves a fading wake
-  float scan = 0.0;
-  if (uAmb.x > 0.0) {
-    float sp = mod(uTime, 13.0) / 7.5;
-    float sdx = aGeo.x - mix(-8.0, 7.6, sp);
-    scan = (exp(-sdx * sdx / 0.03) * step(sp, 1.0) * 0.9 + step(sdx, 0.0) * exp(sdx * 0.9) * (1.0 - smoothstep(1.0, 1.3, sp)) * 0.16)
-         * onMap * uMotion * uAmb.x * (1.0 - 0.4 * uHiOn);
-  }
-  col += scan * vec3(0.40, 1.00, 0.80);
-  col += well * vec3(0.30, 0.90, 0.70) * 0.45 * onSea + body * vec3(0.55, 1.00, 0.85) * 1.2;
-  col += onFab * vec3(0.40, 1.00, 0.80) * (smoothstep(0.3, 2.4, pos.z) * 0.55 + rise * 0.6);   // the towers' tops burn
+  col += onFab * vec3(0.40, 1.00, 0.80) * (smoothstep(0.3, 2.4, pos.z) * 0.4 + rise * 0.6);   // the towers' tops burn
+  col += tag.x * (onSea + onFab) * vec3(0.50, 1.00, 0.84) * 0.85;                // avenues, traffic, rooftops
+  float blink = step(0.5, tag.y) * onFab * pow(max(0.0, sin(uTime * 2.3 + (tag.y - 1.0) * 7.0)), 18.0);
+  col += blink * vec3(1.00, 0.26, 0.18) * 3.2;                                    // aviation lights on the tallest
   col += lensRing * vec3(0.55, 1.00, 0.86) * 2.4;
   col += ping * vec3(0.55, 1.00, 0.82) + rain * vec3(0.40, 0.95, 0.80) * 2.0 + spore * vec3(0.45, 1.00, 0.80) * 0.7;
   col += sel * vec3(0.62, 1.00, 0.86) * 1.7;
   col += tr * vec3(0.55, 1.00, 0.85) * 1.3;
-  col += (wake * 0.8 + max(rip, 0.0) * 0.3) * vec3(0.50, 1.00, 0.84) + arc * vec3(0.60, 1.00, 0.86) * 0.75;
+  col += (wake * 0.8 + max(rip, 0.0) * 0.2) * vec3(0.50, 1.00, 0.84);
   col = mix(col, vec3(dot(col, vec3(0.33)) * 1.6, col.g * 0.25, col.b * 0.2), uAlarm * 0.85);
   col *= uGain * uIntro;
   col *= 1.0 - smoothstep(uFog.x, uFog.y, clip.w) * 0.6;    // far lights sink into haze
   vCol = col;
   float zf = pow(20.0 / max(clip.w, 0.5), 0.35);          // points grow slowly as the camera comes closer
-  float size = uSize * (1.0 + hiAmt * 1.1 + near * 0.9 + lens * 0.9 + ring * 1.2 + scan * 0.8 + ping * 1.4 + rain * 0.9 + spore * 0.6 + sel * 2.4 + tr * 1.3 + well * 0.5 * onSea + body * 0.8 + wake * 0.8 + arc * 0.7 + lensRing * 1.4) * zf * mix(1.0, 0.5 + 0.9 * fract(r.y * 41.0), onFab);   // dust: grains of every size
+  float size = uSize * (1.0 + hiAmt * 1.1 + near * 0.9 + lens * 0.9 + wave * 1.4 + ping * 1.4 + rain * 0.9 + spore * 0.6 + sel * 2.4 + tr * 1.3 + wake * 0.8 + lensRing * 1.4 + hov * 0.4 + emIn * 0.6 + tag.x * 0.5 * (onSea + onFab) + blink * 1.2) * zf * mix(1.0, 0.75 + 0.45 * fract(r.y * 41.0), onFab);
   gl_PointSize = clamp(size * uDpr, 1.0, 9.0 * uDpr);
 }`;
 
@@ -382,13 +395,15 @@ export class Field extends EventTarget {
     this.hiDirty = true;
     this.focus = null; this.focusStr = 0; this.focusT = 0;
     this.alarm = 0;
-    this.mouse = { x: 0, y: 0, on: false, wx: 0, wy: 0, str: 0 };
+    this.mouse = { x: 0, y: 0, on: false, wx: 0, wy: 0, vx: 0, vy: 0, sx: 0, sy: 0, svx: 0, svy: 0, str: 0, ez: 0 };
     this.scene = null;
     this.amb = [0, 0, 0, 0]; this.drops = []; this.dropAt = 0; this.dropBuf = new Float32Array(24);
     this.sel = -1; this.selShown = -1; this.selStr = 0;
     this.tilt = { x: 0, y: 0, tx: 0, ty: 0 }; this.touchFx = null;
     this.fullDist = 0; this.lensScale = 1;
-    this.trail = []; this.trailBuf = new Float32Array(32); this.streams = []; this.arcBuf = new Float32Array(24); this.arcMeta = new Float32Array(24);
+    this.trail = []; this.trailBuf = new Float32Array(32);
+    this.hov = { a: -1, as: 0, b: -1, bs: 0 };              // the municipality under the pointer, and the one it left
+    this.emph = [0, 0, 0]; this.emphTgt = [0, 0, 0];         // a part of the address pointed at: prefecture, municipality, place
     this.frameTimes = [];
     this.gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, premultipliedAlpha: false, powerPreference: "high-performance" });
     if (!this.gl) throw new Error("no webgl2");
@@ -412,8 +427,8 @@ export class Field extends EventTarget {
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
     this.prog = prog;
     this.u = {};
-    for (const n of ["uPV", "uOff", "uTime", "uMotion", "uProg", "uStagger", "uCount", "uSize", "uDpr", "uGain", "uHiOn", "uPulse",
-      "uAlarm", "uIntro", "uFrom", "uTo", "uMouse", "uMass", "uCursor", "uCamRight", "uCamUp", "uFog", "uTrail", "uTrailN", "uArc", "uArcMeta", "uLens", "uFocus", "uHi", "uAmb", "uDrops", "uSel", "uTouch"]) this.u[n] = gl.getUniformLocation(prog, n);
+    for (const n of ["uPV", "uOff", "uTime", "uMotion", "uProg", "uStagger", "uSize", "uDpr", "uGain", "uHiOn", "uPulse", "uAlarm", "uIntro",
+      "uFrom", "uTo", "uMouse", "uCursor", "uFog", "uTrail", "uTrailN", "uLens", "uFocus", "uHi", "uAmb", "uDrops", "uSel", "uTouch", "uHov", "uEmph"]) this.u[n] = gl.getUniformLocation(prog, n);
     this.vao = gl.createVertexArray();
     this.hiTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.hiTex);
@@ -468,8 +483,19 @@ export class Field extends EventTarget {
     }
     this.word = new Float32Array(n * 2);
     this.buildGrid();
-    // each town's height in the footer's skyline: how crowded its place is (towns in its grid cell)
-    for (const list of this.grid.values()) { const h = Math.pow(list.length, 0.5) * 0.12; for (const i of list) this.word[2 * i] = h; }
+    // each town's height in the footer's skyline: how crowded its place is (the towns in its grid cell and the cells
+    // round it), so cities rise as wholes and the countryside stays low
+    const cnt = (cx, cy) => this.grid.get(cx * 100003 + cy)?.length || 0, hOf = new Map();
+    for (let i = 0; i < n; i++) {
+      const cx = Math.floor(this.geo[2 * i] / this.cell), cy = Math.floor(this.geo[2 * i + 1] / this.cell), key = cx * 100003 + cy;
+      let h = hOf.get(key);
+      if (h === undefined) {
+        let sum = 0;
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) sum += cnt(cx + dx, cy + dy) * (dx ? 1 : 2) * (dy ? 1 : 2);
+        hOf.set(key, (h = Math.sqrt(sum / 16) * 0.16));
+      }
+      this.word[2 * i] = h;
+    }
     this.upload();
     this.fitCache = new Map();
     this.ready = true;
@@ -582,7 +608,7 @@ export class Field extends EventTarget {
     t.pitch = sc.pitch ?? 0.6;
     t.yaw = typeof sc.yaw === "function" ? sc.yaw(this.aspect) : (sc.yaw ?? 0);
     t.offX = ((win.x + win.w / 2) / this.W) * 2 - 1;
-    t.offY = 1 - ((win.y + win.h / 2) / this.H) * 2;
+    t.offY = 1 - ((win.y + win.h / 2) / this.H) * 2 - (sc.drop || 0) * (win.h / this.H) * 2;
     let fit = sc.fit;
     if (typeof fit === "function") fit = fit();
     if (fit === "japan" || !fit) {
@@ -668,7 +694,7 @@ export class Field extends EventTarget {
     let z = (Math.sin(gx * 1.7 + t * 0.6 + rnd01(i * 3) * 6.28) + Math.sin(gy * 1.3 - t * 0.5 + rnd01(i * 3 + 2) * 6.28)) * 0.035;
     const dx = gx - m.wx + 1e-5, dy = gy - m.wy + 1e-5, n = Math.hypot(dx, dy);
     const L = this.lensScale;
-    const lens = m.str * (mo ? 1 : 0) * Math.exp(-((gx - m.wx) ** 2 + (gy - m.wy) ** 2) / (LENS_R2 * L * L));
+    const lens = m.ez * (mo ? 1 : 0) * Math.exp(-((gx - m.wx) ** 2 + (gy - m.wy) ** 2) / (LENS_R2 * L * L));
     z += lens * LENS_LIFT * L * mo;
     return this.toScreen(gx + (dx / n) * lens * LENS_PUSH * L * mo, gy + (dy / n) * lens * LENS_PUSH * L * mo, z);
   }
@@ -678,32 +704,16 @@ export class Field extends EventTarget {
     if (w <= 0.01) return null;
     return { x: (px / w + this.cam.offX + 1) / 2 * this.W, y: (1 - (py / w + this.cam.offY)) / 2 * this.H };
   }
-  // Streams: a few lights leave their towns and fly in arcs between places, converging on the place being shown when
-  // there is one, as if addresses from all over were being checked against it.
-  updateStreams() {
-    const want = !!this.scene?.streams && this.ready && this.motion && this.form.to === FORM.MAP && this.form.prog >= 1;
-    const cap = typeof this.scene?.streams === "number" ? this.scene.streams : 6;
-    for (let k = 0; k < 6; k++) {
-      let st = this.streams[k];
-      if (st && this.time > st.t1) st = this.streams[k] = null;
-      if (!st && want && k < cap && Math.random() < 0.015) st = this.streams[k] = this.newStream();
-      const w = st ? Math.max(0, Math.min(1, (this.time - st.t0) / 0.8, (st.t1 - this.time) / 0.8)) : 0;
-      this.arcBuf.set(st ? [st.a[0], st.a[1], st.b[0], st.b[1]] : [0, 0, 0, 0], k * 4);
-      this.arcMeta.set([want ? w : 0, st ? st.h : 0, st ? st.v : 0, 0], k * 4);
-    }
+  // the municipality under the pointer (a municipality index, or -1): it lights up whole; the one it left fades
+  hoverMuni(i) {
+    const h = this.hov;
+    if (i === h.a) return;
+    h.b = h.a; h.bs = h.as; h.a = i; h.as = 0;
   }
-  newStream() {
-    const f = this.focus, span = Math.max(0.4, this.cam.dist * 0.18);
-    const town = () => { const i = Math.floor(Math.random() * (this.drawCount || this.count)); return [this.geo[2 * i], this.geo[2 * i + 1]]; };
-    let a, b;
-    if (f) {
-      b = f;
-      const ang = Math.random() * 6.2832, d = span * (0.4 + Math.random() * 0.8);
-      const i = this.nearest(f[0] + Math.cos(ang) * d, f[1] + Math.sin(ang) * d, span * 0.5);
-      a = i >= 0 ? [this.geo[2 * i], this.geo[2 * i + 1]] : town();
-    } else { a = town(); b = town(); }
-    const dist = Math.hypot(b[0] - a[0], b[1] - a[1]), dur = 5 + Math.random() * 4;
-    return { a, b, t0: this.time, t1: this.time + dur, h: Math.min(3, Math.max(0.05, dist * 0.32)), v: 0.22 + Math.random() * 0.12 };
+  // a part of the address pointed at in the result ("prefecture", "city", "town"…, or null): its place lights on the map
+  emphasize(level) {
+    const L = level === "prefecture" ? 0 : ["county", "city", "ward"].includes(level) ? 1 : level ? 2 : -1;
+    this.emphTgt = [L === 0 ? 1 : 0, L === 1 ? 1 : 0, L === 2 ? 1 : 0];
   }
 
   // the light the pointer reads glows; -1 lets it go
@@ -722,15 +732,21 @@ export class Field extends EventTarget {
     return [m.i];
   }
 
-  // items: [{code, color: 'jade'|'amber'|'cinnabar', w}]
+  // items: [{code, color: 'jade'|'amber'|'cinnabar', w}], and {pref} for the prefecture a place found lies in
   highlight(items) {
     this.hiTgt.fill(0);
     for (const it of items || []) {
+      if (it.pref) { for (const idx of this.prefMunis(it.pref)) this.hiTgt[idx * 4 + 3] = Math.max(this.hiTgt[idx * 4 + 3], it.w ?? 1); continue; }
       const ch = it.color === "amber" ? 1 : it.color === "cinnabar" ? 2 : 0;
       for (const idx of this.muniIndexes(it.code)) this.hiTgt[idx * 4 + ch] = Math.max(this.hiTgt[idx * 4 + ch], it.w ?? 1);
     }
-    this.hiOnTgt = items && items.length ? 1 : 0;
+    this.hiOnTgt = (items || []).some((it) => !it.pref) ? 1 : 0;
     this.hiDirty = true;
+  }
+  prefMunis(pref) {
+    if (!this.prefCache) this.prefCache = new Map();
+    if (!this.prefCache.has(pref)) this.prefCache.set(pref, this.munis.filter((m) => m.pref === pref).map((m) => m.i));
+    return this.prefCache.get(pref);
   }
 
   setFocus(lat, lon) {
@@ -806,19 +822,22 @@ export class Field extends EventTarget {
       this.hiDirty = moving;
     }
     this.PV = this.matrices(c);
-    // pointer in world space
-    const m = this.mouse;
-    if (m.on && this.ready) {
-      const w = this.unproject(m.x, m.y);
-      if (w) { m.wx = damp(m.wx, w[0], 14, dt); m.wy = damp(m.wy, w[1], 14, dt); }
+    // The pointer, over the ground and on the screen, followed by a spring so what it does glides after it with some
+    // weight; its touch arrives over half a second and lets go more slowly still.
+    const m = this.mouse, touching = m.on && this.ready && !this.scene?.calm;
+    if (touching) {
+      const w = this.unproject(m.x, m.y), fresh = m.ez < 0.01;
+      if (w && fresh) { m.wx = w[0]; m.wy = w[1]; m.vx = m.vy = 0; }
+      else if (w) { [m.wx, m.vx] = spring(m.wx, m.vx, w[0], 9, dt); [m.wy, m.vy] = spring(m.wy, m.vy, w[1], 9, dt); }
+      if (fresh) { m.sx = m.x; m.sy = m.y; m.svx = m.svy = 0; }
+      else { [m.sx, m.svx] = spring(m.sx, m.svx, m.x, 10, dt); [m.sy, m.svy] = spring(m.sy, m.svy, m.y, 10, dt); }
     }
-    m.str = damp(m.str, m.on ? 1 : 0, 5, dt);
+    m.str = damp(m.str, touching ? 1 : 0, touching ? 2.6 : 1.6, dt);
+    m.ez = m.str * m.str * (3 - 2 * m.str);
 
     // each quiet part of the page has its own life: a scan over the hero's map, towns lighting up behind the
     // features, rain on the evidence's sea, spores lifting off the map behind the paper
     const want = this.scene?.amb, kinds = ["scan", "pings", "rain", "spores"];
-    const tb = this.time;
-    this.bodies = [[9 * Math.cos(tb * 0.06), -9 + 4.5 * Math.sin(tb * 0.083)], [-10 * Math.cos(tb * 0.045 + 2.1), -7 + 3.5 * Math.sin(tb * 0.061 + 1.3)]];
     for (let k = 0; k < 4; k++) this.amb[k] = damp(this.amb[k], want === kinds[k] ? 1 : 0, 1.6, dt);
     if (this.ready && this.motion && f.prog >= (want === "rain" ? 0.5 : 1) && this.time > this.dropAt &&
         ((want === "pings" && f.to === FORM.MAP) || (want === "rain" && f.to === FORM.SEA))) {
@@ -827,10 +846,9 @@ export class Field extends EventTarget {
         this.drops.push({ x: this.geo[2 * i], y: this.geo[2 * i + 1], t0: this.time, life: 2.6 });
         this.dropAt = this.time + 0.6 + Math.random() * 1.3;
       } else {
-        // waves come off the drifting bodies, now and then from somewhere further out
         // an address found: a ring of light from a crossing of the streets in view
-        const kx = 7 + Math.floor(Math.random() * 25), ky = 1 + Math.floor(Math.random() * 13);
-        this.drops.push({ x: ((kx + 0.5) / 38 - 0.5) * 46, y: ((ky + 0.5) / 30 - 0.5) * 34, t0: this.time, life: 4.5 });
+        const kx = 8 + Math.floor(Math.random() * 28), ky = 4 + Math.floor(Math.random() * 18);
+        this.drops.push({ x: ((kx + 0.5) / 44 - 0.5) * 36, y: ((ky + 0.5) / 30 - 0.5) * 24 - 3, t0: this.time, life: 4.5 });
         this.dropAt = this.time + 0.35 + Math.random() * 1.0;
       }
     }
@@ -840,14 +858,17 @@ export class Field extends EventTarget {
     if (this.touchFx && this.time - this.touchFx.t0 > 2.4) this.touchFx = null;
     // the pointer leaves a wake of light where it passes over the map
     const mm = this.mouse;
-    if (mm.on && mm.str > 0.3 && this.ready) {
+    if (mm.on && mm.ez > 0.3 && this.ready) {
       const lt = this.trail[this.trail.length - 1];
       if (!lt || Math.hypot(mm.wx - lt.x, mm.wy - lt.y) > Math.sqrt(LENS_R2) * this.lensScale * 0.35) this.trail.push({ x: mm.wx, y: mm.wy, t0: this.time });
     }
     this.trail = this.trail.filter((q) => this.time - q.t0 < 1.2).slice(-8);
     this.trailBuf.fill(0);
     this.trail.forEach((q, k) => this.trailBuf.set([q.x, q.y, this.time - q.t0, 1], k * 4));
-    this.updateStreams();
+    // the municipality the pointer is over comes up slowly and lets go slowly; the result's parts likewise
+    const hv = this.hov;
+    hv.as = damp(hv.as, hv.a >= 0 ? 1 : 0, 3.2, dt); hv.bs = damp(hv.bs, 0, 2.2, dt);
+    for (let k = 0; k < 3; k++) this.emph[k] = damp(this.emph[k], this.emphTgt[k], this.emphTgt[k] > this.emph[k] ? 3.4 : 2.2, dt);
     this.dropBuf.fill(0);
     this.drops.forEach((d, k) => this.dropBuf.set([d.x, d.y, this.time - d.t0, 1], k * 4));
 
@@ -866,7 +887,6 @@ export class Field extends EventTarget {
       gl.uniform1f(u.uMotion, this.motion);
       gl.uniform1f(u.uProg, f.prog);
       gl.uniform1f(u.uStagger, f.stagger);
-      gl.uniform1f(u.uCount, this.count);
       gl.uniform1f(u.uSize, this.W < 760 ? 1.15 : 1.25);
       gl.uniform1f(u.uDpr, this.dpr);
       gl.uniform1f(u.uGain, this.gain);
@@ -874,28 +894,26 @@ export class Field extends EventTarget {
       gl.uniform1f(u.uAlarm, this.alarm);
       gl.uniform1f(u.uIntro, this.intro);
       gl.uniform1i(u.uFrom, f.from); gl.uniform1i(u.uTo, f.to);
-      gl.uniform3f(u.uMouse, m.wx, m.wy, m.str * (this.motion ? 1 : 0));
-      gl.uniform3f(u.uCursor, (m.x / this.W) * 2 - 1, 1 - (m.y / this.H) * 2, this.W / this.H);
-      const cyw = this.cam.yaw || 0, cpt = this.cam.pitch || 0;
-      gl.uniform3f(u.uCamRight, Math.cos(cyw), Math.sin(cyw), 0);
-      gl.uniform3f(u.uCamUp, -Math.sin(cyw) * Math.cos(cpt), Math.cos(cyw) * Math.cos(cpt), Math.sin(cpt));
+      const ez = (m.ez || 0) * (this.motion ? 1 : 0);
+      gl.uniform3f(u.uMouse, m.wx, m.wy, ez);
+      gl.uniform3f(u.uCursor, (m.sx / this.W) * 2 - 1, 1 - (m.sy / this.H) * 2, this.W / this.H);
       // closer in, the lens shrinks with the view: it lifts the lights as far on screen as it does over all of Japan
       const ls = this.lensScale = this.fullDist ? Math.min(1, Math.max(0.02, this.cam.dist / this.fullDist)) : 1;
       gl.uniform3f(u.uLens, LENS_R2 * ls * ls, LENS_LIFT * ls, LENS_PUSH * ls);
       const fg = this.scene?.fog || [0.85, 1.7];                // each scene says how deep its haze lies
       gl.uniform2f(u.uFog, this.cam.dist * fg[0], this.cam.dist * fg[1]);
-      const ms = 0, B = this.bodies;                         // the city has no bodies in it
-      gl.uniform3fv(u.uMass, [B[0][0], B[0][1], 0.75 * ms, B[1][0], B[1][1], 0.6 * ms]);
       gl.uniform4f(u.uAmb, this.amb[0], this.amb[1], this.amb[2], this.amb[3]);
       gl.uniform4fv(u.uDrops, this.dropBuf);
       gl.uniform2f(u.uSel, this.selShown, this.selStr);
       gl.uniform4fv(u.uTrail, this.trailBuf); gl.uniform1f(u.uTrailN, this.trail.length);
-      gl.uniform4fv(u.uArc, this.arcBuf); gl.uniform4fv(u.uArcMeta, this.arcMeta);
+      const hs = (x) => x * x * (3 - 2 * x);
+      gl.uniform4f(u.uHov, hv.a, hs(hv.as), hv.b, hs(hv.bs));
+      gl.uniform3f(u.uEmph, hs(this.emph[0]), hs(this.emph[1]), hs(this.emph[2]));
       const tf = this.touchFx, ta = tf ? this.time - tf.t0 : 0;
       gl.uniform4f(u.uTouch, tf ? tf.x : 0, tf ? tf.y : 0, tf ? ta * tf.speed : 0, tf ? Math.max(0, 1 - ta / 2.4) : 0);
       const fp = this.focus;
       gl.uniform4f(u.uFocus, fp ? fp[0] : 0, fp ? fp[1] : 0, 0, fp ? 1 : 0);
-      gl.uniform1f(u.uPulse, fp ? ((this.time - this.focusT) % 2.6) : 0);
+      gl.uniform1f(u.uPulse, fp ? ((this.time - this.focusT) % 4.2) : 0);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.hiTex); gl.uniform1i(u.uHi, 0);
       gl.bindVertexArray(this.vao);
       gl.drawArrays(gl.POINTS, 0, this.drawCount);
