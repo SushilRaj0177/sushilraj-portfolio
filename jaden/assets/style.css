@@ -919,3 +919,22 @@ html[lang="ja"] .display, html[lang="ja"] h2.title { word-break: auto-phrase; }
   .feat-progress i { position: absolute; inset: 0; background: var(--jade-300); box-shadow: 0 0 8px var(--jade-400); transform-origin: left; transform: scaleX(.1); transition: transform .2s; }
 }
 .nb { display: inline-block; white-space: nowrap; }
+
+/* ---------------------------------------------------------------- display type: thin, ultra-wide, cinematic */
+:root {
+  --font-display: "Anybody", "IBM Plex Sans", system-ui, sans-serif;
+  --font-jp-display: "M PLUS 1", "IBM Plex Sans JP", "Hiragino Sans", sans-serif;
+}
+.display {
+  font-weight: 220; font-stretch: 140%; font-variation-settings: normal; text-transform: uppercase;
+  font-size: clamp(30px, 4.1vw, 78px); line-height: 1.06; letter-spacing: .015em;
+}
+/* the title card takes a wider measure than the text under it, reaching into the lights */
+@media (min-width: 721px) { .hero .display { width: min(1100px, 60vw); max-width: none; } }
+h2.title { font-weight: 260; font-stretch: 125%; font-variation-settings: normal; letter-spacing: -.005em; line-height: 1.08; }
+.display em, h2.title em, .chart-wrap h3 em { font-style: normal; font-weight: inherit; font-variation-settings: normal; }
+.big-verdict, .how-step h3, .chart-wrap h3, .paper-card h3 { font-weight: 300; font-stretch: 118%; font-variation-settings: normal; letter-spacing: -.005em; }
+.stat .v { font-weight: 250; font-stretch: 125%; font-variation-settings: normal; letter-spacing: -.01em; }
+.feat::after, .feat:hover::after { font-weight: 200; font-stretch: 130%; }
+html[lang="ja"] .display { font-weight: 300; text-transform: none; letter-spacing: .06em; line-height: 1.36; }
+html[lang="ja"] h2.title, html[lang="ja"] .how-step h3, html[lang="ja"] .chart-wrap h3, html[lang="ja"] .big-verdict { font-weight: 400; letter-spacing: .05em; }

@@ -20,7 +20,7 @@ export const STRINGS = {
     "engine.pop.package": "Package", "engine.pop.python": "Python", "engine.pop.data": "Town data", "engine.pop.records": "Records", "engine.pop.time": "Start-up",
 
     "hero.eyebrow": "Japanese address engine",
-    "hero.title": "Knowing when you <em>don’t</em> know&nbsp;where.",
+    "hero.title": "Knowing when you <em>don’t</em> know where.",
     "hero.lede": "JADEN reads messy Japanese addresses and checks every part of them against Japan’s official registers. When the evidence settles the place, it answers. When it doesn’t, it says so — and shows you every place it could be.",
     "hero.try": "Try it live", "hero.code": "Source on GitHub",
     "hero.in": "Input", "hero.out": "JADEN",
