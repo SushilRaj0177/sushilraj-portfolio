@@ -76,6 +76,7 @@ uniform int uFrom, uTo;
 uniform vec3 uMouse;
 uniform vec3 uMass[2];     // the evidence's sea: two bodies drifting over spacetime (place, mass)
 uniform vec3 uCursor;      // the pointer on screen (NDC) and the screen's aspect
+uniform vec2 uFog;         // depth haze: where it starts and where it is thickest
 uniform vec3 uLens;        // the pointer's lens: reach², lift, push, scaled so it looks the same at every zoom
 uniform vec4 uFocus;
 uniform vec4 uAmb;        // each quiet part of the page has its own life: scan, pings, rain, spores
@@ -288,10 +289,56 @@ void main() {
   col += (wake * 0.8 + max(rip, 0.0) * 0.3) * vec3(0.50, 1.00, 0.84) + arc * vec3(0.60, 1.00, 0.86) * 1.1;
   col = mix(col, vec3(dot(col, vec3(0.33)) * 1.6, col.g * 0.25, col.b * 0.2), uAlarm * 0.85);
   col *= uGain * uIntro;
+  col *= 1.0 - smoothstep(uFog.x, uFog.y, clip.w) * 0.6;    // far lights sink into haze
   vCol = col;
   float zf = pow(20.0 / max(clip.w, 0.5), 0.35);          // points grow slowly as the camera comes closer
   float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2 + scan * 0.8 + ping * 1.4 + rain * 0.9 + spore * 0.6 + sel * 2.4 + tr * 1.3 + well * 0.5 * onSea + body * 0.8 + wake * 0.8 + arc * 0.7) * zf * mix(1.0, 0.5 + 0.9 * fract(r.y * 41.0), onFab);   // dust: grains of every size
   gl_PointSize = clamp(size * uDpr, 1.0, 9.0 * uDpr);
+}`;
+
+// ---------------------------------------------------------------- the light pipeline
+const VS_POST = `#version 300 es
+out vec2 v;
+void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); v = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+// a quarter-size copy that keeps only what is lit (or everything, for the second step down)
+const FS_DOWN = `#version 300 es
+precision highp float;
+in vec2 v;
+uniform sampler2D uTex;
+uniform vec2 uTexel, uKnee;
+out vec4 o;
+void main() {
+  vec3 c = (texture(uTex, v + uTexel * vec2(-1.0, -1.0)).rgb + texture(uTex, v + uTexel * vec2(1.0, -1.0)).rgb
+          + texture(uTex, v + uTexel * vec2(-1.0, 1.0)).rgb + texture(uTex, v + uTexel * vec2(1.0, 1.0)).rgb) * 0.25;
+  float l = max(c.r, max(c.g, c.b));
+  o = vec4(c * (uKnee.x < 0.0 ? 1.0 : smoothstep(uKnee.x, uKnee.y, l)), 1.0);
+}`;
+const FS_BLUR = `#version 300 es
+precision highp float;
+in vec2 v;
+uniform sampler2D uTex;
+uniform vec2 uDir;
+out vec4 o;
+void main() {
+  vec3 c = texture(uTex, v).rgb * 0.227027;
+  c += (texture(uTex, v + uDir * 1.3846).rgb + texture(uTex, v - uDir * 1.3846).rgb) * 0.316216;
+  c += (texture(uTex, v + uDir * 3.2308).rgb + texture(uTex, v - uDir * 3.2308).rgb) * 0.070270;
+  o = vec4(c, 1.0);
+}`;
+// the lights, their glow and their halo, compressed by a filmic curve and gathered toward the middle, over the page's dark
+const FS_COMP = `#version 300 es
+precision highp float;
+in vec2 v;
+uniform sampler2D uScene, uB1, uB2;
+uniform float uBloom;
+uniform vec3 uBg;
+out vec4 o;
+void main() {
+  vec3 light = texture(uScene, v).rgb + (texture(uB1, v).rgb * 0.8 + texture(uB2, v).rgb * 1.25) * uBloom;
+  light = vec3(1.0) - exp(-light * 1.3);
+  vec2 q = v - 0.5;
+  light *= 1.0 - dot(q, q) * 0.6;
+  o = vec4(uBg + light, 1.0);
 }`;
 
 const FS = `#version 300 es
@@ -356,7 +403,7 @@ export class Field extends EventTarget {
     this.prog = prog;
     this.u = {};
     for (const n of ["uPV", "uOff", "uTime", "uMotion", "uProg", "uStagger", "uCount", "uSize", "uDpr", "uGain", "uHiOn", "uPulse",
-      "uAlarm", "uIntro", "uFrom", "uTo", "uMouse", "uMass", "uCursor", "uTrail", "uTrailN", "uArc", "uArcMeta", "uLens", "uFocus", "uHi", "uAmb", "uDrops", "uSel", "uTouch"]) this.u[n] = gl.getUniformLocation(prog, n);
+      "uAlarm", "uIntro", "uFrom", "uTo", "uMouse", "uMass", "uCursor", "uFog", "uTrail", "uTrailN", "uArc", "uArcMeta", "uLens", "uFocus", "uHi", "uAmb", "uDrops", "uSel", "uTouch"]) this.u[n] = gl.getUniformLocation(prog, n);
     this.vao = gl.createVertexArray();
     this.hiTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.hiTex);
@@ -790,8 +837,10 @@ export class Field extends EventTarget {
     this.dropBuf.fill(0);
     this.drops.forEach((d, k) => this.dropBuf.set([d.x, d.y, this.time - d.t0, 1], k * 4));
 
+    const P = this.ready ? this.ensurePost() : null;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, P ? P.scene.f : null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    gl.clearColor(0.008, 0.031, 0.027, 1);
+    if (P) gl.clearColor(0, 0, 0, 1); else gl.clearColor(0.008, 0.031, 0.027, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     if (this.ready) {
       gl.useProgram(this.prog);
@@ -816,6 +865,8 @@ export class Field extends EventTarget {
       // closer in, the lens shrinks with the view: it lifts the lights as far on screen as it does over all of Japan
       const ls = this.lensScale = this.fullDist ? Math.min(1, Math.max(0.02, this.cam.dist / this.fullDist)) : 1;
       gl.uniform3f(u.uLens, LENS_R2 * ls * ls, LENS_LIFT * ls, LENS_PUSH * ls);
+      const fg = this.scene?.fog || [0.85, 1.7];                // each scene says how deep its haze lies
+      gl.uniform2f(u.uFog, this.cam.dist * fg[0], this.cam.dist * fg[1]);
       const ms = this.amb[2] * (this.motion ? 1 : 0), B = this.bodies;
       gl.uniform3fv(u.uMass, [B[0][0], B[0][1], 0.75 * ms, B[1][0], B[1][1], 0.6 * ms]);
       gl.uniform4f(u.uAmb, this.amb[0], this.amb[1], this.amb[2], this.amb[3]);
@@ -832,8 +883,94 @@ export class Field extends EventTarget {
       gl.bindVertexArray(this.vao);
       gl.drawArrays(gl.POINTS, 0, this.drawCount);
       gl.bindVertexArray(null);
+      if (P) this.drawPost(P);
     }
     if (this.onFrame) this.onFrame(dt, now);
+  }
+
+  // ---------------------------------------------------------------- the light pipeline
+  initPost() {
+    const gl = this.gl;
+    this.postHdr = !!gl.getExtension("EXT_color_buffer_float");
+    this.postVao = gl.createVertexArray();
+    const make = (fs, names) => {
+      const p = gl.createProgram();
+      for (const [type, src] of [[gl.VERTEX_SHADER, VS_POST], [gl.FRAGMENT_SHADER, fs]]) {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src); gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+        gl.attachShader(p, sh);
+      }
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+      return { p, u: Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(p, n)])) };
+    };
+    this.postProg = {
+      down: make(FS_DOWN, ["uTex", "uTexel", "uKnee"]),
+      blur: make(FS_BLUR, ["uTex", "uDir"]),
+      comp: make(FS_COMP, ["uScene", "uB1", "uB2", "uBloom", "uBg"]),
+    };
+  }
+  ensurePost() {
+    if (this.postOff) return null;
+    const gl = this.gl, W = this.canvas.width, H = this.canvas.height;
+    if (this.post && this.post.W === W && this.post.H === H) return this.post;
+    try {
+      if (!this.postProg) this.initPost();
+      if (this.post) for (const k of ["scene", "a1", "b1", "a2", "b2"]) { gl.deleteTexture(this.post[k].t); gl.deleteFramebuffer(this.post[k].f); }
+      const hdr = this.postHdr;
+      const target = (w, h) => {
+        w = Math.max(1, w); h = Math.max(1, h);
+        const t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, hdr ? gl.RGBA16F : gl.RGBA8, w, h, 0, gl.RGBA, hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        const f = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error("framebuffer");
+        return { t, f, w, h };
+      };
+      this.post = { W, H, scene: target(W, H), a1: target(W >> 2, H >> 2), b1: target(W >> 2, H >> 2), a2: target(W >> 3, H >> 3), b2: target(W >> 3, H >> 3) };
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return this.post;
+    } catch {
+      this.postOff = true; this.post = null;                 // the field draws straight to the screen instead
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return null;
+    }
+  }
+  drawPost(P) {
+    const gl = this.gl, Q = this.postProg;
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(this.postVao);
+    const pass = (prog, src, dst, set) => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dst.f);
+      gl.viewport(0, 0, dst.w, dst.h);
+      gl.useProgram(prog.p);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.t); gl.uniform1i(prog.u.uTex, 0);
+      set(prog.u);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+    pass(Q.down, P.scene, P.a1, (u) => { gl.uniform2f(u.uTexel, 1 / P.scene.w, 1 / P.scene.h); gl.uniform2f(u.uKnee, 0.05, 0.5); });
+    pass(Q.blur, P.a1, P.b1, (u) => gl.uniform2f(u.uDir, 1 / P.a1.w, 0));
+    pass(Q.blur, P.b1, P.a1, (u) => gl.uniform2f(u.uDir, 0, 1 / P.a1.h));
+    pass(Q.down, P.a1, P.a2, (u) => { gl.uniform2f(u.uTexel, 1 / P.a1.w, 1 / P.a1.h); gl.uniform2f(u.uKnee, -1, 0); });
+    pass(Q.blur, P.a2, P.b2, (u) => gl.uniform2f(u.uDir, 1.6 / P.a2.w, 0));
+    pass(Q.blur, P.b2, P.a2, (u) => gl.uniform2f(u.uDir, 0, 1.6 / P.a2.h));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    const C = Q.comp;
+    gl.useProgram(C.p);
+    [[P.scene, C.u.uScene], [P.a1, C.u.uB1], [P.a2, C.u.uB2]].forEach(([tg, loc], k) => {
+      gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, tg.t); gl.uniform1i(loc, k);
+    });
+    gl.uniform1f(C.u.uBloom, this.bloom ?? 0.85);
+    gl.uniform3f(C.u.uBg, 0.008, 0.031, 0.027);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null);
+    gl.activeTexture(gl.TEXTURE0);
   }
 }
 

@@ -1,6 +1,6 @@
 // sushilraj.dev/jaden — the page around the engine.
 import { STRINGS, format } from "./i18n.js?v=c7";
-import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c12";
+import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c14";
 import { Engine } from "./engine.js?v=c7";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -113,7 +113,7 @@ const SCENES = {
   hero: { form: FORM.MAP, window: $(".hero-window"), pitch: 0.6, yaw: (a) => yawFor(a) + 0.05 * Math.sin(performance.now() / 11000), fit: () => heroState?.fit || "japan", gain: 1, amb: "scan", streams: true, inset: () => keyInset() },
   console: { form: FORM.MAP, window: $(".map-window"), pitch: 0.5, yaw: () => 0.06 * Math.sin(performance.now() / 9000), fit: () => consoleState?.fit || "japan", gain: 1, minDist: 0.9, streams: true, inset: () => keyInset() },
   stream: { form: FORM.STREAM, window: null, pitch: 0.32, yaw: 0, dist: 30, fit: { cx: 0, cy: 0 }, gain: 1.05 },
-  sea: { form: FORM.SEA, window: null, pitch: 1.02, yaw: 0, dist: 13.5, fit: { cx: 0, cy: -8 }, gain: 1.5, amb: "rain" },
+  sea: { form: FORM.SEA, window: null, pitch: 1.02, yaw: 0, dist: 13.5, fit: { cx: 0, cy: -8 }, gain: 1.5, amb: "rain", fog: [1.8, 3.6] },
   quiet: { form: FORM.MAP, window: null, pitch: 0, yaw: 0, fit: "japan", gain: 0.5, margin: 1.02 },
   // the quiet parts each have their own life
   // the features float in a slow, dim cloud of lights: nothing bright runs through the text
