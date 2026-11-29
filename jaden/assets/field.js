@@ -141,7 +141,7 @@ void main() {
   col = mix(col, vec3(dot(col, vec3(0.33)) * 1.6, col.g * 0.25, col.b * 0.2), uAlarm * 0.85);
   col *= uGain * uIntro;
   vCol = col;
-  float zf = pow(20.0 / max(clip.w, 0.5), 0.55);          // points grow slowly as the camera comes closer
+  float zf = pow(20.0 / max(clip.w, 0.5), 0.35);          // points grow slowly as the camera comes closer
   float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2) * zf;
   gl_PointSize = clamp(size * uDpr, 1.0, 12.0 * uDpr);
 }`;
@@ -215,11 +215,13 @@ export class Field extends EventTarget {
   }
 
   resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, innerWidth < 760 ? 2 : 1.75);
+    const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
+    if (w === this.W && h === this.H) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, w < 760 ? 2 : 1.75);
     this.dpr = dpr;
-    this.W = innerWidth; this.H = innerHeight;
-    this.canvas.width = Math.round(this.W * dpr); this.canvas.height = Math.round(this.H * dpr);
-    this.aspect = this.W / this.H;
+    this.W = w; this.H = h;
+    this.canvas.width = Math.round(w * dpr); this.canvas.height = Math.round(h * dpr);
+    this.aspect = w / h;
     this.fitCache = new Map();
   }
 
@@ -314,7 +316,8 @@ export class Field extends EventTarget {
     this.form = { from: FORM.NEBULA, to: FORM.NEBULA, prog: 1, start: 0, dur: 1, stagger: 0.6, next: null };
     if (!this.motion) { this.form.from = this.form.to = FORM.MAP; this.introDone = true; return; }
     this.introStart = this.time;
-    setTimeout(() => this.setForm(FORM.MAP, { dur: 3.4, stagger: 0.85 }), 700);
+    this.introDone = false;
+    setTimeout(() => this.setForm(this.scene?.form ?? FORM.MAP, { dur: 3.4, stagger: 0.85 }), 700);
   }
 
   // window: a DOM element whose visible part frames the map; fit: half-extents of the content in world units
@@ -326,12 +329,14 @@ export class Field extends EventTarget {
 
   windowRect() {
     const el = this.scene && this.scene.window;
-    const vw = this.W, vh = this.H;
+    const vw = innerWidth, vh = innerHeight;
     if (!el) return { x: 0, y: 0, w: vw, h: vh };
     const r = el.getBoundingClientRect();
     const x0 = Math.max(0, r.left), y0 = Math.max(0, r.top), x1 = Math.min(vw, r.right), y1 = Math.min(vh, r.bottom);
     if (x1 - x0 < 120 || y1 - y0 < 120) return { x: 0, y: 0, w: vw, h: vh };
-    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    const inset = typeof this.scene.inset === "function" ? this.scene.inset() : 0;   // e.g. the map key
+    const h = inset > 0 && y1 - y0 - inset >= 180 ? y1 - y0 - inset : y1 - y0;
+    return { x: x0, y: y0, w: x1 - x0, h };
   }
 
   // half-extents of all points, in the camera's rotated frame (robust to the remote islands)
@@ -418,6 +423,11 @@ export class Field extends EventTarget {
     return [p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t];
   }
 
+  viewScale(sx, sy) {
+    const a = this.unproject(sx, sy), b = this.unproject(sx + 40, sy);
+    return a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) / 40 : null;
+  }
+
   // ---------------------------------------------------------------- interaction
   setPointer(x, y, on) { this.mouse.x = x; this.mouse.y = y; this.mouse.on = on; }
 
@@ -480,7 +490,7 @@ export class Field extends EventTarget {
       }
     }
     const f = this.form;
-    if (f.prog < 1) {
+    if (f.prog < 1 && this.ready) {
       f.prog = Math.min(1, (this.time - f.start) / f.dur);
       if (f.prog >= 1) {
         f.from = f.to;

@@ -44,7 +44,8 @@ def _history(params):
         "former": dataclasses.asdict(former) if former else None,
         "successors": [_muni(c) for c in former.successors] if former else [],
         "today": {"canonical": record.get("canonical"), "lg_code": record.get("lg_code"),
-                  "status": record.get("status"), "location": record.get("location")},
+                  "status": record.get("status"), "location": record.get("location"),
+                  "warnings": record.get("warnings") or []},
     }
 
 

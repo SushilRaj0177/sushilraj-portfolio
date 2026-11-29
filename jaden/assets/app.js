@@ -1,13 +1,14 @@
 // sushilraj.dev/jaden — the page around the engine.
-import { STRINGS, format } from "./i18n.js";
-import { Field, FORM, geoToWorld, drawStatic } from "./field.js";
-import { Engine } from "./engine.js";
+import { STRINGS, format } from "./i18n.js?v=2";
+import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=2";
+import { Engine } from "./engine.js?v=2";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const touch = matchMedia("(hover: none)").matches;
+const narrow = () => innerWidth < 721;
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
@@ -21,8 +22,12 @@ let lang = (() => {
   if (saved === "ja" || saved === "en") return saved;
   return (navigator.languages || [navigator.language || "en"]).some((l) => /^ja\b/i.test(l)) ? "ja" : "en";
 })();
+const has = (key) => key in STRINGS.en;
 const t = (key, vars) => format(STRINGS[lang][key] ?? STRINGS.en[key] ?? key, vars);
+const tl = (key, fallback, vars) => (has(key) ? t(key, vars) : fallback);   // a label, or the raw value when there is none
 const pct = (p, d = 0) => `${(p * 100).toFixed(d)}%`;
+const clip = (s, n = 140) => { const c = [...String(s ?? "")]; return c.length > n ? c.slice(0, n).join("") + "…" : c.join(""); };
+const postalDigits = (s) => String(s ?? "").normalize("NFKC").replace(/^〒/, "").replace(/[\s\-‐−ー－]/g, "");
 const num = (n) => Number(n).toLocaleString("en-US");
 
 function applyLang() {
@@ -37,14 +42,20 @@ function applyLang() {
     }
   }
   $("#langBtn").setAttribute("lang", lang === "ja" ? "en" : "ja");
-  $("#mapCaption").innerHTML = t(touch ? "hero.caption.touch" : "hero.caption");
+  $("#keyHover").textContent = t(touch ? "key.hover.touch" : "key.hover");
+  setKeyCollapsed(keyCollapsed);
   splitWords($("#hero-title"));
   renderChips();
   renderStage();
   renderChart();
   updateEngineUI();
-  if (lastRender) render(lastRender.tool, lastRender.out, lastRender.opts, true);
+  if (lastRender?.waiting) renderWait();
+  else if (lastRender?.engineError) renderEngineError();
+  else if (lastRender?.tool) render(lastRender.tool, lastRender.out, lastRender.opts, true);
   if (tickShown) showTick(tickShown, true);
+  if (hudPick) showHud(hudPick);
+  labelKey = "";
+  updateKeyNow();
 }
 
 function splitWords(el) {
@@ -83,14 +94,17 @@ try { field = new Field(canvas, { reducedMotion: reduced }); }
 catch { document.documentElement.classList.add("no-webgl"); drawStatic(canvas, "data/field.json").catch(() => {}); }
 
 const yawFor = (aspect) => (aspect > 1.15 ? 0.5 : aspect < 0.8 ? -0.38 : 0.12);
-let heroState = null, consoleState = null, sceneName = "hero";
+let heroState = null, consoleState = null, sceneName = "hero", activeSection = "top";
 const SCENES = {
-  hero: { form: FORM.MAP, window: $(".hero-window"), pitch: 0.6, yaw: yawFor, fit: () => heroState?.fit || "japan", gain: 1 },
-  console: { form: FORM.MAP, window: $(".map-window"), pitch: 0.5, yaw: 0, fit: () => consoleState?.fit || "japan", gain: 1, minDist: 0.9 },
+  hero: { form: FORM.MAP, window: $(".hero-window"), pitch: 0.6, yaw: yawFor, fit: () => heroState?.fit || "japan", gain: 1, inset: () => keyInset() },
+  console: { form: FORM.MAP, window: $(".map-window"), pitch: 0.5, yaw: 0, fit: () => consoleState?.fit || "japan", gain: 1, minDist: 0.9, inset: () => keyInset() },
   stream: { form: FORM.STREAM, window: null, pitch: 0.32, yaw: 0, dist: 30, fit: { cx: 0, cy: 0 }, gain: 1.05 },
   sea: { form: FORM.SEA, window: null, pitch: 1.18, yaw: 0, dist: 15.5, fit: { cx: 0, cy: -9 }, gain: 0.85 },
   quiet: { form: FORM.MAP, window: null, pitch: 0, yaw: 0, fit: "japan", gain: 0.5, margin: 1.02 },
 };
+const mapScene = () => sceneName === "hero" || sceneName === "console";
+const currentState = () => (sceneName === "hero" ? heroState : sceneName === "console" ? consoleState : null);
+const mapSettled = () => field && field.ready && field.form.to === FORM.MAP && field.form.prog >= 1;
 
 function activateScene(name, section) {
   if (sceneName === name && section?.id === activeSection) return;
@@ -98,16 +112,15 @@ function activateScene(name, section) {
   for (const a of $$(".nav a")) a.classList.toggle("on", a.dataset.nav === section?.id);
   if (field) {
     field.setScene(SCENES[name]);
-    if (name === "hero") applyMapState(heroState);
-    else if (name === "console") applyMapState(consoleState);
-    else applyMapState(null);
+    applyMapState(currentState());
   }
   if (name === "hero") tickerStart(); else tickerStop();
-  if (name !== "hero" && name !== "console") hideHud();
+  if (!mapScene()) hideHud();
+  updateKeyNow();
 }
-let activeSection = "top";
 
 function applyMapState(st) {
+  updateKeyNow();
   if (!field || !field.ready) return;
   field.highlight(st?.hi || []);
   if (st?.focus) field.setFocus(st.focus.lat, st.focus.lon); else field.setFocus(null);
@@ -139,7 +152,7 @@ const codeIn = (s) => (String(s).match(/\((\d{6})\)/) || [])[1];
 
 // ------------------------------------------------------------------------------------------------ callouts
 const calloutRoot = $("#callouts");
-let callouts = [];
+let callouts = [], calloutRects = [];
 function setCallouts(items) {
   calloutRoot.textContent = "";
   callouts = items.map((it) => {
@@ -150,16 +163,19 @@ function setCallouts(items) {
     return { ...it, el };
   });
 }
-function windowVisible() {
+function visibleWindow() {
   const el = SCENES[sceneName]?.window;
-  if (!el) return true;
+  if (!el) return { x0: 0, y0: 0, x1: innerWidth, y1: innerHeight };
   const r = el.getBoundingClientRect();
-  const seen = Math.min(innerHeight, r.bottom) - Math.max(0, r.top);
-  return seen > Math.min(r.height, innerHeight) * 0.45;
+  return { x0: Math.max(0, r.left), y0: Math.max(0, r.top), x1: Math.min(innerWidth, r.right), y1: Math.min(innerHeight, r.bottom), h: r.height };
+}
+function windowVisible() {
+  const r = visibleWindow();
+  if (r.h == null) return true;
+  return r.y1 - r.y0 > Math.min(r.h, innerHeight) * 0.45;
 }
 function updateCallouts() {
-  const show = field && field.ready && field.form.to === FORM.MAP && field.form.prog >= 1 && (sceneName === "hero" || sceneName === "console")
-    && windowVisible() && !(sceneName === "hero" && innerWidth < 721);
+  const show = mapSettled() && mapScene() && windowVisible() && !(sceneName === "hero" && narrow());
   const placed = [];
   for (const c of callouts) {
     const p = show ? field.project(c.lat, c.lon) : null;
@@ -174,57 +190,76 @@ function updateCallouts() {
     }
     const flip = !c.count && p.x - 14 + c.w > innerWidth - 12;   // near the right edge: hang the label leftwards
     c.el.classList.toggle("left", flip);
-    let lift = 0;                                             // lift a label until it clears the ones already placed
-    for (let k = 0; k < 6; k++) {
-      const x0 = c.count ? p.x - c.w / 2 : flip ? p.x + 14 - c.w : p.x - 14, y1 = p.y - c.base - lift;
-      const r = { x0, x1: x0 + c.w, y0: y1 - c.h, y1 };
-      if (!placed.some((q) => r.x0 < q.x1 + 4 && r.x1 > q.x0 - 4 && r.y0 < q.y1 + 4 && r.y1 > q.y0 - 4)) { placed.push(r); break; }
+    let x0 = c.count ? p.x - c.w / 2 : flip ? p.x + 14 - c.w : p.x - 14;
+    const shift = x0 < 8 ? 8 - x0 : x0 + c.w > innerWidth - 8 ? innerWidth - 8 - x0 - c.w : 0;   // keep the label on screen
+    x0 += shift;
+    c.el.style.setProperty("--shift", `${shift.toFixed(1)}px`);
+    let lift = 0, rect = null, k = 0;                         // lift a label until it clears the ones already placed
+    for (; k < 6; k++) {
+      const y1 = p.y - c.base - lift;
+      rect = { x0, x1: x0 + c.w, y0: y1 - c.h, y1 };
+      if (!placed.some((q) => overlaps(rect, q, 4))) break;
       lift += c.h + 6;
     }
+    c.el.style.zIndex = String(10 - Math.min(k, 6));
+    placed.push(rect, { x0: p.x - 8, x1: p.x + 8, y0: p.y - 8, y1: p.y + 8 });
     if (!c.count) c.el.style.setProperty("--lift", `${lift}px`);
   }
+  calloutRects = placed;
+  calloutRoot.classList.toggle("dim", !!hudPick);
 }
+const overlaps = (a, b, m = 0) => a.x0 < b.x1 + m && a.x1 > b.x0 - m && a.y0 < b.y1 + m && a.y1 > b.y0 - m;
 
 // ------------------------------------------------------------------------------------------------ map states for results
-function stateForRecord(d, zoom) {
-  if (!d) return null;
+function placeName(d) {
   const c = d.components || {};
+  const town = c.hokkaido_grid?.raw_clause || (c.town && c.town_verified ? `${c.town}${c.chome != null ? c.chome + "丁目" : ""}` : "");
+  return `${c.city || ""}${c.ward || ""}${town ? " " + town : ""}`.trim() || muniLabel(d.lg_code);
+}
+function stateForRecord(d, where) {
+  if (!d) return null;
+  const hero = where === "hero";
   if (d.status === "ACCEPTED") {
     let lat = d.location?.latitude, lon = d.location?.longitude;
     const m = muni(d.lg_code);
     if (lat == null && m) { lat = m.lat; lon = m.lon; }
-    if (lat == null) return { hi: d.lg_code ? [{ code: d.lg_code, color: "jade" }] : [] };
-    const name = `${c.city || ""}${c.ward || ""}${c.town ? " " + c.town : ""}${c.chome != null ? c.chome + "丁目" : ""}`;
-    const half = zoom === "region" ? 0.85 : d.location ? 0.3 : 0.5;
+    const caption = t(hero ? "now.hero.ok" : "now.ok", { place: muniLabel(d.lg_code) });
+    if (lat == null) return { hi: d.lg_code ? [{ code: d.lg_code, color: "jade" }] : [], caption };
+    const half = hero ? (reduced ? null : 0.85) : d.location ? 0.55 : 0.6;
+    const postal = d.postal_code && !/0000$/.test(d.postal_code) ? `〒${d.postal_code}` : "";
+    const small = hero ? postal : [t("co.answer"), postal].filter(Boolean).join(" · ");
     return {
-      hi: [{ code: d.lg_code, color: "jade" }], focus: { lat, lon }, fit: boxAround(lat, lon, half),
-      callouts: [{ lat, lon, html: `<span lang="ja">${esc(name.trim() || muniLabel(d.lg_code))}</span><small>${esc(d.lg_code)}${d.postal_code ? " · 〒" + esc(d.postal_code) : ""}</small>` }],
+      hi: [{ code: d.lg_code, color: "jade" }], focus: { lat, lon }, fit: half ? boxAround(lat, lon, half) : null, caption,
+      callouts: [{ lat, lon, html: `<span lang="ja">${esc(placeName(d))}</span><small>${esc(small)}</small>` }],
     };
   }
   if (d.status === "AMBIGUOUS") {
     const codes = (d.candidates || []).map(codeIn).filter(Boolean);
     const ms = codes.map(muni).filter((m) => m && m.lat != null);
     const lat = ms.reduce((a, m) => a + m.lat, 0) / (ms.length || 1), lon = ms.reduce((a, m) => a + m.lon, 0) / (ms.length || 1);
+    const town = d.components?.town || d.input;
     return {
-      hi: codes.map((code) => ({ code, color: "amber" })), fit: boxOf(ms, 0.6),
+      hi: codes.map((code) => ({ code, color: "amber" })), fit: reduced && hero ? null : boxOf(ms, 0.6),
+      caption: hero ? t("now.hero.amb", { n: codes.length, town }) : t("now.amb", { n: codes.length }),
       callouts: ms.length ? [{ lat, lon, count: true, html: esc(t("tick.ambiguous", { n: codes.length })) }] : [],
     };
   }
-  return { hi: [], alarm: true };
+  return { hi: [], alarm: !hero, caption: t("now.none") };
 }
 
 // ------------------------------------------------------------------------------------------------ hero ticker
 const TICKS = ["fullwidth", "kyoto", "nishiki", "kana", "sapporo", "merged", "fuchu", "shiba"];
-let tickI = -1, tickTimer = 0, tickOn = false, tickShown = null, tickPaused = false;
+let tickI = -1, tickTimer = 0, tickOn = false, tickShown = null, tickPaused = false, tickSeq = 0, unpauseTimer = 0;
 const TICK_MS = reduced ? 9000 : 6200;
 
-function scramble(el, text, dur) {
+function scramble(el, text, dur, alive) {
   if (reduced || !dur) { el.textContent = text; return Promise.resolve(); }
   const pool = "アイウエオカキクケコサシスセソタチツテト丁目番号町区市都道府県〒0123456789ーノ";
   const chars = [...text];
   const start = performance.now();
   return new Promise((done) => {
     const step = (now) => {
+      if (!alive()) return done();                      // a newer example (or a language switch) took over
       const p = Math.min(1, (now - start) / dur);
       const n = Math.floor(p * chars.length);
       let tail = "";
@@ -238,12 +273,13 @@ function scramble(el, text, dur) {
 
 function statusPill(el, status) {
   el.className = `pill ${status === "ACCEPTED" ? "ok" : status === "AMBIGUOUS" ? "warn" : "bad"}`;
-  el.textContent = t(`status.${status}`);
+  el.textContent = tl(`status.${status}`, status);
 }
 
 async function showTick(id, instant = false) {
   const e = ex(`normalize:${id}`);
   if (!e) return;
+  const my = ++tickSeq, alive = () => my === tickSeq;
   tickShown = id;
   const d = e.data;
   const bar = $("#tickBar"), note = $("#tickNote");
@@ -254,22 +290,24 @@ async function showTick(id, instant = false) {
   }
   const amb = d.status === "AMBIGUOUS";
   const out = amb ? t("tick.ambiguous", { n: d.candidates.length }) : d.canonical;
-  await scramble($("#tickIn"), d.input, instant ? 0 : 380);
+  await scramble($("#tickIn"), d.input, instant ? 0 : 380, alive);
+  if (!alive()) return;
   statusPill($("#tickStatus"), d.status);
-  await scramble($("#tickOut"), out, instant ? 0 : 700);
+  await scramble($("#tickOut"), out, instant ? 0 : 700, alive);
+  if (!alive()) return;
   note.innerHTML = t(`tick.${id}`); note.style.opacity = "1";
-  if (!instant || !heroState) {
-    heroState = stateForRecord(d, "region");
-    if (sceneName === "hero") applyMapState(heroState);
-  }
+  heroState = stateForRecord(d, "hero");
+  if (sceneName === "hero") applyMapState(heroState);
 }
 function tickerStart() {
   if (tickOn || !examples.items["normalize:shiba"]) return;
   tickOn = true;
   const loop = async () => {
     if (!tickOn) return;
-    if (!tickPaused) { tickI = (tickI + 1) % TICKS.length; await showTick(TICKS[tickI]); }
-    tickTimer = setTimeout(loop, TICK_MS);
+    if (tickPaused) { tickTimer = setTimeout(loop, 400); return; }   // the visitor is exploring the map
+    tickI = (tickI + 1) % TICKS.length;
+    await showTick(TICKS[tickI]);
+    if (tickOn) tickTimer = setTimeout(loop, TICK_MS);
   };
   const begin = Date.now();
   const waitIntro = () => {                                  // let Japan form before the first example flies in
@@ -296,10 +334,16 @@ function updateEngineUI() {
   } else if (s === "ready") { text = t("engine.ready"); state = "ready"; prog = 1; }
   else if (s === "error") { text = t("engine.error"); state = "error"; prog = 1; }
   engineBtn.dataset.state = state;
+  engineBtn.setAttribute("aria-label", text);
   $("#engineText").textContent = text;
   $("#engineProg").style.strokeDashoffset = String(47.12 * (1 - prog));
   if (!enginePop.hidden) renderEnginePop();
   if (lastRender?.waiting) renderWait();
+  if (lastRender?.opts?.pre && lastRender.tool) {           // keep the "precomputed" note honest about the engine
+    const note = resultEl.querySelector(".lat.pre");
+    if (note) note.textContent = preNote();
+  }
+  if (hudPick && s !== "loading") showHud(hudPick);
 }
 
 function renderEnginePop() {
@@ -338,10 +382,13 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !engineP
 engine.addEventListener("change", () => {
   updateEngineUI();
   if (engine.state === "ready") {
-    if (lastRender?.opts?.pre && lastRun) runTool(lastRun.tool, lastRun.params, null, true);   // show the live timing
+    if ((lastRender?.opts?.pre || lastRender?.engineError || rerunOnReady) && lastRun) runTool(lastRun.tool, lastRun.params, null, true);  // show the live result
+    rerunOnReady = false;
     if (hudPick) lookUpHud(hudPick);
+    else if (!hudWarm) { hudWarm = true; engine.call("/v1/reverse", { lat: 35.68, lon: 139.76, limit: 1 }, "hud").catch(() => {}); }
   }
 });
+let hudWarm = false, rerunOnReady = false;
 
 function maybeStartEngine() {
   const c = navigator.connection;
@@ -368,9 +415,10 @@ const CHIPS = {
   history: ["hatogaya", "hamamatsu", "kasahara"],
   audit: ["retired", "ok", "conflict"],
 };
-let currentTool = "normalize", runSeq = 0, lastRender = null, lastRun = null;
+let currentTool = "normalize", runSeq = 0, lastRender = null, lastRun = null, activeChip = null;
 const resultEl = $("#result");
 const form = (tool) => $(`#tool-${tool}`);
+const exampleFor = (tool, params) => Object.keys(examples.items).find((k) => k.startsWith(tool + ":") && JSON.stringify(examples.items[k].params) === JSON.stringify(params)) || null;
 
 function chipText(tool, p) {
   if (tool === "compare") return `${p.a} ⇄ ${p.b}`;
@@ -384,9 +432,14 @@ function renderChips() {
     box.innerHTML = (CHIPS[tool] || []).map((id) => {
       const e = ex(`${tool}:${id}`);
       if (!e) return "";
-      return `<button type="button" class="chip" data-ex="${tool}:${id}"><b lang="ja">${esc(chipText(tool, e.params))}</b><small>${esc(t(`ex.${tool}.${id}`))}</small></button>`;
+      const key = `${tool}:${id}`;
+      return `<button type="button" class="chip${key === activeChip ? " on" : ""}" data-ex="${key}"><b lang="ja">${esc(chipText(tool, e.params))}</b><small>${esc(t(`ex.${tool}.${id}`))}</small></button>`;
     }).join("");
   }
+}
+function markChip(key) {
+  activeChip = key;
+  for (const c of $$(".chip")) c.classList.toggle("on", c.dataset.ex === key);
 }
 
 function selectTool(tool, focus = false) {
@@ -401,10 +454,15 @@ function selectTool(tool, focus = false) {
 
 $("#toolTabs").addEventListener("click", (e) => {
   const b = e.target.closest(".tab");
-  if (!b) return;
-  selectTool(b.dataset.tool);
-  const first = CHIPS[b.dataset.tool]?.[0];
-  if (first && lastRun?.tool !== b.dataset.tool) runExample(`${b.dataset.tool}:${first}`);
+  if (!b || b.dataset.tool === currentTool) return;
+  const tool = b.dataset.tool;
+  selectTool(tool);
+  const params = TOOLS[tool].read(form(tool));
+  if (TOOLS[tool].ok(params)) {                             // keep what the visitor typed in this tool
+    const key = exampleFor(tool, params);
+    markChip(key);
+    runTool(tool, params, key);
+  } else if (CHIPS[tool]?.[0]) runExample(`${tool}:${CHIPS[tool][0]}`);
   engine.start();
 });
 $("#toolTabs").addEventListener("keydown", (e) => {
@@ -431,19 +489,19 @@ function runExample(key, user = false) {
   const [tool] = key.split(":");
   if (tool !== currentTool) selectTool(tool);
   TOOLS[tool].fill(form(tool), e.params);
-  for (const c of $$(".chip")) c.classList.toggle("on", c.dataset.ex === key);
+  markChip(key);
   runTool(tool, e.params, key, false, user);
 }
 
 for (const f of $$(".tool")) {
   f.addEventListener("submit", (e) => {
     e.preventDefault();
-    hideSuggest();
+    sugGen++; hideSuggest();
     const tool = f.dataset.tool, params = TOOLS[tool].read(f);
-    if (!TOOLS[tool].ok(params)) return;
-    for (const c of $$(".chip")) c.classList.remove("on");
-    const match = Object.keys(examples.items).find((k) => k.startsWith(tool + ":") && JSON.stringify(examples.items[k].params) === JSON.stringify(params));
-    runTool(tool, params, match || null, false, true);
+    if (!TOOLS[tool].ok(params)) { f.querySelector("input, textarea")?.focus(); return; }
+    const key = exampleFor(tool, params);
+    markChip(key);
+    runTool(tool, params, key, false, true);
   });
   f.addEventListener("focusin", () => engine.start(), { once: true });
 }
@@ -454,6 +512,7 @@ async function runTool(tool, params, exKey, live = false, user = false) {
   const pre = exKey ? ex(exKey) : null;
   if (engine.state !== "ready" && !live) {
     if (pre) render(tool, { ok: pre.ok, data: pre.data }, { pre: true });
+    else if (engine.state === "error") { renderEngineError(); return; }
     else renderWait();
     if (user) revealResult();
   }
@@ -461,20 +520,37 @@ async function runTool(tool, params, exKey, live = false, user = false) {
     const out = await engine.call(TOOLS[tool].path, params);
     if (seq !== runSeq) return;
     render(tool, out, { ms: out.ms });
-    if (user && engine.state === "ready") revealResult();
+    if (user) revealResult();
   } catch (err) {
     if (err.dropped || seq !== runSeq) return;
-    if (!pre) { resultEl.innerHTML = `<p class="err">${esc(t("r.error", { e: err.message }))}</p>`; lastRender = null; }
+    if (pre) render(tool, { ok: pre.ok, data: pre.data }, { pre: true }, true);   // the example still stands
+    else renderEngineError();
   }
 }
 
+// with no answer to show, the map lets go of the previous one rather than keep showing it
+function emptyConsole(caption) {
+  consoleState = { hi: [], caption };
+  if (sceneName === "console") applyMapState(consoleState); else updateKeyNow();
+}
 function renderWait() {
+  const was = lastRender?.waiting;
   lastRender = { waiting: true };
   resultEl.innerHTML = `<div class="wait"><span class="spin"></span><span>${esc(t("r.wait", { p: Math.round(engine.progress * 100) }))}</span></div>`;
+  if (!was || consoleState?.caption !== t("now.wait")) emptyConsole(t("now.wait"));
+}
+function renderEngineError() {
+  lastRender = { engineError: true };
+  resultEl.innerHTML = `<p class="err">${esc(t("err.engine"))}</p><div class="res-actions"><button class="small-btn jade" type="button" data-retry>${esc(t("err.retry"))}</button></div>`;
+  emptyConsole(t("now.engine"));
 }
 
+function preNote() {
+  return engine.state === "error" ? t("r.pre.error") : engine.state === "idle" ? t("r.pre.idle") : t("r.pre");
+}
 function head(pillCls, pillText, extra, opts) {
-  const lat = opts.pre ? `<span class="lat pre">${esc(t("r.pre"))}</span>` : opts.ms != null ? `<span class="lat">${t("r.ms", { ms: opts.ms < 10 ? opts.ms.toFixed(1) : Math.round(opts.ms) })}</span>` : "";
+  const lat = opts.pre ? `<span class="lat pre">${esc(preNote())}</span>`
+    : opts.ms != null ? `<span class="lat">${t("r.ms", { ms: opts.ms < 10 ? opts.ms.toFixed(1) : Math.round(opts.ms) })}</span>` : "";
   return `<div class="res-head"><span class="pill ${pillCls}">${esc(pillText)}</span>${extra ? `<span class="reason">${esc(extra)}</span>` : ""}${lat}</div>`;
 }
 
@@ -490,15 +566,24 @@ function jsonBlock(data) {
 function render(tool, out, opts = {}, quiet = false) {
   lastRender = { tool, out, opts };
   if (!out.ok) {
-    resultEl.innerHTML = `${head("bad", out.data?.error?.code || "error", "", opts)}<p class="msg">${esc(out.data?.error?.message || "")}</p>`;
-    consoleState = { hi: [], alarm: true };
+    const err = out.data?.error || {};
+    let msg = tl(`err.${err.code}`, err.message || "");
+    if (tool === "postal" && err.code === "not_found" && !/^\d{7}$/.test(postalDigits(lastRun?.params?.code))) msg = t("err.postal_format");
+    resultEl.innerHTML = `${head("bad", t("status.UNSUPPORTED"), "", opts)}<p class="msg">${esc(msg)}</p>`;
+    consoleState = { hi: [], alarm: !quiet, caption: t("now.none") };
   } else {
     const r = RENDER[tool](out.data, opts);
     resultEl.innerHTML = r.html;
     consoleState = r.state;
+    if (consoleState?.hi?.length || consoleState?.callouts?.length) {
+      resultEl.querySelector(".res-head")?.insertAdjacentHTML("beforeend", `<button class="seemap" type="button" data-seemap>${esc(t("r.seemap"))} ↑</button>`);
+    }
+    if (quiet && consoleState) consoleState.alarm = false;
   }
-  if (!quiet && sceneName === "console") applyMapState(consoleState);
-  else if (quiet && sceneName === "console") setCallouts(consoleState?.callouts || []);
+  if (sceneName === "console") {
+    if (quiet) { setCallouts(consoleState?.callouts || []); updateKeyNow(); }
+    else applyMapState(consoleState);
+  } else updateKeyNow();
 }
 
 const PART_ORDER = ["prefecture", "county", "city", "ward", "kyoto_direction", "town", "hokkaido_grid", "chome", "ban", "go", "banchi", "edaban", "building", "floor", "unit"];
@@ -521,28 +606,70 @@ function partsOf(d) {
     return `<li class="part ${cls}" style="--i:${i}" data-note="${esc(t("part.inferred"))}"><b lang="ja">${esc(val[k])}</b><small>${esc(t(`part.${k}`))}</small></li>`;
   }).join("");
 }
+// JADEN explains itself in English; the common explanations, in Japanese for the Japanese page
+const NOTES_JA = [
+  [/^'(.+)' is a municipality and also a town name in (\d+) other place\(s\)$/, "「$1」は市区町村名で、ほかの $2 か所では町名でもあります"],
+  [/^(.+) no longer exists; its area is now part of (.+)$/, "$1は現在ありません。その区域は今の$2に含まれます"],
+  [/^(\S+) no longer exists; the address names its successor (\S+)$/, "$1 は廃止されたコードです。住所は後継の $2 を指しています"],
+  [/^corrected town '(.+)' to the registered '(.+)' \(one character differs\)$/, "町名「$1」を登録名「$2」に直しました（1 文字違い）"],
+  [/^did you mean (.+?)\? '(.+)' is one character away$/, "もしかして「$1」？「$2」と 1 文字違いです"],
+  [/^no block or lot number: this locates an area, not a building$/, "番地・号がないため、建物ではなく地域を指しています"],
+  [/^read from kana: (.+) -> (.+)$/, "かなから読み取りました：$1 → $2"],
+  [/^resolved (\d+) candidate municipalities to (.+) by town '(.+)'$/, "町名「$3」で、候補の $1 市区町村から $2 に絞り込みました"],
+  [/^the address names (\S+)$/, "住所は $1 を指しています"],
+  [/^the municipality is ambiguous: the text is returned as written, not interpreted$/, "市区町村を特定できないため、書かれたとおりに返しています"],
+  [/^town '(.+)' is not registered in (.+)$/, "町名「$1」は$2に登録されていません"],
+  [/^(.+) is divided into 丁目; read (.+) as (.+)$/, "$1は丁目に分かれているため、$2 を $3 と読みました"],
+  [/^(.+) is not divided into 丁目; kept (.+) as a lot number$/, "$1は丁目に分かれていないため、$2 を番地としました"],
+  [/^(\S+) is neither a current nor a retired municipality code$/, "$1 は現行・廃止いずれの市区町村コードでもありません"],
+  [/^the address could not be read$/, "住所を読み取れませんでした"],
+  [/^no code to compare with$/, "比べるコードがありません"],
+  [/^the address uses the former name (.+)$/, "住所は旧名称「$1」を使っています"],
+  [/^the district exists in the claimed municipality and in (\d+) other\(s\)$/, "その町字は、コードの市区町村とほか $1 か所にあります"],
+  [/^the district does not exist in the claimed municipality; it exists in (\d+) other\(s\)$/, "その町字はコードの市区町村になく、ほか $1 か所にあります"],
+  [/^different rooms in the same building$/, "同じ建物の別の部屋です"],
+  [/^at least one input is not a resolvable address$/, "少なくとも一方が住所として読み取れません"],
+  [/^building names differ$/, "建物名が異なります"],
+  [/^same building name$/, "建物名が同じです"],
+  [/^no town is written: the numbers cannot be placed in (.+)$/, "町名がないため、番号を$1の中で特定できません"],
+  [/^no ward or town is written: the numbers cannot be placed in (.+)$/, "区・町名がないため、番号を$1の中で特定できません"],
+  [/^read '(.+)' as the registered town (.+)$/, "「$1」を登録町名「$2」と読みました"],
+];
+function noteItem(w, cls = "") {
+  let text = w, l = "en";
+  if (lang === "ja") for (const [re, ja] of NOTES_JA) if (re.test(w)) { text = w.replace(re, ja); l = "ja"; break; }
+  return `<li class="${cls}" lang="${l}">${esc(text)}</li>`;
+}
+const CANT_PLACE = new Set(["UNSUPPORTED", "MALFORMED", "REJECTED", "INVALID"]);
+const levelName = (x) => tl(`prec.${x}`, x);
 
 const RENDER = {
   normalize(d, opts) {
     const st = d.status, cls = st === "ACCEPTED" ? "ok" : st === "AMBIGUOUS" ? "warn" : "bad";
-    let h = head(cls, t(`status.${st}`) + (st === "ACCEPTED" && d.verification_level ? ` · ${t(`level.${d.verification_level}`)}` : ""), d.reason, opts);
-    if (st === "UNSUPPORTED" || st === "REJECTED" || st === "INVALID") {
-      h += `<p class="canon dim" lang="ja">${esc(d.input)}</p><p class="msg">${esc(lang === "ja" ? d.message_ja : d.message)}</p><p class="msg">${esc(t("r.notplace"))}</p>`;
+    let h = head(cls, tl(`status.${st}`, st) + (st === "ACCEPTED" && d.verification_level ? ` · ${t(`level.${d.verification_level}`)}` : ""), "", opts);
+    if (CANT_PLACE.has(st)) {
+      h += `<p class="canon dim" lang="ja">${esc(clip(d.input))}</p>`;
+      const said = has(`reason.${d.reason}`) ? t(`reason.${d.reason}`) : lang === "ja" ? d.message_ja : d.message;
+      h += st === "MALFORMED" && d.reason !== "TOO_LONG" ? `<p class="msg">${esc(t("r.malformed"))}</p>`
+        : `<p class="msg">${esc(said)}</p><p class="msg">${esc(t("r.notplace"))}</p>`;
     } else {
       h += `<p class="canon" lang="ja">${esc(d.canonical)}</p>`;
       if (d.english) h += `<p class="en">${esc(d.english)}</p>`;
       if (d.kana) h += `<p class="kana" lang="ja">${esc(d.kana)}</p>`;
-      if (st === "ACCEPTED") h += `<ul class="parts">${partsOf(d)}</ul>`;
+      if (st === "ACCEPTED") {
+        const parts = partsOf(d);
+        if (parts) h += `<ul class="parts">${parts}</ul><p class="parts-hint">${esc(t("r.parts.hint"))}</p>`;
+      }
       const facts = [];
       if (d.lg_code) facts.push([t("r.lg"), d.lg_code]);
       if (d.postal_code && !/0000$/.test(d.postal_code)) facts.push([t("r.postal"), `〒${d.postal_code}`]);
-      if (st === "ACCEPTED") facts.push([t("r.verified"), t(`level.${d.verification_level}`)], [t("r.precision"), t(`prec.${d.precision}`) || d.precision]);
+      if (st === "ACCEPTED") facts.push([t("r.verified"), t(`level.${d.verification_level}`)], [t("r.precision"), levelName(d.precision)]);
       if (d.location) facts.push([t("r.location"), `${d.location.latitude.toFixed(5)}, ${d.location.longitude.toFixed(5)}`]);
       if (facts.length) h += `<dl class="facts-grid">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`;
       h += `<p class="msg">${esc(lang === "ja" ? d.message_ja : d.message)}</p>`;
     }
     const why = [...(d.warnings || [])];
-    if (why.length) h += `<p class="sec-label">${esc(t("r.why"))}</p><ul class="why">${why.map((w) => `<li class="${/did you mean|not registered|no longer exists|ambiguous|also a town/.test(w) ? "amber" : ""}" lang="en">${esc(w)}</li>`).join("")}</ul>`;
+    if (why.length) h += `<p class="sec-label">${esc(t("r.why"))}</p><ul class="why">${why.map((w) => noteItem(w, /did you mean|not registered|no longer exists|ambiguous|also a town/.test(w) ? "amber" : "")).join("")}</ul>`;
     if (st === "AMBIGUOUS" && d.candidates?.length) {
       h += `<p class="sec-label">${esc(t("r.cands", { n: d.candidates.length }))}</p><div class="cands">${d.candidates.map((c, i) => {
         const code = codeIn(c);
@@ -553,18 +680,20 @@ const RENDER = {
     const dym = why.map((w) => (w.match(/did you mean (\S+?)\?/) || [])[1]).find(Boolean);
     if (dym && !lastRun?.params?.fix) acts.push(`<button class="small-btn jade" type="button" data-fix>${esc(t("r.fixit"))} · ${esc(t("r.didyoumean", { x: dym }))}</button>`);
     if (st === "AMBIGUOUS") acts.push(`<button class="small-btn" type="button" data-prob="${esc(d.input)}">${esc(t("r.seeprob"))} →</button>`);
+    if (CANT_PLACE.has(st) && /^\d{7}$/.test(postalDigits(d.input))) acts.push(`<button class="small-btn jade" type="button" data-postal="${esc(postalDigits(d.input))}">${esc(t("r.lookpostal"))} →</button>`);
     if (acts.length) h += `<div class="res-actions">${acts.join("")}</div>`;
     h += jsonBlock(d);
-    return { html: h, state: stateForRecord(d) };
+    return { html: h, state: stateForRecord(d, "console") };
   },
 
   resolve(d, opts) {
     const cands = d.candidates || [];
     const top = cands[0];
     const thr = d.threshold ?? 0.88;
-    let h = head(d.answered ? "ok" : "warn", t(d.answered ? "r.ans" : "r.notanswered"), d.input_type, opts);
+    let h = head(d.answered ? "ok" : "warn", t(d.answered ? "r.ans" : "r.notanswered"), "", opts);
     if (d.answered) h += `<p class="verdict" lang="ja">${esc(d.name)}<small>${esc(t("r.sure", { p: pct(d.probability, 1), t: pct(thr) }))}</small></p>`;
     else if (top) h += `<p class="verdict">${esc(t("r.notanswered"))}<small>${esc(t("r.best", { name: top.name, p: pct(top.probability, 1), t: pct(thr) }))}</small></p>`;
+    else h += `<p class="verdict">${esc(t("r.notanswered"))}<small>${esc(t("r.nocands"))}</small></p>`;
     const shown = cands.slice(0, 8);
     if (shown.length) {
       h += `<ul class="bars"><li style="height:0"><span class="thresh" style="left:calc((100% - 68px) * ${thr.toFixed(4)})"></span></li>`;
@@ -573,32 +702,42 @@ const RENDER = {
       h += `<p class="msg mono" style="font-size:12px">${esc(t("r.bar", { t: pct(thr) }))} · ${esc(t("r.none", { p: pct(d.none_probability || 0, 1) }))}</p>`;
     }
     h += jsonBlock(d);
-    const pmax = top?.probability || 1;
+    if (!top) return { html: h, state: { hi: [], caption: t("now.none") } };
+    const pmax = top.probability || 1;
     const hi = cands.slice(0, 40).map((c, i) => ({ code: c.lg_code, color: d.answered && i === 0 ? "jade" : "amber", w: Math.sqrt(c.probability / pmax) }));
     const ms = cands.slice(0, 12).map((c) => muni(c.lg_code)).filter((m) => m && m.lat != null);
     const labels = cands.slice(0, 4).map((c) => ({ c, m: muni(c.lg_code) })).filter((x) => x.m && x.m.lat != null)
-      .map(({ c, m }, i) => ({ lat: m.lat, lon: m.lon, cls: `${d.answered && i === 0 ? "" : "amber"} ${i ? "small" : ""}`, html: `<span lang="ja">${esc(c.name)}</span><small>${pct(c.probability, 1)}</small>` }));
+      .map(({ c, m }, i) => ({ lat: m.lat, lon: m.lon, cls: `${d.answered && i === 0 ? "" : "amber"} ${i ? "small" : ""}`, html: `<span lang="ja">${esc(c.name)}</span><small>${esc(t("co.likely", { p: pct(c.probability, 1) }))}</small>` }));
     const focus = d.answered && ms[0] ? { lat: ms[0].lat, lon: ms[0].lon } : null;
-    return { html: h, state: { hi, focus, fit: d.answered && ms[0] ? boxAround(ms[0].lat, ms[0].lon, 0.35) : boxOf(ms, 0.5), callouts: labels } };
+    return { html: h, state: { hi, focus, fit: d.answered && ms[0] ? boxAround(ms[0].lat, ms[0].lon, 0.5) : boxOf(ms, 0.5), callouts: labels,
+      caption: d.answered ? t("now.resolve.yes", { place: muniLabel(top.lg_code) }) : t("now.resolve") } };
   },
 
   compare(d, opts) {
     const v = d.verdict, cls = v === "same" ? "ok" : v === "different" ? "bad" : "warn";
-    let h = head(cls, t(`r.${v}`) || v, d.level ? `level: ${d.level}` : "", opts);
-    h += `<p class="big-verdict ${cls}">${esc(t(`r.${v}`) || v)}</p>`;
-    if (d.level) h += `<p class="msg">${esc(t(v === "same" ? "r.agree" : "r.conflict", { level: t(`prec.${v === "same" ? d.level : d.conflict || d.level}`) }))}</p>`;
-    h += `<div class="pair"><span class="ab">A</span><div lang="ja">${esc(d.canonical_a || d.a)}<small>${esc(d.key_a || "")}</small></div><span class="ab">B</span><div lang="ja">${esc(d.canonical_b || d.b)}<small>${esc(d.key_b || "")}</small></div></div>`;
-    if (d.notes?.length) h += `<ul class="why">${d.notes.map((n) => `<li lang="en">${esc(n)}</li>`).join("")}</ul>`;
+    const label = tl(`r.${v}`, v);
+    let h = head(cls, label, "", opts);
+    h += `<p class="big-verdict ${cls}">${esc(label)}</p>`;
+    let msg = "";
+    if (v === "same" && d.level && d.level !== "none") msg = t("r.agree", { level: levelName(d.level) });
+    else if (v === "possibly_same" && d.level && d.level !== "none") msg = t("r.agree.partial", { level: levelName(d.level) });
+    else if ((v === "different" || v === "same_building") && d.conflict) msg = t("r.conflict", { level: levelName(d.conflict) });
+    if (msg) h += `<p class="msg">${esc(msg)}</p>`;
+    h += `<div class="pair"><span class="ab">A</span><div lang="ja">${esc(clip(d.canonical_a || d.a))}</div><span class="ab">B</span><div lang="ja">${esc(clip(d.canonical_b || d.b))}</div></div>`;
+    if (d.notes?.length) h += `<ul class="why">${d.notes.map((n) => noteItem(n)).join("")}</ul>`;
     h += jsonBlock(d);
     const ca = (d.key_a || "").split("|")[0], cb = (d.key_b || "").split("|")[0];
-    const ms = [...new Set([ca, cb])].map(muni).filter((m) => m && m.lat != null);
-    return { html: h, state: { hi: [...new Set([ca, cb])].filter(Boolean).map((code) => ({ code, color: v === "different" && code !== ca ? "cinnabar" : "jade" })), fit: boxOf(ms, 0.3, 0.3), focus: ms[0] ? { lat: ms[0].lat, lon: ms[0].lon } : null,
-      callouts: ms.map((m, i) => ({ lat: m.lat, lon: m.lon, html: `<span lang="ja">${esc(m.pref + m.name)}</span><small>${ms.length > 1 ? (i ? "B" : "A") : "A = B"}</small>` })) } };
+    const codes = [...new Set([ca, cb])].filter(Boolean);
+    const ms = codes.map(muni).filter((m) => m && m.lat != null);
+    if (!ms.length) return { html: h, state: { hi: [], caption: t("now.none") } };
+    const tag = (m) => (ms.length > 1 ? t(m.code === ca ? "co.a" : "co.b") : ca === cb ? t("co.ab") : t("co.a"));
+    return { html: h, state: { hi: codes.map((code) => ({ code, color: v === "different" && code !== ca ? "cinnabar" : "jade" })), fit: boxOf(ms, 0.3, 0.3), focus: { lat: ms[0].lat, lon: ms[0].lon },
+      callouts: ms.map((m) => ({ lat: m.lat, lon: m.lon, html: `<span lang="ja">${esc(m.pref + m.name)}</span><small>${esc(tag(m))}</small>` })), caption: t("now.compare") } };
   },
 
   extract(d, opts) {
     const found = d.addresses || [];
-    const text = lastRun?.params?.text || "";
+    const text = lastRun?.tool === "extract" ? lastRun.params.text : "";
     let h = head(found.length ? "ok" : "warn", found.length === 1 ? t("r.found1") : found.length ? t("r.found", { n: found.length }) : t("r.found0"), "", opts);
     let marked = "", pos = 0;
     const chars = [...text];
@@ -608,25 +747,27 @@ const RENDER = {
     }
     marked += esc(chars.slice(pos).join(""));
     if (text) h += `<div class="marked" lang="ja">${marked}</div>`;
-    if (found.length) h += `<ol class="found">${found.map((a) => `<li lang="ja">${esc(a.canonical)}<small>${esc(a.status)} · ${esc(a.lg_code || "")}${a.postal_code ? " · 〒" + esc(a.postal_code) : ""}</small></li>`).join("")}</ol>`;
+    if (found.length) h += `<ol class="found">${found.map((a) => `<li lang="ja">${esc(a.canonical)}<small>${esc(tl(`status.${a.status}`, a.status))}${a.postal_code ? " · 〒" + esc(a.postal_code) : ""}</small></li>`).join("")}</ol>`;
     h += jsonBlock(d);
-    const pts = found.filter((a) => a.latitude != null).map((a) => ({ lat: a.latitude, lon: a.longitude }));
-    return { html: h, state: { hi: found.map((a) => ({ code: a.lg_code, color: "jade" })), fit: boxOf(pts, 0.4, 0.4), focus: pts[0] || null,
-      callouts: found.filter((a) => a.latitude != null).map((a, i) => ({ lat: a.latitude, lon: a.longitude, html: `<span lang="ja">${esc(a.canonical)}</span><small>${i + 1}</small>` })) } };
+    const located = found.filter((a) => a.latitude != null);
+    if (!located.length) return { html: h, state: { hi: found.map((a) => ({ code: a.lg_code, color: "jade" })).filter((x) => x.code), caption: found.length ? t("now.extract") : t("now.none") } };
+    const pts = located.map((a) => ({ lat: a.latitude, lon: a.longitude }));
+    return { html: h, state: { hi: found.map((a) => ({ code: a.lg_code, color: "jade" })).filter((x) => x.code), fit: boxOf(pts, 0.4, 0.4), focus: pts[0],
+      callouts: located.map((a) => ({ lat: a.latitude, lon: a.longitude, html: `<span lang="ja">${esc(a.canonical)}</span><small>${esc(t("co.text", { n: found.indexOf(a) + 1 }))}</small>` })), caption: t("now.extract") } };
   },
 
   postal(d, opts) {
     const list = d.addresses || [];
     let h = head("ok", `〒${d.postal_code}`, list.length === 1 ? t("r.postal1") : t("r.postaln", { n: list.length }), opts);
-    h += `<ol class="found">${list.map((a) => `<li><span lang="ja">${esc(a.address)}</span><small>${esc(a.romaji || "")} · ${esc(a.lg_code)}</small></li>`).join("")}</ol>`;
+    h += `<ol class="found">${list.map((a) => `<li><span lang="ja">${esc(a.address)}</span><small>${esc(a.romaji || "")}</small></li>`).join("")}</ol>`;
     h += jsonBlock(d);
     const m = muni(list[0]?.lg_code);
-    return { html: h, state: m && m.lat != null ? { hi: [...new Set(list.map((a) => a.lg_code))].map((code) => ({ code, color: "jade" })), fit: boxAround(m.lat, m.lon, 0.3), focus: { lat: m.lat, lon: m.lon },
-      callouts: [{ lat: m.lat, lon: m.lon, html: `<span lang="ja">${esc(list[0].address)}</span><small>〒${esc(d.postal_code)}</small>` }] } : { hi: [] } };
+    return { html: h, state: m && m.lat != null ? { hi: [...new Set(list.map((a) => a.lg_code))].map((code) => ({ code, color: "jade" })), fit: boxAround(m.lat, m.lon, 0.45), focus: { lat: m.lat, lon: m.lon },
+      callouts: [{ lat: m.lat, lon: m.lon, html: `<span lang="ja">${esc(list[0].address)}</span><small>${esc(t("co.postal", { code: d.postal_code }))}</small>` }], caption: t("now.postal", { code: d.postal_code }) } : { hi: [], caption: t("now.none") } };
   },
 
   history(d, opts) {
-    let h = "", state = { hi: [] };
+    let h = "", state = { hi: [], caption: t("now.none") };
     if (d.kind === "code") {
       const ch = d.change;
       if (ch) {
@@ -637,18 +778,28 @@ const RENDER = {
         h += head("ok", t("r.hist.code", { code: d.query }), "", opts) + `<p class="msg">${esc(t("r.hist.current", { code: d.current[0].code }))}</p><p class="canon" lang="ja">${esc(d.current[0].name || "")}</p>`;
       } else h += head("bad", t("r.hist.code", { code: d.query }), "", opts) + `<p class="msg">${esc(t("r.hist.unknown"))}</p>`;
       const ms = (d.current || []).map((c) => muni(c.code)).filter((m) => m && m.lat != null);
-      state = { hi: (d.current || []).map((c) => ({ code: c.code, color: "jade" })), fit: boxOf(ms, 0.25, 0.25),
-        callouts: ms.map((m) => ({ lat: m.lat, lon: m.lon, html: `<span lang="ja">${esc(m.pref + m.name)}</span><small>${esc(m.code)}</small>` })) };
+      if (ms.length) state = { hi: (d.current || []).map((c) => ({ code: c.code, color: "jade" })), fit: boxOf(ms, 0.25, 0.25), caption: t("now.history"),
+        callouts: ms.map((m) => ({ lat: m.lat, lon: m.lon, html: `<span lang="ja">${esc(m.pref + m.name)}</span><small>${esc(t("co.today"))}</small>` })) };
     } else {
       const f = d.former, today = d.today || {};
-      h += head(f ? "warn" : "ok", f ? `${f.name}` : t("status.ACCEPTED"), f ? (f.abolished || "") : "", opts);
-      if (f) {
-        h += `<p class="msg">${esc(t("r.hist.addr2000"))}</p><ol class="timeline"><li class="gone"><div class="when">2000-10-01</div><div class="what" lang="ja">${esc(f.county || "")}${esc(f.name)} <span class="mono" style="font-size:13px;color:var(--fg-3)">${esc(f.code)}</span></div><div class="why2">${esc(t("r.hist.abolished", { date: f.abolished }))}</div></li>`;
-        h += `<li class="now"><div class="when">${esc(t("r.hist.now2"))}</div><div class="what" lang="ja">${esc(today.canonical || "")}</div>${d.successors.map((s) => `<div class="why2" lang="ja">${esc(s.name || "")} ${esc(s.code)}</div>`).join("")}</li></ol>`;
-      } else h += `<p class="canon" lang="ja">${esc(today.canonical || d.query)}</p><p class="msg">${esc(t("r.hist.unchanged"))}</p>`;
-      const loc = today.location;
-      state = loc ? { hi: today.lg_code ? [{ code: today.lg_code, color: "jade" }] : [], focus: { lat: loc.latitude, lon: loc.longitude }, fit: boxAround(loc.latitude, loc.longitude, 0.25),
-        callouts: [{ lat: loc.latitude, lon: loc.longitude, html: `<span lang="ja">${esc(f ? f.name + " → " : "")}${esc(muni(today.lg_code)?.name || "")}</span><small>${esc(today.lg_code || "")}</small>` }] } : { hi: [] };
+      const readable = today.status === "ACCEPTED" || today.status === "AMBIGUOUS";
+      const gone = !f && (today.warnings || []).map((w) => w.match(/^(.+?) no longer exists; its area is now part of (.+?)\.?$/)).find(Boolean);
+      if (!f && !readable) {
+        h += head("bad", t("status.MALFORMED"), "", opts) + `<p class="canon dim" lang="ja">${esc(clip(d.query))}</p><p class="msg">${esc(t("r.hist.unreadable"))}</p>`;
+      } else {
+        h += f ? head("warn", f.name, f.abolished || "", opts) : gone ? head("warn", t("r.hist.gonehead"), "", opts) : head("ok", t("status.ACCEPTED"), "", opts);
+        if (gone) {
+          h += `<p class="canon" lang="ja">${esc(today.canonical || d.query)}</p><p class="msg">${esc(t("r.hist.gone", { old: gone[1], now: gone[2] }))}</p><p class="msg">${esc(t("r.hist.addmore"))}</p>`;
+        } else if (f) {
+          h += `<p class="msg">${esc(t("r.hist.addr2000"))}</p><ol class="timeline"><li class="gone"><div class="when">2000-10-01</div><div class="what" lang="ja">${esc(f.county || "")}${esc(f.name)} <span class="mono" style="font-size:13px;color:var(--fg-3)">${esc(f.code)}</span></div><div class="why2">${esc(t("r.hist.abolished", { date: f.abolished }))}</div></li>`;
+          h += `<li class="now"><div class="when">${esc(t("r.hist.now2"))}</div><div class="what" lang="ja">${esc(today.canonical || "")}</div>${d.successors.map((s) => `<div class="why2" lang="ja">${esc(s.name || "")} ${esc(s.code)}</div>`).join("")}</li></ol>`;
+        } else h += `<p class="canon" lang="ja">${esc(today.canonical || d.query)}</p><p class="msg">${esc(t("r.hist.unchanged"))}</p>`;
+        const tm = muni(today.lg_code);
+        const loc = today.location || (tm && tm.lat != null ? { latitude: tm.lat, longitude: tm.lon } : null);
+        const was = f ? f.name : gone ? gone[1] : "";
+        if (loc) state = { hi: today.lg_code ? [{ code: today.lg_code, color: "jade" }] : [], focus: { lat: loc.latitude, lon: loc.longitude }, fit: boxAround(loc.latitude, loc.longitude, 0.45), caption: t("now.history"),
+          callouts: [{ lat: loc.latitude, lon: loc.longitude, html: `<span lang="ja">${esc(was ? was + " → " : "")}${esc(tm?.name || "")}</span><small>${esc(t("co.today"))}</small>` }] };
+      }
     }
     h += jsonBlock(d);
     return { html: h, state };
@@ -656,21 +807,23 @@ const RENDER = {
 
   audit(d, opts) {
     const v = d.verdict, cls = v.startsWith("consistent") ? "ok" : v === "code_retired" || v === "undetermined" ? "warn" : "bad";
-    let h = head(cls, t(`aud.${v}`), v, opts);
-    h += `<p class="big-verdict ${cls}">${esc(t(`aud.${v}`))}</p>`;
+    const label = tl(`aud.${v}`, v);
+    let h = head(cls, label, "", opts);
+    h += `<p class="big-verdict ${cls}">${esc(label)}</p>`;
     const names = d.names || {};
-    h += `<div class="pair"><span class="ab">#</span><div><span class="mono">${esc(d.claimed_code)}</span><small lang="ja">${esc(t("aud.claimed"))}: ${esc(names[d.claimed_code] || "—")}</small></div>`;
+    h += `<div class="pair"><span class="ab">#</span><div><span class="mono">${esc(d.claimed_code)}</span><small lang="ja">${esc(t("aud.claimed"))}: ${esc(names[d.claimed_code] || (d.former_name ? t("aud.retiredname", { name: d.former_name }) : "—"))}</small></div>`;
     if (d.resolved_code) h += `<span class="ab">⌂</span><div><span class="mono">${esc(d.resolved_code)}</span><small lang="ja">${esc(t("aud.address"))}: ${esc(names[d.resolved_code] || "")}</small></div>`;
     h += `</div>`;
     const notes = [d.detail, ...(d.notes || [])].filter(Boolean);
-    if (notes.length) h += `<ul class="why">${notes.map((n) => `<li lang="en">${esc(n)}</li>`).join("")}</ul>`;
+    if (notes.length) h += `<ul class="why">${notes.map((n) => noteItem(n)).join("")}</ul>`;
     h += jsonBlock(d);
     const hi = [];
     if (d.resolved_code) hi.push({ code: d.resolved_code, color: "jade" });
     if (v === "conflict" && d.claimed_code) hi.push({ code: d.claimed_code, color: "cinnabar" });
     const ms = hi.map((x) => ({ x, m: muni(x.code) })).filter((y) => y.m && y.m.lat != null);
-    return { html: h, state: { hi, fit: boxOf(ms.map((y) => y.m), 0.2, 0.2), alarm: v === "conflict",
-      callouts: ms.map(({ x, m }) => ({ lat: m.lat, lon: m.lon, cls: x.color === "cinnabar" ? "cinnabar" : "", html: `<span lang="ja">${esc(m.pref + m.name)}</span><small>${esc(x.color === "cinnabar" ? t("aud.claimed") : t("aud.address"))}</small>` })) } };
+    if (!ms.length) return { html: h, state: { hi: [], caption: t("now.none") } };
+    return { html: h, state: { hi, fit: boxOf(ms.map((y) => y.m), 0.2, 0.3), alarm: v === "conflict", caption: v === "conflict" ? t("now.audit") : t("now.audit.ok"),
+      callouts: ms.map(({ x, m }) => ({ lat: m.lat, lon: m.lon, cls: x.color === "cinnabar" ? "cinnabar" : "", html: `<span lang="ja">${esc(m.pref + m.name)}</span><small>${esc(x.color === "cinnabar" ? t("co.code") : t("co.addr"))}</small>` })) } };
   },
 };
 
@@ -679,32 +832,49 @@ resultEl.addEventListener("click", (e) => {
     const f = form("normalize");
     f.elements.fix.checked = true;
     const params = TOOLS.normalize.read(f);
-    runTool("normalize", params, params.q === ex("normalize:typofix").params.q ? "normalize:typofix" : null);
+    runTool("normalize", params, exampleFor("normalize", params));
+  }
+  const pc = e.target.closest("[data-postal]");
+  if (pc) {
+    selectTool("postal");
+    form("postal").elements.code.value = pc.dataset.postal;
+    const params = TOOLS.postal.read(form("postal"));
+    const key = exampleFor("postal", params);
+    markChip(key);
+    runTool("postal", params, key);
   }
   const prob = e.target.closest("[data-prob]");
   if (prob) {
     selectTool("resolve");
     form("resolve").elements.q.value = prob.dataset.prob;
     const params = TOOLS.resolve.read(form("resolve"));
-    runTool("resolve", params, Object.keys(examples.items).find((k) => k.startsWith("resolve:") && ex(k).params.q === params.q) || null);
+    const key = exampleFor("resolve", params);
+    markChip(key);
+    runTool("resolve", params, key);
+  }
+  if (e.target.closest("[data-retry]")) { rerunOnReady = true; renderWait(); engine.retry(); }
+  if (e.target.closest("[data-seemap]")) {
+    const top = $(".map-window").getBoundingClientRect().top + scrollY - $("#bar").offsetHeight - 6;
+    scrollTo({ top, behavior: reduced ? "auto" : "smooth" });
   }
 });
 
 // ------------------------------------------------------------------------------------------------ autocomplete
 const qInput = $("#q-normalize"), sugList = $("#suggestList");
-let sugTimer = 0, sugItems = [], sugSel = -1;
-function hideSuggest() { sugList.hidden = true; qInput.setAttribute("aria-expanded", "false"); sugSel = -1; }
+let sugTimer = 0, sugItems = [], sugSel = -1, sugGen = 0;
+function hideSuggest() { sugList.hidden = true; qInput.setAttribute("aria-expanded", "false"); qInput.removeAttribute("aria-activedescendant"); sugSel = -1; }
 qInput.addEventListener("input", () => {
   clearTimeout(sugTimer);
+  const gen = ++sugGen;
   const q = qInput.value.trim();
   if (q.length < 2 || engine.state !== "ready") return hideSuggest();
   sugTimer = setTimeout(async () => {
     try {
       const out = await engine.call("/v1/suggest", { q, limit: 8 }, "suggest");
-      if (qInput.value.trim() !== q || !out.ok) return;
+      if (gen !== sugGen || qInput.value.trim() !== q || !out.ok) return;    // typed on, submitted or left meanwhile
       sugItems = out.data.suggestions || [];
       if (!sugItems.length || document.activeElement !== qInput) return hideSuggest();
-      sugList.innerHTML = sugItems.map((s, i) => `<li role="option" id="sug-${i}" aria-selected="false" data-i="${i}" lang="ja">${esc(s.text)}<small>${esc(s.postal_code ? "〒" + s.postal_code : s.kind)}</small></li>`).join("");
+      sugList.innerHTML = sugItems.map((s, i) => `<li role="option" id="sug-${i}" aria-selected="false" data-i="${i}" lang="ja">${esc(s.text)}<small>${esc(s.postal_code ? "〒" + s.postal_code : "")}</small></li>`).join("");
       sugList.hidden = false; qInput.setAttribute("aria-expanded", "true"); sugSel = -1;
     } catch { /* superseded */ }
   }, 140);
@@ -713,35 +883,48 @@ qInput.addEventListener("keydown", (e) => {
   if (sugList.hidden) return;
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
-    sugSel = (sugSel + (e.key === "ArrowDown" ? 1 : sugItems.length - 1)) % sugItems.length;
+    sugSel = (sugSel + (e.key === "ArrowDown" ? 1 : sugItems.length - 1 + (sugSel < 0 ? 1 : 0))) % sugItems.length;
     $$("li", sugList).forEach((li, i) => li.setAttribute("aria-selected", String(i === sugSel)));
     qInput.setAttribute("aria-activedescendant", `sug-${sugSel}`);
   } else if (e.key === "Enter" && sugSel >= 0) {
-    e.preventDefault(); qInput.value = sugItems[sugSel].text; hideSuggest();
-  } else if (e.key === "Escape") hideSuggest();
+    e.preventDefault(); qInput.value = sugItems[sugSel].text; sugGen++; hideSuggest();
+  } else if (e.key === "Escape") { sugGen++; hideSuggest(); }
 });
 sugList.addEventListener("mousedown", (e) => {
   const li = e.target.closest("li");
   if (!li) return;
   e.preventDefault();
-  qInput.value = sugItems[+li.dataset.i].text; hideSuggest(); qInput.focus();
+  qInput.value = sugItems[+li.dataset.i].text; sugGen++; hideSuggest(); qInput.focus();
 });
-qInput.addEventListener("blur", () => setTimeout(hideSuggest, 120));
+qInput.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== qInput) { sugGen++; hideSuggest(); } }, 120));
 
 // ------------------------------------------------------------------------------------------------ map hover read-out
 const hudPin = $("#hudPin"), hudLabel = $("#hudLabel");
 let hudPick = null, hudSeq = 0, pickPending = null, lastTap = null;
 const overMap = (target) => target === document.body || target === document.documentElement || target === canvas || target.matches?.("main, section[data-scene], footer, .hero-window, .map-window, .console-grid, .how-grid");
 
-function hideHud() { hudPick = null; hudPin.classList.remove("on"); }
+function hideHud() {
+  if (!hudPick) return;
+  hudPick = null; hudPin.classList.remove("on");
+  clearTimeout(unpauseTimer);
+  unpauseTimer = setTimeout(() => { tickPaused = false; }, 1500);
+}
 function showHud(p) {
   hudPick = p;
   const m = p.muni;
-  $("#hudName").textContent = m ? (lang === "en" && m.romaji ? `${m.romaji}` : `${m.pref}${m.name}`) : "";
-  $("#hudSub").textContent = `${p.lat.toFixed(4)}°N ${p.lon.toFixed(4)}°E · ${m?.code || ""}`;
-  $("#hudAct").textContent = engine.state === "ready" ? t(touch ? "hud.tap" : "hud.click") : t("hud.loading");
+  if (sceneName === "hero") { tickPaused = true; clearTimeout(unpauseTimer); }
+  const mname = m ? (lang === "en" && m.romaji ? `${m.romaji}, ${m.prefRomaji}` : `${m.pref}${m.name}`) : "";
+  if (p.address) {
+    $("#hudName").textContent = p.address;
+    $("#hudSub").innerHTML = [lang === "en" ? esc(mname) : "", p.postal ? `<span class="nw">${esc(t("hud.postal", { code: p.postal }))}</span>` : ""].filter(Boolean).join(" · ");
+  } else {
+    $("#hudName").textContent = m ? `${m.pref}${m.name}` : "";
+    $("#hudSub").textContent = lang === "en" && m?.romaji ? `${m.romaji}, ${m.prefRomaji}` : "";
+  }
+  $("#hudName").lang = "ja";
+  $("#hudAct").textContent = engine.state === "ready" ? t(touch ? "hud.tap" : "hud.click") : engine.state === "error" ? t("hud.down") : t("hud.loading");
   hudPin.classList.add("on");
-  if (engine.state === "ready") lookUpHud(p);
+  if (engine.state === "ready" && !p.address) lookUpHud(p);
 }
 async function lookUpHud(p) {
   const seq = ++hudSeq;
@@ -750,11 +933,8 @@ async function lookUpHud(p) {
     if (seq !== hudSeq || hudPick !== p || !out.ok) return;
     const r = out.data.results?.[0];
     if (!r) return;
-    p.address = r.address;
-    $("#hudName").textContent = r.address;
-    $("#hudName").lang = "ja";
-    $("#hudSub").textContent = `${r.postal_code ? "〒" + r.postal_code + " · " : ""}${r.lg_code} · ${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`;
-    $("#hudAct").textContent = t(touch ? "hud.tap" : "hud.click");
+    p.address = r.address; p.postal = r.postal_code;
+    showHud(p);
   } catch { /* superseded */ }
 }
 function updateHud() {
@@ -762,24 +942,38 @@ function updateHud() {
   const pr = field.project(hudPick.lat, hudPick.lon);
   if (!pr) return hideHud();
   hudPin.style.transform = `translate3d(${pr.x.toFixed(1)}px, ${pr.y.toFixed(1)}px, 0)`;
-  hudLabel.classList.toggle("flip-x", pr.x > innerWidth - 330);
-  hudLabel.classList.toggle("flip-y", pr.y > innerHeight - 140);
+  const floor = keyEl.classList.contains("on") ? keyEl.getBoundingClientRect().top - 8 : innerHeight;   // keep clear of the map key
+  hudLabel.classList.toggle("flip-x", pr.x + hudLabel.offsetWidth + 36 > innerWidth);
+  hudLabel.classList.toggle("flip-y", pr.y + hudLabel.offsetHeight + 30 > floor);
+}
+async function checkHudPoint(p) {
+  if (p.address) return checkHudAddress(p);
+  if (engine.state !== "ready") { engine.start(); return; }   // the read-out already says the engine is loading
+  $("#hudAct").textContent = t("hud.finding");
+  try {
+    const out = await engine.call("/v1/reverse", { lat: p.lat, lon: p.lon, limit: 1 });
+    const r = out.ok && out.data.results?.[0];
+    if (!r) return;
+    p.address = r.address; p.postal = r.postal_code;
+    checkHudAddress(p);
+  } catch { /* the engine went away */ }
 }
 function checkHudAddress(p) {
   if (!p.address) return;
   selectTool("normalize");
   form("normalize").elements.q.value = p.address;
-  for (const c of $$(".chip")) c.classList.remove("on");
-  runTool("normalize", { q: p.address }, null);
+  form("normalize").elements.fix.checked = false;
+  markChip(null);
+  runTool("normalize", { q: p.address }, null, false, true);
+  hideHud();
   if (sceneName !== "console") $("#try").scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
 }
 
 addEventListener("pointermove", (e) => {
   if (!field || !field.ready || e.pointerType === "touch") return;
-  const mapScene = sceneName === "hero" || sceneName === "console";
   const on = overMap(e.target);
   field.setPointer(e.clientX, e.clientY, on);
-  if (!mapScene || !on) { if (hudPick) hideHud(); return; }
+  if (!mapScene() || !on || !mapSettled()) { hideHud(); return; }
   if (pickPending) { pickPending = [e.clientX, e.clientY]; return; }
   pickPending = [e.clientX, e.clientY];
   requestAnimationFrame(() => {
@@ -792,18 +986,186 @@ addEventListener("pointermove", (e) => {
 }, { passive: true });
 document.documentElement.addEventListener("mouseleave", () => { field?.setPointer(0, 0, false); hideHud(); });
 addEventListener("click", (e) => {
-  if (!field || !field.ready || !(sceneName === "hero" || sceneName === "console") || !overMap(e.target)) return;
+  if (!field || !field.ready || !mapScene() || !mapSettled() || !overMap(e.target)) return;
+  // the map drifts a little, so a click acts on the dot the read-out shows when it lands near it
+  const near = (q) => { const pr = q && field.project(q.lat, q.lon); return !!pr && Math.hypot(pr.x - e.clientX, pr.y - e.clientY) < (touch ? 32 : 40); };
+  if (hudPick && near(hudPick) && (!touch || lastTap === hudPick)) { checkHudPoint(hudPick); lastTap = null; return; }
   const p = field.pick(e.clientX, e.clientY);
   if (!p) return;
-  if (touch) {
-    if (lastTap && lastTap.i === p.i && hudPick) { checkHudAddress(hudPick); lastTap = null; return; }
-    lastTap = p; showHud(p);
-    field.setPointer(e.clientX, e.clientY, true);
-    setTimeout(() => field.setPointer(0, 0, false), 900);
+  showHud(p);
+  if (!touch) { checkHudPoint(p); return; }
+  lastTap = p;
+  field.setPointer(e.clientX, e.clientY, true);
+  setTimeout(() => field.setPointer(0, 0, false), 900);
+});
+
+// ------------------------------------------------------------------------------------------------ map key, locator and place names
+const keyEl = $("#mapKey"), keyNow = $("#keyNow"), keyAll = $("#keyAll"), keyToggle = $("#keyToggle");
+const saved = store.get("jaden.key");
+let keyCollapsed = saved ? saved === "closed" : narrow();
+let keySize = { w: 600, h: 120 };
+if (window.ResizeObserver) new ResizeObserver(() => { keySize = { w: keyEl.offsetWidth, h: keyEl.offsetHeight }; }).observe(keyEl);
+
+function setKeyCollapsed(v) {
+  keyCollapsed = v;
+  keyEl.classList.toggle("collapsed", v);
+  keyToggle.textContent = t(v ? "key.show" : "key.hide");
+  keyToggle.setAttribute("aria-expanded", String(!v));
+}
+keyToggle.addEventListener("click", () => { setKeyCollapsed(!keyCollapsed); store.set("jaden.key", keyCollapsed ? "closed" : "open"); });
+keyAll.addEventListener("click", () => {
+  if (consoleState) consoleState = { ...consoleState, fit: null };
+  updateKeyNow();
+});
+function updateKeyNow() {
+  const st = currentState();
+  keyNow.textContent = st?.caption || (sceneName === "console" ? t("now.idle") : t("now.japan"));
+  keyAll.hidden = !(sceneName === "console" && consoleState?.fit);
+}
+const KEY_GAP = 14;
+const keyWanted = () => mapScene() && !(sceneName === "hero" && narrow());
+const keyInset = () => (keyWanted() ? keySize.h + KEY_GAP + 8 : 0);
+let keyW = 0;
+function updateKey() {
+  const r = visibleWindow();
+  const show = mapSettled() && keyWanted() && windowVisible() && r.x1 - r.x0 > 220;
+  keyEl.classList.toggle("on", show);
+  if (!show) return;
+  const want = Math.round(Math.min(620, r.x1 - r.x0 - 2 * (narrow() ? 12 : KEY_GAP)));
+  if (want !== keyW) { keyW = want; keyEl.style.width = `${want}px`; }
+  const x = r.x0 + (r.x1 - r.x0 - keyW) / 2;
+  const y = Math.max(r.y0 + 70, r.y1 - keySize.h - KEY_GAP);
+  keyEl.style.transform = `translate3d(${x.toFixed(0)}px, ${y.toFixed(0)}px, 0)`;
+}
+
+// a small map of all Japan, with the part the big map is showing outlined
+const loc = { canvas: $("#locator"), img: null, at: 0 };
+const LOC_BOX = { x0: (122.9 - 137.2) * Math.cos(36.6 * Math.PI / 180), x1: (146.2 - 137.2) * Math.cos(36.6 * Math.PI / 180), y0: 24.0 - 36.6, y1: 45.7 - 36.6 };
+function buildLocator() {
+  const size = 96, dpr = Math.min(2, devicePixelRatio || 1);
+  const c = loc.canvas;
+  c.width = size * dpr; c.height = size * dpr;
+  const s = Math.min(c.width / (LOC_BOX.x1 - LOC_BOX.x0), c.height / (LOC_BOX.y1 - LOC_BOX.y0)) * 0.92;
+  loc.s = s; loc.dpr = dpr;
+  loc.ox = (c.width - s * (LOC_BOX.x1 - LOC_BOX.x0)) / 2; loc.oy = (c.height - s * (LOC_BOX.y1 - LOC_BOX.y0)) / 2;
+  const off = document.createElement("canvas");
+  off.width = c.width; off.height = c.height;
+  const g = off.getContext("2d");
+  g.fillStyle = "rgba(116, 240, 194, .5)";
+  for (let i = 0; i < field.count; i += 3) {
+    const [x, y] = locPx(field.geo[2 * i], field.geo[2 * i + 1]);
+    g.fillRect(x, y, dpr * 0.75, dpr * 0.75);
+  }
+  loc.img = off;
+}
+const locPx = (x, y) => [loc.ox + (x - LOC_BOX.x0) * loc.s, loc.oy + (LOC_BOX.y1 - y) * loc.s];
+function drawLocator(now) {
+  if (!loc.img || !keyEl.classList.contains("on") || narrow() || now - loc.at < 120) return;
+  loc.at = now;
+  const g = loc.canvas.getContext("2d"), dpr = loc.dpr;
+  g.clearRect(0, 0, loc.canvas.width, loc.canvas.height);
+  g.drawImage(loc.img, 0, 0);
+  const st = currentState();
+  const colors = { jade: "#74f0c2", amber: "#ffb547", cinnabar: "#ff6450" };
+  for (const h of (st?.hi || []).slice(0, 140)) {
+    const m = muni(h.code);
+    if (!m || m.lat == null) continue;
+    const [x, y] = locPx(...geoToWorld(m.lat, m.lon));
+    g.fillStyle = colors[h.color] || colors.jade;
+    g.beginPath(); g.arc(x, y, 1.7 * dpr, 0, Math.PI * 2); g.fill();
+  }
+  // outline the part of Japan the big map shows; nothing when it shows (nearly) all of it
+  const r = visibleWindow();
+  const W = loc.canvas.width, H = loc.canvas.height;
+  const pts = [[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]].map(([sx, sy]) => field.unproject(sx, sy));
+  g.lineWidth = 1.2 * dpr; g.strokeStyle = "rgba(231, 244, 238, .95)"; g.fillStyle = "rgba(231, 244, 238, .12)";
+  if (!pts.every(Boolean)) return;
+  const px = pts.map((w) => locPx(w[0], w[1]));
+  let area = 0;
+  for (let i = 0; i < 4; i++) { const [x1, y1] = px[i], [x2, y2] = px[(i + 1) % 4]; area += x1 * y2 - x2 * y1; }
+  if (Math.abs(area) / 2 > W * H * 0.3) return;
+  const xs = px.map((q) => q[0]), ys = px.map((q) => q[1]);
+  const bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
+  if (bw < 10 * dpr && bh < 10 * dpr) {                       // too small to see as a box: ring it
+    const cx = xs.reduce((a, b) => a + b) / 4, cy = ys.reduce((a, b) => a + b) / 4;
+    g.beginPath(); g.arc(cx, cy, 6 * dpr, 0, Math.PI * 2); g.stroke();
     return;
   }
-  if (hudPick && hudPick.i === p.i) checkHudAddress(hudPick);
-});
+  g.beginPath();
+  px.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+  g.closePath(); g.fill(); g.stroke();
+}
+
+// names of a few places, so the dots have a sense of where they are
+const CITY_LABELS = [["北海道", "札幌市", "札幌", "Sapporo"], ["宮城県", "仙台市", "仙台", "Sendai"], ["東京都", "千代田区", "東京", "Tokyo"],
+  ["愛知県", "名古屋市", "名古屋", "Nagoya"], ["京都府", "京都市", "京都", "Kyoto"], ["大阪府", "大阪市", "大阪", "Osaka"],
+  ["広島県", "広島市", "広島", "Hiroshima"], ["福岡県", "福岡市", "福岡", "Fukuoka"], ["沖縄県", "那覇市", "那覇", "Naha"]];
+const labelRoot = $("#mapLabels");
+let cityMunis = [], labels = [], labelKey = "", labelAt = 0;
+const labelPool = new Map();
+function refreshLabels(now) {
+  if (now - labelAt < 300) return;
+  labelAt = now;
+  const on = mapSettled() && mapScene() && windowVisible() && !(sceneName === "hero" && narrow());
+  let pick = [];
+  if (on) {
+    const r = visibleWindow();
+    const scale = field.viewScale((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2);
+    if (scale != null && scale > 0.011) pick = cityMunis.map((c) => ({ ...c, city: true }));
+    else if (scale != null) {
+      const lit = new Set((currentState()?.hi || []).map((h) => h.code));
+      const cand = [];
+      for (const m of field.munis) {
+        if (m.lat == null || m.count === 0 || lit.has(m.code)) continue;
+        const p = field.project(m.lat, m.lon);
+        if (!p || p.x < r.x0 + 40 || p.x > r.x1 - 40 || p.y < r.y0 + 40 || p.y > r.y1 - 40) continue;
+        cand.push(m);
+      }
+      cand.sort((a, b) => b.count - a.count);
+      pick = cand.slice(0, 12).map((m) => ({ m, ja: m.name, en: m.romaji }));
+    }
+  }
+  const key = pick.map((x) => x.m.i).join(",") + lang;
+  if (key === labelKey) return;
+  labelKey = key;
+  const keep = new Set();                                   // names that stay keep their element, so they don't blink
+  labels = pick.map((x) => {
+    const id = `${x.m.i}:${x.city ? 1 : 0}:${lang}`;
+    keep.add(id);
+    let L = labelPool.get(id);
+    if (!L) {
+      const el = document.createElement("div");
+      el.className = `mlabel${x.city ? " city" : ""}`;
+      el.innerHTML = `<span lang="ja">${esc(x.ja)}</span>${lang === "en" && x.en ? `<small>${esc(x.en)}</small>` : ""}`;
+      labelRoot.appendChild(el);
+      L = { ...x, el, w: 0, h: 0 };
+      labelPool.set(id, L);
+    }
+    return L;
+  });
+  for (const [id, L] of labelPool) if (!keep.has(id)) { L.el.remove(); labelPool.delete(id); }
+}
+function placeLabels() {
+  if (!labels.length) return;
+  const taken = [...calloutRects];
+  if (hudPick) {
+    const hr = hudLabel.getBoundingClientRect();
+    taken.push({ x0: hr.left, x1: hr.right, y0: hr.top, y1: hr.bottom });
+  }
+  const kr = keyEl.classList.contains("on") ? keyEl.getBoundingClientRect() : null;
+  if (kr) taken.push({ x0: kr.left, x1: kr.right, y0: kr.top, y1: kr.bottom });
+  const r = visibleWindow();
+  for (const L of labels) {
+    const p = field.project(L.m.lat, L.m.lon);
+    if (!L.w) { L.w = L.el.offsetWidth; L.h = L.el.offsetHeight; }
+    const rect = p && { x0: p.x - L.w / 2, x1: p.x + L.w / 2, y0: p.y - L.h / 2, y1: p.y + L.h / 2 };
+    const ok = rect && rect.x0 > r.x0 && rect.x1 < r.x1 && rect.y0 > Math.max(r.y0, 64) && rect.y1 < r.y1 && !taken.some((q) => overlaps(rect, q, 6));
+    L.el.classList.toggle("on", !!ok);
+    if (!ok) continue;
+    taken.push(rect);
+    L.el.style.transform = `translate3d(${rect.x0.toFixed(1)}px, ${rect.y0.toFixed(1)}px, 0)`;
+  }
+}
 
 // ------------------------------------------------------------------------------------------------ how it works
 let stageStep = 1;
@@ -816,7 +1178,7 @@ function renderStage() {
   const segs = [["prefecture", c.prefecture, "#8fd9ff"], ["city", c.city, "#74f0c2"], ["town", c.town, "#b8f5a0"], ["chome", `${c.chome}丁目`, "#ffd08a"], ["ban", `${c.ban}番`, "#ffb0c8"], ["go", `${c.go}号`, "#c9b8ff"]];
   const thr = nishiki.threshold;
   const views = [
-    `<div class="raw" lang="ja"><small class="mono" style="display:block;font-size:11px;letter-spacing:.12em;color:var(--fg-3);margin-bottom:6px">${esc(t("how.raw").toUpperCase())}</small>${raw}</div><div class="arrow-down">↓</div><div class="clean" lang="ja"><small class="mono" style="display:block;font:11px var(--font-mono);letter-spacing:.12em;color:var(--fg-3);margin-bottom:6px">${esc(t("how.cleaned").toUpperCase())}</small>東京都港区芝公園4-2-8</div><p class="msg mono" style="font-size:12px">〒105-0011 → postal_code</p>`,
+    `<div class="raw" lang="ja"><small class="mono" style="display:block;font-size:11px;letter-spacing:.12em;color:var(--fg-3);margin-bottom:6px">${esc(t("how.raw").toUpperCase())}</small>${raw}</div><div class="arrow-down">↓</div><div class="clean" lang="ja"><small class="mono" style="display:block;font:11px var(--font-mono);letter-spacing:.12em;color:var(--fg-3);margin-bottom:6px">${esc(t("how.cleaned").toUpperCase())}</small>東京都港区芝公園4-2-8</div><p class="msg mono" style="font-size:12px">〒105-0011 → ${esc(t("r.postal"))}</p>`,
     `<div class="seg" lang="ja">${segs.map(([k, v, col]) => `<span style="--c:${col}">${esc(v)}<small>${esc(t(`part.${k}`))}</small></span>`).join("")}</div><p class="msg" style="margin-top:22px" lang="ja">京都市中京区<b>寺町通御池上る</b>上本能寺前町 · 札幌市中央区<b>北1条西2丁目</b></p>`,
     `<ul class="checks" lang="ja"><li><span class="tick">✓</span><span class="what">港区</span><span class="src">131032 · ${esc(t("how.src.mic", { d: "2" }))}</span></li><li><span class="tick">✓</span><span class="what">芝公園</span><span class="src">${esc(t("how.src.town"))}</span></li><li><span class="tick">✓</span><span class="what">4丁目</span><span class="src">${esc(t("how.src.chome"))}</span></li><li><span class="tick">✓</span><span class="what">〒105-0011</span><span class="src">${esc(t("how.src.postal"))}</span></li></ul>`,
     `<div class="decide"><div class="case"><div><b lang="ja">港区芝公園4-2-8</b><small>${esc(t("how.d.ok"))}</small></div><span class="pill ok">${esc(t("status.ACCEPTED"))}</span></div><div class="case"><div><b lang="ja">錦町1-2</b><small>${esc(t("how.d.amb"))}</small></div><span class="pill warn">${esc(t("status.AMBIGUOUS"))} · ${amb.candidates.length}</span></div><div class="case"><div><b lang="ja">東京タワー</b><small>${esc(t("how.d.bad"))}</small></div><span class="pill bad">${esc(t("status.UNSUPPORTED"))}</span></div></div>`,
@@ -896,11 +1258,16 @@ for (const f of $$(".feat")) {
     f.style.setProperty("--mx", `${e.clientX - r.left}px`); f.style.setProperty("--my", `${e.clientY - r.top}px`);
   });
 }
-$("#codeTabs").addEventListener("click", (e) => {
-  const b = e.target.closest(".tab");
-  if (!b) return;
+function selectCode(b) {
   for (const x of $$("#codeTabs .tab")) { const on = x === b; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; }
   for (const k of ["py", "cli", "api", "mcp"]) $(`#code-${k}`).hidden = k !== b.dataset.code;
+}
+$("#codeTabs").addEventListener("click", (e) => { const b = e.target.closest(".tab"); if (b) selectCode(b); });
+$("#codeTabs").addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+  const tabs = $$("#codeTabs .tab"), i = tabs.findIndex((b) => b.getAttribute("aria-selected") === "true");
+  const next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+  next.focus(); selectCode(next);
 });
 async function copyText(text, btn) {
   try { await navigator.clipboard.writeText(text); }
@@ -961,12 +1328,16 @@ async function boot() {
   requestAnimationFrame(() => { $("#hero-title").classList.add("in"); $("#mark").classList.add("play"); });
   for (const el of $$(".hero .rv")) el.classList.add("in");
   runExample("normalize:shiba");
-  if (sceneName === "console") applyMapState(consoleState);
   if (field) {
-    field.onFrame = () => { updateCallouts(); updateHud(); };
+    field.onFrame = (dt, now) => { updateCallouts(); updateHud(); updateKey(); refreshLabels(now); placeLabels(); drawLocator(now); };
     field.addEventListener("ready", () => {
+      cityMunis = CITY_LABELS.map(([pref, name, ja, en]) => ({ m: field.munis.find((x) => x.pref === pref && x.name === name), ja, en })).filter((x) => x.m && x.m.lat != null);
+      buildLocator();
+      // results shown before the map existed are worked out again now that municipalities can be placed
+      if (lastRender?.tool) render(lastRender.tool, lastRender.out, lastRender.opts, true);
+      if (tickShown) showTick(tickShown, true);
       field.beginIntro();
-      if (sceneName === "hero") applyMapState(heroState); else if (sceneName === "console") applyMapState(consoleState);
+      applyMapState(currentState());
     }, { once: true });
     field.setScene(SCENES[sceneName]);
     field.start();

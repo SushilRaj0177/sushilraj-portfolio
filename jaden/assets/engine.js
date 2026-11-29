@@ -26,7 +26,7 @@ export class Engine extends EventTarget {
     this.worker.postMessage({
       type: "init", pyodideBase: PYODIDE_BASE,
       wheelUrl: new URL(`py/${this.meta.wheel}`, base).href, wheelBytes: this.meta.wheel_bytes,
-      webUrl: new URL("py/jaden_web.py", base).href,
+      webUrl: new URL("py/jaden_web.py?v=2", base).href,
     });
     for (const m of this.backlog.splice(0)) this.worker.postMessage(m);
     this.emit();
@@ -70,6 +70,9 @@ export class Engine extends EventTarget {
 
   // key: requests with the same key replace each other while queued (hover, autocomplete)
   call(path, params, key) {
+    if (this.state === "error") {                       // a failed engine answers at once instead of never
+      return Promise.reject(Object.assign(new Error(this.error || "engine unavailable"), { engine: true }));
+    }
     if (!this.worker) this.start();
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
