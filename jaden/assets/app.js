@@ -1,6 +1,6 @@
 // sushilraj.dev/jaden — the page around the engine.
 import { STRINGS, format } from "./i18n.js?v=c15";
-import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c14";
+import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c17";
 import { Engine } from "./engine.js?v=c7";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -110,16 +110,16 @@ catch { document.documentElement.classList.add("no-webgl"); drawStatic(canvas, "
 const yawFor = (aspect) => (aspect > 1.15 ? 0.5 : aspect < 0.8 ? -0.38 : 0.12);
 let heroState = null, consoleState = null, sceneName = "hero", activeSection = "top";
 const SCENES = {
-  hero: { form: FORM.MAP, window: $(".hero-window"), pitch: 0.6, yaw: (a) => yawFor(a) + 0.05 * Math.sin(performance.now() / 11000), fit: () => heroState?.fit || "japan", gain: 1, amb: "scan", streams: true, inset: () => keyInset() },
-  console: { form: FORM.MAP, window: $(".map-window"), pitch: 0.5, yaw: () => 0.06 * Math.sin(performance.now() / 9000), fit: () => consoleState?.fit || "japan", gain: 1, minDist: 0.9, streams: true, inset: () => keyInset() },
-  stream: { form: FORM.STREAM, window: null, pitch: 0.32, yaw: 0, dist: 30, fit: { cx: 0, cy: 0 }, gain: 1.45 },
+  hero: { form: FORM.MAP, window: $(".hero-window"), pitch: 0.6, yaw: (a) => yawFor(a) + 0.05 * Math.sin(performance.now() / 11000), fit: () => heroState?.fit || "japan", gain: 1, amb: "scan", streams: 3, inset: () => keyInset() },
+  console: { form: FORM.MAP, window: $(".map-window"), pitch: 0.5, yaw: () => 0.06 * Math.sin(performance.now() / 9000), fit: () => consoleState?.fit || "japan", gain: 1, minDist: 0.9, streams: 4, inset: () => keyInset() },
+  stream: { form: FORM.STREAM, window: null, pitch: 0.32, yaw: 0, dist: 30, fit: { cx: 0, cy: 0 }, gain: 1.8, fog: [1.2, 2.6] },
   sea: { form: FORM.SEA, window: null, pitch: 1.02, yaw: 0, dist: 13.5, fit: { cx: 0, cy: -8 }, gain: 1.5, amb: "rain", fog: [1.8, 3.6] },
   quiet: { form: FORM.MAP, window: null, pitch: 0, yaw: 0, fit: "japan", gain: 0.5, margin: 1.02 },
   // the quiet parts each have their own life
   // the features float in a slow, dim cloud of lights: nothing bright runs through the text
   feat: { form: FORM.NEBULA, window: null, pitch: 0.35, yaw: 0, dist: 34, fit: { cx: 0, cy: 0 }, gain: 0.8 },
   // the footer: the towns' dust becomes the fabric of spacetime
-  fabric: { form: FORM.FABRIC, window: $(".fabric-stage"), pitch: 1.02, yaw: 0, dist: 42, fit: { cx: 0, cy: 0 }, gain: 1.0 },
+  fabric: { form: FORM.FABRIC, window: $(".fabric-stage"), pitch: 1.32, yaw: 0, dist: 36, fit: { cx: 0, cy: 0 }, gain: 1.0 },
   use: { form: FORM.MAP, window: null, pitch: 0.75, yaw: () => performance.now() * 0.00004, fit: "japan", gain: 0.6, margin: 1.06 },
   paper: { form: FORM.MAP, window: null, pitch: 0.6, yaw: 0.35, fit: "japan", gain: 0.6, margin: 1.04, amb: "spores" },
 };
@@ -1068,7 +1068,7 @@ addEventListener("click", (e) => {
 // ------------------------------------------------------------------------------------------------ map key, locator and place names
 const keyEl = $("#mapKey"), keyNow = $("#keyNow"), keyAll = $("#keyAll"), keyToggle = $("#keyToggle");
 const saved = store.get("jaden.key");
-let keyCollapsed = saved ? saved === "closed" : narrow();
+let keyCollapsed = saved ? saved === "closed" : true;          // folded until asked for
 let keySize = { w: 600, h: 120 };
 if (window.ResizeObserver) new ResizeObserver(() => { keySize = { w: keyEl.offsetWidth, h: keyEl.offsetHeight }; }).observe(keyEl);
 
@@ -1177,7 +1177,8 @@ function refreshLabels(now) {
   if (on) {
     const r = visibleWindow();
     const scale = field.viewScale((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2);
-    if (scale != null && scale > 0.011) pick = cityMunis.map((c) => ({ ...c, city: true }));
+    const cap = sceneName === "hero" ? 3 : 5;                // a few names, never a crowd
+    if (scale != null && scale > 0.011) pick = cityMunis.slice(0, cap).map((c) => ({ ...c, city: true }));
     else if (scale != null) {
       const lit = new Set((currentState()?.hi || []).map((h) => h.code));
       const cand = [];
@@ -1188,7 +1189,7 @@ function refreshLabels(now) {
         cand.push(m);
       }
       cand.sort((a, b) => b.count - a.count);
-      pick = cand.slice(0, 12).map((m) => ({ m, ja: m.name, en: m.romaji }));
+      pick = cand.slice(0, cap).map((m) => ({ m, ja: m.name, en: m.romaji }));
     }
   }
   const key = pick.map((x) => x.m.i).join(",") + lang;

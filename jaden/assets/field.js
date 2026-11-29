@@ -76,6 +76,7 @@ uniform int uFrom, uTo;
 uniform vec3 uMouse;
 uniform vec3 uMass[2];     // the evidence's sea: two bodies drifting over spacetime (place, mass)
 uniform vec3 uCursor;      // the pointer on screen (NDC) and the screen's aspect
+uniform vec3 uCamRight, uCamUp;   // the screen's axes in the world, for things that face the eye
 uniform vec2 uFog;         // depth haze: where it starts and where it is thickest
 uniform vec3 uLens;        // the pointer's lens: reach², lift, push, scaled so it looks the same at every zoom
 uniform vec4 uFocus;
@@ -99,25 +100,24 @@ float rnd(uint x) { return float(hashU(x) >> 8) * (1.0 / 16777216.0); }
 vec3 formation(int f, vec2 g, vec2 w, float cell, vec3 r, float t) {
   if (f == 1) return vec3(g, 0.0);
   if (f == 4) {
-    // the footer: the fabric of spacetime, a wormhole's two sheets joined at a throat, drawn as dusty rings and
-    // meridians with loose dust drifting off the sheet; matter slides down toward the throat, the whole turns, the throat breathes
-    float rs = 1.5 + 0.12 * sin(t * 0.5), R = 15.0, rho, phi;
-    if (r.z < 0.38) {
-      rho = rs + (R - rs) * pow((floor(r.y * 24.0) + 0.5) / 24.0, 1.7);
-      phi = r.x * 6.2832;
-    } else if (r.z < 0.74) {
-      rho = rs + (R - rs) * pow(fract(r.y - t * (0.012 + 0.02 * r.z)), 1.7);
-      phi = floor(r.x * 44.0) / 44.0 * 6.2832;
-    } else {
-      rho = rs + (R - rs) * pow(fract(r.y * 7.3 + t * 0.004), 1.4);
-      phi = r.x * 6.2832;
+    // the footer: a black hole of dust. A disk whose inside races and outside drifts, with faint arms; dust spiralling
+    // in to the throat; the disk's far side bent by gravity into a halo round the throat, facing the eye
+    float rIn = 2.0, rOut = 14.0;
+    if (r.y < 0.56) {
+      float u = pow(r.z, 1.8), rr = mix(rIn, rOut, u), a0 = r.x * 6.2832;
+      float ph = a0 + t * 0.9 * pow(rIn / rr, 1.5) + 0.35 * sin(2.0 * a0 - log(rr) * 3.0);
+      return vec3(cos(ph) * rr, sin(ph) * rr, (fract(r.x * 41.0) - 0.5) * 0.12 * (0.3 + u * 2.0));
     }
-    phi += t * 0.05;
-    float side = fract(r.x * 13.7) < 0.5 ? 1.0 : -1.0;
-    vec3 q = vec3(cos(phi) * rho, sin(phi) * rho, side * 1.4 * sqrt(rs * max(rho - rs, 0.0)));
-    q += (vec3(fract(r.x * 53.0), fract(r.y * 29.0), fract(r.z * 61.0)) - 0.5) * 0.22;              // dust, not wire
-    if (r.z >= 0.74) q += (vec3(fract(r.x * 31.0), fract(r.y * 17.0), fract(r.z * 23.0)) - 0.5) * 0.9 + vec3(0.0, 0.0, sin(t * 0.3 + r.x * 9.0) * 0.25);
-    return q;
+    if (r.y < 0.74) {
+      float k = fract(r.z + t * (0.03 + 0.02 * r.x)), rr = mix(rOut * 0.9, rIn, k * k), ph = r.x * 6.2832 + k * 9.0 + t * 0.2;
+      return vec3(cos(ph) * rr, sin(ph) * rr, (fract(r.x * 23.0) - 0.5) * 0.15 * (1.0 - k));
+    }
+    if (r.y < 0.93) {
+      float ph = r.x * 6.2832 + t * 0.25, rr = 2.35 + 0.5 * pow(r.z, 2.5) + (fract(r.x * 61.0) - 0.5) * 0.1;
+      return (cos(ph) * uCamRight + sin(ph) * uCamUp) * rr;
+    }
+    float rr = mix(5.0, 22.0, sqrt(r.z)), ph = r.x * 6.2832 + t * 0.02;
+    return vec3(cos(ph) * rr, sin(ph) * rr, (fract(r.x * 17.0) - 0.5) * 4.0);
   }
   if (f == 0) {
     vec3 d = normalize(r - 0.5 + 1e-4);
@@ -127,12 +127,20 @@ vec3 formation(int f, vec2 g, vec2 w, float cell, vec3 r, float t) {
     return d * rad * vec3(1.25, 1.0, 0.7) + vec3(0.0, 1.5, -2.0);
   }
   if (f == 2) {
-    float s = fract(r.x + t * (0.010 + 0.018 * r.y));
-    float band = r.z - 0.5;
-    float x = (s - 0.5) * 46.0;
-    float y = sin(s * 7.0 + t * 0.22 + band * 1.6) * 2.4 + band * 3.4 + sin(s * 19.0 + r.y * 6.0) * 0.18;
-    float z = cos(s * 5.0 + band * 4.0 + t * 0.18) * 1.7 + (r.y - 0.5) * 1.2;
-    return vec3(x, y, z);
+    // how it works: a ribbon of the fabric of reality, woven of dust. Warp threads run along it with grains streaming
+    // down each; weft threads cross it and travel with the weave; it twists as it flows, folding into bright creases
+    // where it turns edge-on, and ripples pass through it like through cloth
+    bool weft = r.y > 0.70 && r.y <= 0.82, loose = r.y > 0.82;
+    float s = weft ? fract((floor(r.x * 40.0) + 0.5) / 40.0 + t * 0.016) : fract(r.x + t * (0.010 + 0.018 * r.y));
+    float band = (weft || loose) ? (r.z - 0.5) * (loose ? 1.35 : 1.0) : (floor(r.z * 34.0) + 0.5) / 34.0 - 0.5 + (fract(r.x * 97.0) - 0.5) * 0.008;
+    float a = s * 4.2 + t * 0.12;
+    float w = 3.6 + 0.6 * sin(s * 3.0 + t * 0.1);
+    float yc = sin(s * 7.0 + t * 0.22) * 2.4 + sin(s * 19.0 + t * 0.3) * 0.15;
+    float zc = cos(s * 5.0 + t * 0.18) * 1.7;
+    float rip = sin(s * 26.0 - t * 1.3 + band * 3.0) * 0.1;
+    vec3 q = vec3((s - 0.5) * 46.0, yc + band * w * cos(a) + rip, zc + band * w * sin(a) + (r.z - 0.5) * 0.04);
+    if (loose) q += (vec3(fract(r.x * 31.0), fract(r.y * 17.0), fract(r.z * 23.0)) - 0.5) * vec3(0.4, 0.9, 1.2);
+    return q;
   }
   float cols = 640.0;
   float rows = ceil(uCount / cols);
@@ -172,21 +180,13 @@ void main() {
   // round the pointer on the map a sonar ripple keeps running outward
   float rip = uMouse.z * onMap * sin(sqrt(md2 / uLens.x) * 3.0 - uTime * 3.5) * exp(-md2 / (uLens.x * 5.0));
   pos.z += rip * uLens.y * 0.18 * uMotion;
-  // the fabric: where the pointer touches (on screen, so it is under the pointer wherever the sheet lies), spacetime
-  // dents and rings run out of the dent; as the pointer's touch fades the sheet eases back to its own shape
-  if (onFab > 0.0 && uMouse.z > 0.0) {
-    vec4 c0 = uPV * vec4(pos, 1.0);
-    vec2 sd = (c0.xy / c0.w + uOff - uCursor.xy) * vec2(uCursor.z, 1.0);
-    float s2 = dot(sd, sd), fall = exp(-s2 / 0.04);
-    pos.z += uMouse.z * fall * (sin(sqrt(s2) * 60.0 - uTime * 5.0) * 0.6 - 1.6) * onFab * uMotion;
-  }
 
-  // The evidence's sea is a sheet of spacetime. The pointer and two drifting bodies are masses: the sheet sinks into a
+  // The evidence's sea is a sheet of spacetime. Two drifting bodies are masses: the sheet sinks into a
   // well around each, is drawn in toward it, and its lights brighten as they fall in. When a mass goes, the sheet is flat.
   float well = 0.0;
   if (onSea > 0.0) {
-    for (int k = 0; k < 3; k++) {
-      vec3 M = k == 0 ? vec3(uMouse.xy, uMouse.z) : uMass[k - 1];
+    for (int k = 1; k < 3; k++) {
+      vec3 M = uMass[k - 1];
       if (M.z <= 0.0) continue;
       vec2 d = pos.xy - M.xy;
       float g = M.z / (1.0 + dot(d, d) / 3.0);
@@ -261,6 +261,20 @@ void main() {
 
   vec4 clip = uPV * vec4(pos, 1.0);
   clip.xy += uOff * clip.w;
+  // Over the evidence's sheet and the footer the pointer is a lens: light from behind it is bent outward into an
+  // Einstein ring that travels with it, the dust inside magnified (the lens equation, on screen); in the footer the dust
+  // also swirls round it. As the pointer's touch fades, everything returns to exactly where it was.
+  float lensRing = 0.0;
+  float lensOn = (onSea + onFab) * uMouse.z * uMotion;
+  if (lensOn > 0.001) {
+    vec2 sd = (clip.xy / clip.w - uCursor.xy) * vec2(uCursor.z, 1.0);
+    float bb = length(sd), E = 0.12 * lensOn;
+    float th = 0.5 * (bb + sqrt(bb * bb + 4.0 * E * E));
+    float sw = onFab * uMouse.z * 1.4 * exp(-bb * bb / 0.05) * uMotion;
+    vec2 dir = mat2(cos(sw), sin(sw), -sin(sw), cos(sw)) * (sd / max(bb, 1e-5));
+    clip.xy = (uCursor.xy + dir * th / vec2(uCursor.z, 1.0)) * clip.w;
+    lensRing = exp(-pow((th - E) / (0.2 * E + 1e-4), 2.0)) * lensOn;
+  }
   gl_Position = clip;
 
   float tw = 0.72 + 0.28 * sin(t * (0.5 + r.z * 2.2) + r.x * 40.0);
@@ -269,7 +283,7 @@ void main() {
   col += hi.r * vec3(0.30, 1.00, 0.72) * (1.2 + 0.25 * sin(uTime * 1.6 + r.x * 0.8));   // the place found breathes
   col += hi.g * vec3(1.00, 0.62, 0.18) * 1.45;
   col += hi.b * vec3(1.00, 0.30, 0.22) * 1.45;
-  col += (ring * 1.2 + near * 1.1) * vec3(0.75, 1.0, 0.88);
+  col += (ring * 1.0 + near * 0.5) * vec3(0.40, 1.0, 0.78);
   col += lens * vec3(0.35, 0.95, 0.70) * 0.9;
   // now and then a scan crosses the country from west to east and leaves a fading wake
   float scan = 0.0;
@@ -281,18 +295,19 @@ void main() {
   }
   col += scan * vec3(0.40, 1.00, 0.80);
   col += well * vec3(0.30, 0.90, 0.70) * 0.45 * onSea + body * vec3(0.55, 1.00, 0.85) * 1.2;
-  col += onFab * vec3(0.45, 1.00, 0.82) * exp(-max(length(pos.xy) - 1.5, 0.0) * 0.8) * 0.45;   // light gathers at the throat
-  col *= mix(1.0, smoothstep(14.0, 6.5, length(pos.xy)), onFab);                                // and the sheet dissolves at its rim
+  col += onFab * vec3(0.45, 1.00, 0.82) * exp(-max(length(pos.xy) - 2.0, 0.0) * 0.45) * 0.55 * (1.0 + 0.4 * pos.x / max(length(pos.xy), 1.0));   // the inner disk burns, brighter on its approaching side
+  col += lensRing * vec3(0.55, 1.00, 0.86) * 2.4;
+  col *= mix(1.0, smoothstep(22.0, 9.0, length(pos.xy)), onFab);                                // and the sheet dissolves at its rim
   col += ping * vec3(0.55, 1.00, 0.82) + rain * vec3(0.40, 0.95, 0.80) * 2.0 + spore * vec3(0.45, 1.00, 0.80) * 0.7;
   col += sel * vec3(0.62, 1.00, 0.86) * 1.7;
   col += tr * vec3(0.55, 1.00, 0.85) * 1.3;
-  col += (wake * 0.8 + max(rip, 0.0) * 0.3) * vec3(0.50, 1.00, 0.84) + arc * vec3(0.60, 1.00, 0.86) * 1.1;
+  col += (wake * 0.8 + max(rip, 0.0) * 0.3) * vec3(0.50, 1.00, 0.84) + arc * vec3(0.60, 1.00, 0.86) * 0.75;
   col = mix(col, vec3(dot(col, vec3(0.33)) * 1.6, col.g * 0.25, col.b * 0.2), uAlarm * 0.85);
   col *= uGain * uIntro;
   col *= 1.0 - smoothstep(uFog.x, uFog.y, clip.w) * 0.6;    // far lights sink into haze
   vCol = col;
   float zf = pow(20.0 / max(clip.w, 0.5), 0.35);          // points grow slowly as the camera comes closer
-  float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2 + scan * 0.8 + ping * 1.4 + rain * 0.9 + spore * 0.6 + sel * 2.4 + tr * 1.3 + well * 0.5 * onSea + body * 0.8 + wake * 0.8 + arc * 0.7) * zf * mix(1.0, 0.5 + 0.9 * fract(r.y * 41.0), onFab);   // dust: grains of every size
+  float size = uSize * (1.0 + hiAmt * 1.1 + near * 0.9 + lens * 0.9 + ring * 1.2 + scan * 0.8 + ping * 1.4 + rain * 0.9 + spore * 0.6 + sel * 2.4 + tr * 1.3 + well * 0.5 * onSea + body * 0.8 + wake * 0.8 + arc * 0.7 + lensRing * 1.4) * zf * mix(1.0, 0.5 + 0.9 * fract(r.y * 41.0), onFab);   // dust: grains of every size
   gl_PointSize = clamp(size * uDpr, 1.0, 9.0 * uDpr);
 }`;
 
@@ -403,7 +418,7 @@ export class Field extends EventTarget {
     this.prog = prog;
     this.u = {};
     for (const n of ["uPV", "uOff", "uTime", "uMotion", "uProg", "uStagger", "uCount", "uSize", "uDpr", "uGain", "uHiOn", "uPulse",
-      "uAlarm", "uIntro", "uFrom", "uTo", "uMouse", "uMass", "uCursor", "uFog", "uTrail", "uTrailN", "uArc", "uArcMeta", "uLens", "uFocus", "uHi", "uAmb", "uDrops", "uSel", "uTouch"]) this.u[n] = gl.getUniformLocation(prog, n);
+      "uAlarm", "uIntro", "uFrom", "uTo", "uMouse", "uMass", "uCursor", "uCamRight", "uCamUp", "uFog", "uTrail", "uTrailN", "uArc", "uArcMeta", "uLens", "uFocus", "uHi", "uAmb", "uDrops", "uSel", "uTouch"]) this.u[n] = gl.getUniformLocation(prog, n);
     this.vao = gl.createVertexArray();
     this.hiTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.hiTex);
@@ -670,10 +685,11 @@ export class Field extends EventTarget {
   // there is one, as if addresses from all over were being checked against it.
   updateStreams() {
     const want = !!this.scene?.streams && this.ready && this.motion && this.form.to === FORM.MAP && this.form.prog >= 1;
+    const cap = typeof this.scene?.streams === "number" ? this.scene.streams : 6;
     for (let k = 0; k < 6; k++) {
       let st = this.streams[k];
       if (st && this.time > st.t1) st = this.streams[k] = null;
-      if (!st && want && Math.random() < 0.02) st = this.streams[k] = this.newStream();
+      if (!st && want && k < cap && Math.random() < 0.015) st = this.streams[k] = this.newStream();
       const w = st ? Math.max(0, Math.min(1, (this.time - st.t0) / 0.8, (st.t1 - this.time) / 0.8)) : 0;
       this.arcBuf.set(st ? [st.a[0], st.a[1], st.b[0], st.b[1]] : [0, 0, 0, 0], k * 4);
       this.arcMeta.set([want ? w : 0, st ? st.h : 0, st ? st.v : 0, 0], k * 4);
@@ -862,6 +878,9 @@ export class Field extends EventTarget {
       gl.uniform1i(u.uFrom, f.from); gl.uniform1i(u.uTo, f.to);
       gl.uniform3f(u.uMouse, m.wx, m.wy, m.str * (this.motion ? 1 : 0));
       gl.uniform3f(u.uCursor, (m.x / this.W) * 2 - 1, 1 - (m.y / this.H) * 2, this.W / this.H);
+      const cyw = this.cam.yaw || 0, cpt = this.cam.pitch || 0;
+      gl.uniform3f(u.uCamRight, Math.cos(cyw), Math.sin(cyw), 0);
+      gl.uniform3f(u.uCamUp, -Math.sin(cyw) * Math.cos(cpt), Math.cos(cyw) * Math.cos(cpt), Math.sin(cpt));
       // closer in, the lens shrinks with the view: it lifts the lights as far on screen as it does over all of Japan
       const ls = this.lensScale = this.fullDist ? Math.min(1, Math.max(0.02, this.cam.dist / this.fullDist)) : 1;
       gl.uniform3f(u.uLens, LENS_R2 * ls * ls, LENS_LIFT * ls, LENS_PUSH * ls);
@@ -953,7 +972,7 @@ export class Field extends EventTarget {
       set(prog.u);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
-    pass(Q.down, P.scene, P.a1, (u) => { gl.uniform2f(u.uTexel, 1 / P.scene.w, 1 / P.scene.h); gl.uniform2f(u.uKnee, 0.05, 0.5); });
+    pass(Q.down, P.scene, P.a1, (u) => { gl.uniform2f(u.uTexel, 1 / P.scene.w, 1 / P.scene.h); gl.uniform2f(u.uKnee, 0.1, 0.7); });
     pass(Q.blur, P.a1, P.b1, (u) => gl.uniform2f(u.uDir, 1 / P.a1.w, 0));
     pass(Q.blur, P.b1, P.a1, (u) => gl.uniform2f(u.uDir, 0, 1 / P.a1.h));
     pass(Q.down, P.a1, P.a2, (u) => { gl.uniform2f(u.uTexel, 1 / P.a1.w, 1 / P.a1.h); gl.uniform2f(u.uKnee, -1, 0); });
@@ -966,7 +985,7 @@ export class Field extends EventTarget {
     [[P.scene, C.u.uScene], [P.a1, C.u.uB1], [P.a2, C.u.uB2]].forEach(([tg, loc], k) => {
       gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, tg.t); gl.uniform1i(loc, k);
     });
-    gl.uniform1f(C.u.uBloom, this.bloom ?? 0.85);
+    gl.uniform1f(C.u.uBloom, this.bloom ?? 0.6);
     gl.uniform3f(C.u.uBg, 0.008, 0.031, 0.027);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);

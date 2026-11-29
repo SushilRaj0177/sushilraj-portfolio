@@ -920,21 +920,28 @@ html[lang="ja"] .display, html[lang="ja"] h2.title { word-break: auto-phrase; }
 }
 .nb { display: inline-block; white-space: nowrap; }
 
-/* ---------------------------------------------------------------- display type: thin, ultra-wide, cinematic */
+/* ---------------------------------------------------------------- display type: light and quiet; the art does the talking */
 :root {
-  --font-display: "Anybody", "IBM Plex Sans", system-ui, sans-serif;
+  --font-display: "Hanken Grotesk", "IBM Plex Sans", system-ui, sans-serif;
   --font-jp-display: "M PLUS 1", "IBM Plex Sans JP", "Hiragino Sans", sans-serif;
 }
 .display {
-  font-weight: 220; font-stretch: 140%; font-variation-settings: normal; text-transform: uppercase;
-  font-size: clamp(30px, 4.1vw, 78px); line-height: 1.06; letter-spacing: .015em;
+  font-weight: 300; font-variation-settings: normal; text-transform: none;
+  font-size: clamp(34px, 3.4vw, 60px); line-height: 1.1; letter-spacing: -.022em; max-width: 13em;
 }
-/* the title card takes a wider measure than the text under it, reaching into the lights */
-@media (min-width: 721px) { .hero .display { width: min(1100px, 60vw); max-width: none; } }
-h2.title { font-weight: 260; font-stretch: 125%; font-variation-settings: normal; letter-spacing: -.005em; line-height: 1.08; }
+h2.title { font-weight: 300; font-variation-settings: normal; font-size: clamp(28px, 2.8vw, 46px); line-height: 1.16; letter-spacing: -.016em; }
 .display em, h2.title em, .chart-wrap h3 em { font-style: normal; font-weight: inherit; font-variation-settings: normal; }
-.big-verdict, .how-step h3, .chart-wrap h3, .paper-card h3 { font-weight: 300; font-stretch: 118%; font-variation-settings: normal; letter-spacing: -.005em; }
-.stat .v { font-weight: 250; font-stretch: 125%; font-variation-settings: normal; letter-spacing: -.01em; }
-.feat::after, .feat:hover::after { font-weight: 200; font-stretch: 130%; }
-html[lang="ja"] .display { font-weight: 300; text-transform: none; letter-spacing: .06em; line-height: 1.36; }
-html[lang="ja"] h2.title, html[lang="ja"] .how-step h3, html[lang="ja"] .chart-wrap h3, html[lang="ja"] .big-verdict { font-weight: 400; letter-spacing: .05em; }
+.big-verdict, .how-step h3, .chart-wrap h3, .paper-card h3 { font-weight: 300; font-variation-settings: normal; letter-spacing: -.012em; }
+.stat .v { font-weight: 200; font-variation-settings: normal; letter-spacing: -.025em; }
+.feat::after, .feat:hover::after { font-weight: 200; }
+html[lang="ja"] .display { font-weight: 300; font-size: clamp(28px, 2.9vw, 48px); line-height: 1.42; letter-spacing: .04em; }
+html[lang="ja"] h2.title, html[lang="ja"] .how-step h3, html[lang="ja"] .chart-wrap h3, html[lang="ja"] .big-verdict { font-weight: 300; letter-spacing: .04em; }
+
+/* the hero breathes: fewer things, a shorter measure, more air between them; the numbers live in Evidence */
+.hero .facts { display: none; }
+.hero .eyebrow { margin-bottom: 30px; }
+.hero .lede { margin-top: 30px; max-width: 30em; font-size: clamp(16px, 1.15vw, 18px); line-height: 1.7; }
+.hero .ticker { margin-top: 44px; max-width: 540px; }
+.hero .cta { margin-top: 44px; }
+/* the map whispers its names */
+.mlabel.on { opacity: .58; }
