@@ -75,6 +75,7 @@ uniform vec4 uFocus;
 uniform vec4 uAmb;        // each quiet part of the page has its own life: scan, pings, rain, spores
 uniform vec4 uDrops[6];   // pings on the map, drops on the sea: place, age (s), strength
 uniform vec2 uSel;        // the light the pointer reads (vertex id) and how lit it is
+uniform vec4 uTouch;      // phones: a ring of light from a touch: place, radius, strength
 uniform sampler2D uHi;
 out vec3 vCol;
 
@@ -155,6 +156,9 @@ void main() {
   float spore = r.y < 0.3 ? pow(max(0.0, sin(uTime * 0.21 + r.x * 61.0)), 30.0) * onMap * uAmb.w * uMotion : 0.0;
   pos.z += spore * (0.8 + 2.4 * r.z);
   float sel = uSel.y * (1.0 - step(0.5, abs(id - uSel.x))) * onMap;
+  // phones: a ring of light runs out from the finger through whatever the lights are forming
+  float tr = uTouch.w > 0.0 ? exp(-pow((length(pos.xy - uTouch.xy) - uTouch.z) / (0.05 + uTouch.z * 0.12), 2.0)) * uTouch.w : 0.0;
+  pos.z += tr * (0.2 + uTouch.z * 0.06) * uMotion;
 
   vec4 hi = texelFetch(uHi, ivec2(int(aMuni + 0.5), 0), 0) * onMap;
   float hiAmt = max(max(hi.r, hi.g), hi.b);
@@ -182,11 +186,12 @@ void main() {
   col += scan * vec3(0.40, 1.00, 0.80);
   col += ping * vec3(0.55, 1.00, 0.82) + rain * vec3(0.40, 0.95, 0.80) * 2.0 + spore * vec3(0.45, 1.00, 0.80) * 0.7;
   col += sel * vec3(0.62, 1.00, 0.86) * 1.7;
+  col += tr * vec3(0.55, 1.00, 0.85) * 1.3;
   col = mix(col, vec3(dot(col, vec3(0.33)) * 1.6, col.g * 0.25, col.b * 0.2), uAlarm * 0.85);
   col *= uGain * uIntro;
   vCol = col;
   float zf = pow(20.0 / max(clip.w, 0.5), 0.35);          // points grow slowly as the camera comes closer
-  float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2 + scan * 0.8 + ping * 1.4 + rain * 0.9 + spore * 0.6 + sel * 2.4) * zf;
+  float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2 + scan * 0.8 + ping * 1.4 + rain * 0.9 + spore * 0.6 + sel * 2.4 + tr * 1.3) * zf;
   gl_PointSize = clamp(size * uDpr, 1.0, 12.0 * uDpr);
 }`;
 
@@ -225,6 +230,7 @@ export class Field extends EventTarget {
     this.scene = null;
     this.amb = [0, 0, 0, 0]; this.drops = []; this.dropAt = 0; this.dropBuf = new Float32Array(24);
     this.sel = -1; this.selShown = -1; this.selStr = 0;
+    this.tilt = { x: 0, y: 0, tx: 0, ty: 0 }; this.touchFx = null;
     this.frameTimes = [];
     this.gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, premultipliedAlpha: false, powerPreference: "high-performance" });
     if (!this.gl) throw new Error("no webgl2");
@@ -249,7 +255,7 @@ export class Field extends EventTarget {
     this.prog = prog;
     this.u = {};
     for (const n of ["uPV", "uOff", "uTime", "uMotion", "uProg", "uStagger", "uCount", "uSize", "uDpr", "uGain", "uHiOn", "uPulse",
-      "uAlarm", "uIntro", "uFrom", "uTo", "uMouse", "uFocus", "uHi", "uAmb", "uDrops", "uSel"]) this.u[n] = gl.getUniformLocation(prog, n);
+      "uAlarm", "uIntro", "uFrom", "uTo", "uMouse", "uFocus", "uHi", "uAmb", "uDrops", "uSel", "uTouch"]) this.u[n] = gl.getUniformLocation(prog, n);
     this.vao = gl.createVertexArray();
     this.hiTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.hiTex);
@@ -506,6 +512,12 @@ export class Field extends EventTarget {
   }
   // the light the pointer reads glows; -1 lets it go
   select(i) { this.sel = i; }
+  // phones: a touch on the dark sends a ring of light out through the lights; the phone's tilt turns the view
+  touchAt(sx, sy) {
+    const w = this.unproject(sx, sy);
+    if (w && this.motion) this.touchFx = { x: w[0], y: w[1], t0: this.time, speed: Math.max(0.6, this.cam.dist * 0.07) };
+  }
+  setTilt(x, y) { this.tilt.tx = x; this.tilt.ty = y; }
 
   muniIndexes(code) {
     const m = this.byCode.get(code);
@@ -566,6 +578,10 @@ export class Field extends EventTarget {
       }
     }
     this.updateCameraTarget();
+    // a phone's tilt turns the view around whatever it is looking at
+    this.tilt.x = damp(this.tilt.x, this.tilt.tx, 4, dt); this.tilt.y = damp(this.tilt.y, this.tilt.ty, 4, dt);
+    this.camTgt.yaw += this.tilt.x * 0.34;
+    this.camTgt.pitch = Math.min(1.3, Math.max(0, this.camTgt.pitch + this.tilt.y * 0.24));
     const k = this.motion ? 2.6 : 1000;
     const c = this.cam, t = this.camTgt;
     for (const key of Object.keys(t)) if (!Number.isFinite(t[key])) t[key] = 0;
@@ -619,6 +635,7 @@ export class Field extends EventTarget {
     this.drops = this.drops.filter((d) => this.time - d.t0 < d.life).slice(-6);
     this.selStr = damp(this.selStr, this.sel >= 0 ? 1 : 0, 9, dt);
     if (this.sel >= 0) this.selShown = this.sel;
+    if (this.touchFx && this.time - this.touchFx.t0 > 2.4) this.touchFx = null;
     this.dropBuf.fill(0);
     this.drops.forEach((d, k) => this.dropBuf.set([d.x, d.y, this.time - d.t0, 1], k * 4));
 
@@ -647,6 +664,8 @@ export class Field extends EventTarget {
       gl.uniform4f(u.uAmb, this.amb[0], this.amb[1], this.amb[2], this.amb[3]);
       gl.uniform4fv(u.uDrops, this.dropBuf);
       gl.uniform2f(u.uSel, this.selShown, this.selStr);
+      const tf = this.touchFx, ta = tf ? this.time - tf.t0 : 0;
+      gl.uniform4f(u.uTouch, tf ? tf.x : 0, tf ? tf.y : 0, tf ? ta * tf.speed : 0, tf ? Math.max(0, 1 - ta / 2.4) : 0);
       const fp = this.focus;
       gl.uniform4f(u.uFocus, fp ? fp[0] : 0, fp ? fp[1] : 0, 0, fp ? 1 : 0);
       gl.uniform1f(u.uPulse, fp ? ((this.time - this.focusT) % 2.6) : 0);
