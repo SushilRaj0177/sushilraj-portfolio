@@ -1103,7 +1103,12 @@ async function boot() {
   runExample("normalize:shiba");
   if (sceneName === "console") applyMapState(consoleState);
   if (field) {
-    field.onFrame = () => { updateCallouts(); updateHud(); };
+    field.onFrame = () => {
+      updateCallouts(); updateHud();
+      // A pointer resting on the map reads the light under it as soon as there is one: when the lights settle
+      // after gathering, when a camera flight ends, when more lights are drawn. Pointer events alone miss these.
+      if (hovering && pointer && !hudPick && !touch) queuePick();
+    };
     field.addEventListener("ready", () => {
       field.beginIntro();
       if (sceneName === "hero") applyMapState(heroState); else if (sceneName === "console") applyMapState(consoleState);
