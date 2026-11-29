@@ -1,6 +1,6 @@
 // sushilraj.dev/jaden — the page around the engine.
 import { STRINGS, format } from "./i18n.js?v=c15";
-import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c18";
+import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c19";
 import { Engine } from "./engine.js?v=c7";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -46,6 +46,7 @@ function applyLang() {
   $("#keyHover").textContent = t(touch ? "key.hover.touch" : "key.hover");
   setKeyCollapsed(keyCollapsed);
   splitWords($("#hero-title"));
+  for (const em of $$("#hero-title em")) em.dataset.dust = em.textContent;   // its dust is drawn from a copy of the word
   renderChips();
   renderStage();
   renderChart();

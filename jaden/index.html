@@ -25,9 +25,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@100..900&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+JP:wght@400;500;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=M+PLUS+1:wght@100..900&display=swap">
-<link rel="stylesheet" href="assets/style.css?v=c16">
-<link rel="modulepreload" href="assets/app.js?v=c18">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+JP:wght@400;500;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=M+PLUS+1:wght@100..900&display=swap">
+<link rel="stylesheet" href="assets/style.css?v=c19">
+<link rel="modulepreload" href="assets/app.js?v=c19">
 <link rel="preload" href="data/field.json" as="fetch" crossorigin>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "JADEN",
@@ -109,6 +109,15 @@
     <div class="hero-window" aria-hidden="true"></div>
     <div class="hero-inner">
       <p class="eyebrow rv"><b>JADEN</b><span class="sep"></span><span data-i18n="hero.eyebrow">Japanese address engine</span><span class="sep"></span><span id="heroVersion">v0.3 · MIT</span></p>
+      <svg class="fx" width="0" height="0" aria-hidden="true" focusable="false">
+        <!-- the emphasised word's lower edge: eaten into grains and scattered, slowly shifting -->
+        <filter id="dust" x="-10%" y="-25%" width="120%" height="190%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="1" seed="9" result="noise"><animate attributeName="baseFrequency" values="0.86;0.96;0.86" dur="9s" repeatCount="indefinite"/></feTurbulence>
+          <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 1.75" result="holes"/>
+          <feComposite in="SourceGraphic" in2="holes" operator="in" result="grains"/>
+          <feDisplacementMap in="grains" in2="noise" scale="22" xChannelSelector="R" yChannelSelector="G"><animate attributeName="scale" values="16;30;16" dur="7s" repeatCount="indefinite"/></feDisplacementMap>
+        </filter>
+      </svg>
       <h1 id="hero-title" class="display words" data-i18n-html="hero.title">Knowing when you <em>don’t</em> know where.</h1>
       <p class="lede rv" style="--d:250" data-i18n="hero.lede">JADEN reads messy Japanese addresses and checks every part of them against Japan’s official registers. When the evidence settles the place, it answers. When it doesn’t, it says so — and shows you every place it could be.</p>
       <div class="ticker rv" style="--d:400" id="ticker" aria-hidden="true">
@@ -422,6 +431,6 @@ compare_addresses   suggest_addresses
   <div class="foot-bottom"><span id="buildInfo">JADEN</span><a href="#top" data-i18n="foot.top">Back to top</a></div>
 </footer>
 
-<script type="module" src="assets/app.js?v=c18"></script>
+<script type="module" src="assets/app.js?v=c19"></script>
 </body>
 </html>
