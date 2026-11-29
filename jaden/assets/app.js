@@ -1,6 +1,6 @@
 // sushilraj.dev/jaden — the page around the engine.
 import { STRINGS, format } from "./i18n.js?v=c7";
-import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c7";
+import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c8";
 import { Engine } from "./engine.js?v=c7";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -102,7 +102,9 @@ const SCENES = {
   sea: { form: FORM.SEA, window: null, pitch: 1.18, yaw: 0, dist: 15.5, fit: { cx: 0, cy: -9 }, gain: 1.0, amb: "rain" },
   quiet: { form: FORM.MAP, window: null, pitch: 0, yaw: 0, fit: "japan", gain: 0.5, margin: 1.02 },
   // the quiet parts each have their own life
-  feat: { form: FORM.MAP, window: null, pitch: 0, yaw: 0, fit: "japan", gain: 0.55, margin: 1.02, amb: "pings" },
+  feat: { form: FORM.MAP, window: null, pitch: 0, yaw: 0, fit: "japan", gain: 0.3, margin: 1.02, amb: "pings" },
+  // the footer: the towns leave the map and write the name
+  word: { form: FORM.WORD, window: $(".wordmark"), pitch: 0.16, yaw: 0, fit: () => field?.wordBox || "japan", gain: 1.6, margin: 1.05 },
   use: { form: FORM.MAP, window: null, pitch: 0.75, yaw: () => performance.now() * 0.00004, fit: "japan", gain: 0.6, margin: 1.06 },
   paper: { form: FORM.MAP, window: null, pitch: 0.6, yaw: 0.35, fit: "japan", gain: 0.6, margin: 1.04, amb: "spores" },
 };

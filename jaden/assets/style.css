@@ -842,3 +842,23 @@ html[lang="ja"] .seemap { font-family: var(--font-jp); }
 /* the map key is a readout of the map, lit at its corners like the hover label */
 .map-key { border-radius: 0; border-color: rgba(150, 255, 214, .05); background: var(--corners), rgba(2, 10, 8, .88); }
 .map-key .locator { border-radius: 0; }
+
+/* ---------------------------------------------------------------- footer: the towns write the name, with room around it */
+.wordmark { height: clamp(140px, 19vw, 300px); margin: 0 0 64px; font-size: 0; color: transparent; -webkit-text-stroke: 0; background: none; animation: none; }
+html.no-webgl .wordmark { height: auto; font: 600 clamp(56px, 12vw, 180px)/1 var(--font-sans); letter-spacing: .2em; color: rgba(116, 240, 194, .32); }
+footer { padding-top: 96px; }
+.foot-grid { gap: 48px 72px; padding-top: 40px; }
+.foot-grid > div:first-child p:first-child { font-size: 19px; color: var(--fg); }
+.foot-grid li { margin: 0 0 12px; font-size: 16.5px; }
+.foot-grid a { text-underline-offset: 5px; }
+.foot-bottom { align-items: center; margin-top: 72px; }
+.foot-bottom a { display: inline-flex; align-items: center; gap: 9px; height: 34px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--fg-2); text-decoration: none; transition: color .25s, border-color .25s; }
+.foot-bottom a::before { content: "↑"; color: var(--jade-300); }
+.foot-bottom a:hover { color: var(--fg); border-color: rgba(116, 240, 194, .45); }
+
+/* features: one line per entry, wider columns, more air */
+@media (min-width: 721px) {
+  .feat-grid { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0 56px; }
+  .feat.glass { padding: 30px 0 46px; }
+}
+.feat code { box-shadow: none; padding-top: 14px; }

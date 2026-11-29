@@ -15,7 +15,7 @@ function hashU(x) {
 }
 const rnd01 = (x) => (hashU(x >>> 0) >>> 8) / 16777216;
 
-export const FORM = { NEBULA: 0, MAP: 1, STREAM: 2, SEA: 3 };
+export const FORM = { NEBULA: 0, MAP: 1, STREAM: 2, SEA: 3, WORD: 4 };
 const HI_W = 2048;
 
 // ------------------------------------------------------------------------------------------------ math
@@ -66,11 +66,13 @@ const VS = `#version 300 es
 precision highp float;
 layout(location = 0) in vec2 aGeo;
 layout(location = 1) in float aMuni;
+layout(location = 2) in vec2 aWord;      // each light's place in the footer's name
 uniform mat4 uPV;
 uniform vec2 uOff;
 uniform float uTime, uMotion, uProg, uStagger, uCount, uSize, uDpr, uGain, uHiOn, uPulse, uAlarm, uIntro;
 uniform int uFrom, uTo;
 uniform vec3 uMouse;
+uniform vec3 uLens;        // the pointer's lens: reach², lift, push, scaled so it looks the same at every zoom
 uniform vec4 uFocus;
 uniform vec4 uAmb;        // each quiet part of the page has its own life: scan, pings, rain, spores
 uniform vec4 uDrops[6];   // pings on the map, drops on the sea: place, age (s), strength
@@ -85,8 +87,9 @@ out vec3 vCol;
 uint hashU(uint x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; }
 float rnd(uint x) { return float(hashU(x) >> 8) * (1.0 / 16777216.0); }
 
-vec3 formation(int f, vec2 g, float cell, vec3 r, float t) {
+vec3 formation(int f, vec2 g, vec2 w, float cell, vec3 r, float t) {
   if (f == 1) return vec3(g, 0.0);
+  if (f == 4) return vec3(w + vec2(sin(t * 0.31 + r.y * 6.283), cos(t * 0.27 + r.x * 6.283)) * 0.035, (r.z - 0.5) * 0.35);
   if (f == 0) {
     vec3 d = normalize(r - 0.5 + 1e-4);
     float rad = 6.0 + 10.0 * pow(r.z, 0.65);
@@ -118,8 +121,8 @@ void main() {
   uint uid = uint(gl_VertexID) * 3u;
   vec3 r = vec3(rnd(uid), rnd(uid + 1u), rnd(uid + 2u));
   float t = uTime * uMotion;
-  vec3 a = formation(uFrom, aGeo, cell, r, t);
-  vec3 b = formation(uTo, aGeo, cell, r, t);
+  vec3 a = formation(uFrom, aGeo, aWord, cell, r, t);
+  vec3 b = formation(uTo, aGeo, aWord, cell, r, t);
   float p = clamp(uProg * (1.0 + uStagger) - r.y * uStagger, 0.0, 1.0);
   p = p * p * (3.0 - 2.0 * p);
   vec3 pos = mix(a, b, p);
@@ -132,10 +135,10 @@ void main() {
 
   vec2 dm = pos.xy - uMouse.xy;
   float md2 = dot(dm, dm);
-  float lens = uMouse.z * exp(-md2 / 0.30);
+  float lens = uMouse.z * exp(-md2 / uLens.x);
   float ripple = uMouse.z * float(uTo == 3) * sin(sqrt(md2) * 3.2 - uTime * 3.0) * exp(-md2 / 18.0) * 0.35;
-  pos.z += (lens * 0.75 + ripple) * uMotion;
-  pos.xy += normalize(dm + 1e-5) * lens * 0.10 * uMotion;
+  pos.z += (lens * uLens.y + ripple) * uMotion;
+  pos.xy += normalize(dm + 1e-5) * lens * uLens.z * uMotion;
 
   float onSea = (uTo == 3 ? p : 0.0) + (uFrom == 3 ? 1.0 - p : 0.0);
   float ping = 0.0, rain = 0.0;
@@ -171,7 +174,8 @@ void main() {
   gl_Position = clip;
 
   float tw = 0.72 + 0.28 * sin(t * (0.5 + r.z * 2.2) + r.x * 40.0);
-  float base = mix(0.42, 0.16, uHiOn * onMap) * tw;
+  float onWord = (uTo == 4 ? p : 0.0) + (uFrom == 4 ? 1.0 - p : 0.0);
+  float base = mix(0.42, 0.16, uHiOn * onMap) * tw * (1.0 + onWord * 1.5);
   vec3 col = mix(vec3(0.05, 0.42, 0.29), vec3(0.42, 1.0, 0.77), r.z * r.z) * base;
   col += hi.r * vec3(0.30, 1.00, 0.72) * 1.35;
   col += hi.g * vec3(1.00, 0.62, 0.18) * 1.45;
@@ -231,6 +235,7 @@ export class Field extends EventTarget {
     this.amb = [0, 0, 0, 0]; this.drops = []; this.dropAt = 0; this.dropBuf = new Float32Array(24);
     this.sel = -1; this.selShown = -1; this.selStr = 0;
     this.tilt = { x: 0, y: 0, tx: 0, ty: 0 }; this.touchFx = null;
+    this.wordReady = false; this.wordBox = null; this.fullDist = 0; this.lensScale = 1;
     this.frameTimes = [];
     this.gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, premultipliedAlpha: false, powerPreference: "high-performance" });
     if (!this.gl) throw new Error("no webgl2");
@@ -255,7 +260,7 @@ export class Field extends EventTarget {
     this.prog = prog;
     this.u = {};
     for (const n of ["uPV", "uOff", "uTime", "uMotion", "uProg", "uStagger", "uCount", "uSize", "uDpr", "uGain", "uHiOn", "uPulse",
-      "uAlarm", "uIntro", "uFrom", "uTo", "uMouse", "uFocus", "uHi", "uAmb", "uDrops", "uSel", "uTouch"]) this.u[n] = gl.getUniformLocation(prog, n);
+      "uAlarm", "uIntro", "uFrom", "uTo", "uMouse", "uLens", "uFocus", "uHi", "uAmb", "uDrops", "uSel", "uTouch"]) this.u[n] = gl.getUniformLocation(prog, n);
     this.vao = gl.createVertexArray();
     this.hiTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.hiTex);
@@ -308,8 +313,10 @@ export class Field extends EventTarget {
       if (!this.children.has(m.parent)) this.children.set(m.parent, []);
       this.children.get(m.parent).push(m.i);
     }
+    this.word = new Float32Array(n * 2);
     this.buildGrid();
     this.upload();
+    this.buildWord();
     this.fitCache = new Map();
     this.ready = true;
     this.dispatchEvent(new Event("ready"));
@@ -322,7 +329,41 @@ export class Field extends EventTarget {
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     const m = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, m); gl.bufferData(gl.ARRAY_BUFFER, this.muniOf, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 0, 0);
+    this.wordBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.wordBuf); gl.bufferData(gl.ARRAY_BUFFER, this.word, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
+  }
+
+  // The footer's name: every town is given a place inside the letters of JADEN, set like the brand in the bar.
+  async buildWord(text = "JADEN") {
+    try { await document.fonts.load('600 200px "IBM Plex Sans"'); } catch { /* the fallback sans will do */ }
+    const W = 1600, H = 300, cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext("2d", { willReadFrequently: true });
+    const face = (px) => `600 ${px}px "IBM Plex Sans", system-ui, sans-serif`;
+    // letter by letter, tracked like the brand: the advance of each letter plus a fifth of the size
+    const widthAt = (px) => { ctx.font = face(px); return [...text].reduce((w, ch) => w + ctx.measureText(ch).width, 0) + px * 0.2 * (text.length - 1); };
+    const size = 220 * Math.min(1, (W * 0.96) / widthAt(220));
+    ctx.font = face(size); ctx.fillStyle = "#fff"; ctx.textBaseline = "alphabetic";
+    let x = (W - widthAt(size)) / 2;
+    for (const ch of text) { ctx.fillText(ch, x, H * 0.82); x += ctx.measureText(ch).width + size * 0.2; }
+    const img = ctx.getImageData(0, 0, W, H).data, px = [];
+    for (let y = 0; y < H; y++) for (let k = 0; k < W; k++) if (img[(y * W + k) * 4 + 3] > 140) px.push(k, y);
+    if (px.length < 4000) return;
+    const n = px.length / 2, S = 40 / W;                  // the name is 40 world units wide
+    let seed = 101, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (let i = 0; i < this.count; i++) {
+      const j = Math.floor(rnd() * n) * 2;
+      const wx = (px[j] + rnd() - W / 2) * S, wy = (H / 2 - px[j + 1] - rnd()) * S;
+      this.word[2 * i] = wx; this.word[2 * i + 1] = wy;
+      if (wx < x0) x0 = wx; if (wx > x1) x1 = wx; if (wy < y0) y0 = wy; if (wy > y1) y1 = wy;
+    }
+    this.wordBox = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, hx: (x1 - x0) / 2, hy: (y1 - y0) / 2 };
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.wordBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.word);
+    this.wordReady = true;
+    if (this.scene && this.scene.form === FORM.WORD) this.setForm(FORM.WORD);
   }
 
   buildGrid() {
@@ -376,7 +417,7 @@ export class Field extends EventTarget {
   // window: a DOM element whose visible part frames the map; fit: half-extents of the content in world units
   setScene(scene) {
     this.scene = scene;
-    if (scene.form !== undefined) this.setForm(scene.form);
+    if (scene.form !== undefined) this.setForm(scene.form === FORM.WORD && !this.wordReady ? FORM.MAP : scene.form);
     this.gainTgt = scene.gain ?? 1;
   }
 
@@ -428,6 +469,7 @@ export class Field extends EventTarget {
     }
     if (sc.dist) {
       t.tx = fit.cx ?? 0; t.ty = fit.cy ?? 0; t.dist = sc.dist;
+      this.fullDist = 0;
       return;
     }
     // rotate the content box into the camera frame, then fit it inside the window
@@ -441,6 +483,9 @@ export class Field extends EventTarget {
     const needY = (2 * hy * Math.cos(t.pitch) * margin) / (win.h * unitsPerPxAt1);
     t.dist = Math.min(Math.max(needX, needY, sc.minDist ?? 1.2), 90);
     t.tx = fit.cx; t.ty = fit.cy;
+    // how far the camera would stand to show all of Japan in this window: the pointer's lens keeps the size it has there
+    const ej = this.japanExtents(t.yaw);
+    this.fullDist = Math.min(Math.max((2 * ej.hx * margin) / (win.w * unitsPerPxAt1), (2 * ej.hy * Math.cos(t.pitch) * margin) / (win.h * unitsPerPxAt1), 1.2), 90);
   }
 
   matrices(cam) {
@@ -500,9 +545,10 @@ export class Field extends EventTarget {
     const gx = this.geo[2 * i], gy = this.geo[2 * i + 1];
     let z = (Math.sin(gx * 1.7 + t * 0.6 + rnd01(i * 3) * 6.28) + Math.sin(gy * 1.3 - t * 0.5 + rnd01(i * 3 + 2) * 6.28)) * 0.035;
     const dx = gx - m.wx + 1e-5, dy = gy - m.wy + 1e-5, n = Math.hypot(dx, dy);
-    const lens = m.str * (mo ? 1 : 0) * Math.exp(-((gx - m.wx) ** 2 + (gy - m.wy) ** 2) / 0.30);
-    z += lens * 0.75 * mo;
-    return this.toScreen(gx + (dx / n) * lens * 0.10 * mo, gy + (dy / n) * lens * 0.10 * mo, z);
+    const L = this.lensScale;
+    const lens = m.str * (mo ? 1 : 0) * Math.exp(-((gx - m.wx) ** 2 + (gy - m.wy) ** 2) / (0.30 * L * L));
+    z += lens * 0.75 * L * mo;
+    return this.toScreen(gx + (dx / n) * lens * 0.10 * L * mo, gy + (dy / n) * lens * 0.10 * L * mo, z);
   }
   toScreen(x, y, z) {
     if (!this.PV) return null;
@@ -661,6 +707,9 @@ export class Field extends EventTarget {
       gl.uniform1f(u.uIntro, this.intro);
       gl.uniform1i(u.uFrom, f.from); gl.uniform1i(u.uTo, f.to);
       gl.uniform3f(u.uMouse, m.wx, m.wy, m.str * (this.motion ? 1 : 0));
+      // closer in, the lens shrinks with the view: it lifts the lights as far on screen as it does over all of Japan
+      const ls = this.lensScale = this.fullDist ? Math.min(1, Math.max(0.02, this.cam.dist / this.fullDist)) : 1;
+      gl.uniform3f(u.uLens, 0.30 * ls * ls, 0.75 * ls, 0.10 * ls);
       gl.uniform4f(u.uAmb, this.amb[0], this.amb[1], this.amb[2], this.amb[3]);
       gl.uniform4fv(u.uDrops, this.dropBuf);
       gl.uniform2f(u.uSel, this.selShown, this.selStr);
