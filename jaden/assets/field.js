@@ -7,7 +7,7 @@ const LON0 = 137.2, LAT0 = 36.6, KX = Math.cos(36.6 * Math.PI / 180);
 export const geoToWorld = (lat, lon) => [(lon - LON0) * KX, lat - LAT0];
 export const worldToGeo = (x, y) => [y + LAT0, x / KX + LON0];
 
-export const FORM = { NEBULA: 0, MAP: 1, STREAM: 2, SEA: 3 };
+export const FORM = { NEBULA: 0, MAP: 1, STREAM: 2, SEA: 3, WORD: 4 };
 const HI_W = 2048;
 const FOV = 0.62;
 // On the map the pointer's lens is sized on screen, so it looks the same however close the camera is:
@@ -66,6 +66,7 @@ const VS = `#version 300 es
 precision highp float;
 layout(location = 0) in vec2 aGeo;
 layout(location = 1) in float aMuni;
+layout(location = 2) in vec2 aWord;      // each light's place in the wordmark
 uniform mat4 uPV;
 uniform vec2 uOff;
 uniform float uTime, uMotion, uProg, uStagger, uCount, uSize, uDpr, uGain, uHiOn, uPulse, uAlarm, uIntro, uWobble;
@@ -75,6 +76,7 @@ uniform vec3 uMouse;
 uniform vec3 uLens;        // the pointer's lens in world units for this zoom: reach², lift, push
 uniform vec2 uSel;         // the light the pointer has picked (vertex id) and how lit it is
 uniform vec4 uFocus;
+uniform vec4 uPings[6];   // towns lighting up on their own: place, age (s), strength
 uniform sampler2D uHi;
 out vec3 vCol;
 
@@ -89,8 +91,9 @@ uint hashU(uint x) {
 }
 float rnd(uint x) { return float(hashU(x) >> 8) * (1.0 / 16777216.0); }
 
-vec3 formation(int f, vec2 g, float cell, vec3 r, float t) {
+vec3 formation(int f, vec2 g, vec2 w, float cell, vec3 r, float t) {
   if (f == 1) return vec3(g, 0.0);
+  if (f == 4) return vec3(w + vec2(sin(t * 0.31 + r.y * 6.283), cos(t * 0.27 + r.x * 6.283)) * 0.035, (r.z - 0.5) * 0.35);
   if (f == 0) {
     vec3 d = normalize(r - 0.5 + 1e-4);
     float rad = 6.0 + 10.0 * pow(r.z, 0.65);
@@ -122,8 +125,8 @@ void main() {
   uint uid = uint(gl_VertexID) * 3u;
   vec3 r = vec3(rnd(uid), rnd(uid + 1u), rnd(uid + 2u));
   float t = uTime * uMotion;
-  vec3 a = formation(uFrom, aGeo, cell, r, t);
-  vec3 b = formation(uTo, aGeo, cell, r, t);
+  vec3 a = formation(uFrom, aGeo, aWord, cell, r, t);
+  vec3 b = formation(uTo, aGeo, aWord, cell, r, t);
   float p = clamp(uProg * (1.0 + uStagger) - r.y * uStagger, 0.0, 1.0);
   p = p * p * (3.0 - 2.0 * p);
   vec3 pos = mix(a, b, p);
@@ -148,13 +151,23 @@ void main() {
   float ring = uFocus.w * exp(-pow((fd - uPulse * 48.0 * uPx) / (7.0 * uPx), 2.0)) * max(0.0, 1.0 - uPulse / 2.6) * onMap * 0.6;
   float near = uFocus.w * exp(-fd * fd / pow(10.0 * uPx, 2.0)) * onMap;
   float sel = uSel.y * (1.0 - step(0.5, abs(id - uSel.x))) * onMap;
+  // a ping: a small ring out to ~75 px and a bright core, fading over 2.6 s
+  float ping = 0.0;
+  for (int k = 0; k < 6; k++) {
+    vec4 P = uPings[k];
+    if (P.w <= 0.0) continue;
+    float pd = length(pos.xy - P.xy), life = clamp(1.0 - P.z / 2.6, 0.0, 1.0);
+    ping += P.w * life * (exp(-pow((pd - P.z * 30.0 * uPx) / (6.0 * uPx), 2.0)) * 0.7 + exp(-pd * pd / pow(7.0 * uPx, 2.0)) * life * 1.5);
+  }
+  ping *= onMap;
+  float onWord = (uTo == 4 ? p : 0.0) + (uFrom == 4 ? 1.0 - p : 0.0);
 
   vec4 clip = uPV * vec4(pos, 1.0);
   clip.xy += uOff * clip.w;
   gl_Position = clip;
 
   float tw = 0.72 + 0.28 * sin(t * (0.5 + r.z * 2.2) + r.x * 40.0);
-  float base = mix(0.42, 0.16, uHiOn * onMap) * tw;
+  float base = mix(0.42, 0.16, uHiOn * onMap) * tw * (1.0 + onWord * 0.55);
   vec3 col = mix(vec3(0.05, 0.42, 0.29), vec3(0.42, 1.0, 0.77), r.z * r.z) * base;
   col += hi.r * vec3(0.30, 1.00, 0.72) * 1.35;
   col += hi.g * vec3(1.00, 0.62, 0.18) * 1.45;
@@ -162,11 +175,12 @@ void main() {
   col += (ring * 1.2 + near * 1.1) * vec3(0.75, 1.0, 0.88);
   col += lens * vec3(0.35, 0.95, 0.70) * 0.9;
   col += sel * vec3(0.62, 1.0, 0.86) * 1.7;
+  col += ping * vec3(0.55, 1.0, 0.82);
   col = mix(col, vec3(dot(col, vec3(0.33)) * 1.6, col.g * 0.25, col.b * 0.2), uAlarm * 0.85);
   col *= uGain * uIntro;
   vCol = col;
   float zf = pow(20.0 / max(clip.w, 0.5), 0.55);          // points grow slowly as the camera comes closer
-  float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2 + sel * 2.4) * zf;
+  float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2 + sel * 2.4 + ping * 1.4) * zf;
   gl_PointSize = clamp(size * uDpr, 1.0, 12.0 * uDpr);
 }`;
 
@@ -204,6 +218,8 @@ export class Field extends EventTarget {
     this.mouse = { x: 0, y: 0, on: false, wx: 0, wy: 0, str: 0 };
     this.lens = { r2: 0.30, lift: 0.75, push: 0.10 };
     this.sel = -1; this.selStr = 0;
+    this.pings = []; this.pingAt = 0; this.pingBuf = new Float32Array(24);
+    this.wordReady = false; this.wordBox = null;
     this.scene = null;
     this.frameTimes = [];
     this.gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, premultipliedAlpha: false, powerPreference: "high-performance" });
@@ -229,7 +245,7 @@ export class Field extends EventTarget {
     this.prog = prog;
     this.u = {};
     for (const n of ["uPV", "uOff", "uTime", "uMotion", "uProg", "uStagger", "uCount", "uSize", "uDpr", "uGain", "uHiOn", "uPulse",
-      "uAlarm", "uIntro", "uWobble", "uPx", "uFrom", "uTo", "uMouse", "uLens", "uSel", "uFocus", "uHi"]) this.u[n] = gl.getUniformLocation(prog, n);
+      "uAlarm", "uIntro", "uWobble", "uPx", "uFrom", "uTo", "uMouse", "uLens", "uSel", "uFocus", "uPings", "uHi"]) this.u[n] = gl.getUniformLocation(prog, n);
     this.vao = gl.createVertexArray();
     this.hiTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.hiTex);
@@ -282,8 +298,10 @@ export class Field extends EventTarget {
       if (!this.children.has(m.parent)) this.children.set(m.parent, []);
       this.children.get(m.parent).push(m.i);
     }
+    this.word = new Float32Array(n * 2);
     this.buildGrid();
     this.upload();
+    this.buildWord();
     this.fitCache = new Map();
     this.ready = true;
     this.dispatchEvent(new Event("ready"));
@@ -296,7 +314,39 @@ export class Field extends EventTarget {
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     const m = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, m); gl.bufferData(gl.ARRAY_BUFFER, this.muniOf, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 0, 0);
+    this.wordBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.wordBuf); gl.bufferData(gl.ARRAY_BUFFER, this.word, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
+  }
+
+  // The footer's wordmark: every light is given a place inside the letters of JADEN, set in the display face.
+  async buildWord(text = "JADEN") {
+    try { await document.fonts.load('300 300px "Fraunces"'); } catch { /* the fallback serif will do */ }
+    const W = 1400, H = 380, cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext("2d", { willReadFrequently: true });
+    const face = (px) => `300 ${px}px Fraunces, "Zen Old Mincho", Georgia, serif`;
+    ctx.font = face(320);
+    const size = 320 * Math.min(1, (W * 0.97) / ctx.measureText(text).width);
+    ctx.font = face(size); ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    ctx.fillText(text, W / 2, H * 0.82);
+    const img = ctx.getImageData(0, 0, W, H).data, px = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (img[(y * W + x) * 4 + 3] > 140) px.push(x, y);
+    if (px.length < 4000) return;
+    const k = px.length / 2, S = 40 / W;                 // the word is 40 world units wide
+    let seed = 101, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (let i = 0; i < this.count; i++) {
+      const j = Math.floor(rnd() * k) * 2;
+      const wx = (px[j] + rnd() - W / 2) * S, wy = (H / 2 - px[j + 1] - rnd()) * S;
+      this.word[2 * i] = wx; this.word[2 * i + 1] = wy;
+      if (wx < x0) x0 = wx; if (wx > x1) x1 = wx; if (wy < y0) y0 = wy; if (wy > y1) y1 = wy;
+    }
+    this.wordBox = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, hx: (x1 - x0) / 2, hy: (y1 - y0) / 2 };
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.wordBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.word);
+    this.wordReady = true;
+    if (this.scene && this.scene.form === FORM.WORD) this.setForm(FORM.WORD);
   }
 
   buildGrid() {
@@ -329,7 +379,7 @@ export class Field extends EventTarget {
   // window: a DOM element whose visible part frames the map; fit: half-extents of the content in world units
   setScene(scene) {
     this.scene = scene;
-    if (scene.form !== undefined) this.setForm(scene.form);
+    if (scene.form !== undefined) this.setForm(scene.form === FORM.WORD && !this.wordReady ? FORM.MAP : scene.form);
     this.gainTgt = scene.gain ?? 1;
   }
 
@@ -606,6 +656,15 @@ export class Field extends EventTarget {
     this.lens.r2 = toward(0.30, (LENS_R_PX * upp) ** 2);
     this.lens.lift = toward(0.75, LENS_LIFT_PX * upp);
     this.lens.push = toward(0.10, LENS_PUSH_PX * upp);
+    // in a quiet scene a town lights up now and then, as if somewhere an address had just been checked
+    if (this.ready && this.motion && this.scene?.pings && f.to === FORM.MAP && f.prog >= 1 && this.time > this.pingAt) {
+      const i = Math.floor(Math.random() * this.drawCount);
+      this.pings.push({ x: this.geo[2 * i], y: this.geo[2 * i + 1], t0: this.time });
+      if (this.pings.length > 6) this.pings.shift();
+      this.pingAt = this.time + 0.45 + Math.random() * 1.1;
+    }
+    this.pingBuf.fill(0);
+    this.pings.forEach((q, k) => { const age = this.time - q.t0; if (age < 2.6) this.pingBuf.set([q.x, q.y, age, 1], k * 4); });
     // the picked light brightens quickly, and fades when it is let go
     if (this.selOff) {
       this.selStr = damp(this.selStr, 0, 9, dt);
@@ -636,6 +695,7 @@ export class Field extends EventTarget {
       gl.uniform3f(u.uMouse, m.wx, m.wy, m.str * (this.motion ? 1 : 0));
       gl.uniform3f(u.uLens, this.lens.r2, this.lens.lift, this.lens.push);
       gl.uniform2f(u.uSel, this.sel, this.selStr);
+      gl.uniform4fv(u.uPings, this.pingBuf);
       const px = (2 * Math.tan(FOV / 2) * c.dist) / this.H;
       gl.uniform1f(u.uPx, px);
       gl.uniform1f(u.uWobble, WOBBLE_PX * px);

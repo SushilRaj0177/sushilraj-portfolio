@@ -89,7 +89,9 @@ const SCENES = {
   console: { form: FORM.MAP, window: $(".map-window"), pitch: 0.5, yaw: 0, fit: () => consoleState?.fit || "japan", gain: 1, minDist: 0.9 },
   stream: { form: FORM.STREAM, window: null, pitch: 0.32, yaw: 0, dist: 30, fit: { cx: 0, cy: 0 }, gain: 1.05 },
   sea: { form: FORM.SEA, window: null, pitch: 1.18, yaw: 0, dist: 15.5, fit: { cx: 0, cy: -9 }, gain: 0.85 },
-  quiet: { form: FORM.MAP, window: null, pitch: 0, yaw: 0, fit: "japan", gain: 0.5, margin: 1.02 },
+  quiet: { form: FORM.MAP, window: null, pitch: 0, yaw: 0, fit: "japan", gain: 0.5, margin: 1.02, pings: true },
+  // the footer: the towns gather into the name
+  word: { form: FORM.WORD, window: $(".wordmark"), pitch: 0.16, yaw: 0, fit: () => field?.wordBox || "japan", gain: 1.1, margin: 1.05 },
 };
 
 function activateScene(name, section) {
@@ -571,7 +573,7 @@ const RENDER = {
       h += `<ul class="bars"><li style="height:0"><span class="thresh" style="left:calc((100% - 68px) * ${thr.toFixed(4)})"></span></li>`;
       h += shown.map((c, i) => `<li class="${i === 0 ? (d.answered ? "yes top" : "top") : ""}" style="--i:${i}"><span class="bar-track"><span class="bar-fill" style="width:${Math.max(0.4, c.probability * 100).toFixed(2)}%"></span></span><span class="bar-name" lang="ja">${esc(c.name)}</span><span class="bar-p">${pct(c.probability, 1)}</span></li>`).join("");
       h += `</ul>`;
-      h += `<p class="msg mono" style="font-size:12px">${esc(t("r.bar", { t: pct(thr) }))} · ${esc(t("r.none", { p: pct(d.none_probability || 0, 1) }))}</p>`;
+      h += `<p class="msg">${esc(t("r.bar", { t: pct(thr) }))} · ${esc(t("r.none", { p: pct(d.none_probability || 0, 1) }))}</p>`;
     }
     h += jsonBlock(d);
     const pmax = top?.probability || 1;
@@ -890,6 +892,56 @@ addEventListener("click", (e) => {
   if (hudPick) checkWhenNamed(hudPick);                       // a mouse checks the light its ring is on
 });
 
+// ------------------------------------------------------------------------------------------------ cursor
+// A point of jade light with a trailing ring: the ring opens over things to press, steps aside for the
+// map's own ring, and leaves text fields their caret. Fine pointers only.
+const cursorEl = $("#cursor");
+if (cursorEl && matchMedia("(hover: hover) and (pointer: fine)").matches) {
+  document.documentElement.classList.add("has-cursor");
+  const dot = $(".cursor-dot", cursorEl), ring = $(".cursor-ring", cursorEl);
+  let tx = -100, ty = -100, rx = -100, ry = -100, shown = false, raf = 0;
+  const follow = () => {
+    rx += (tx - rx) * (reduced ? 1 : 0.24); ry += (ty - ry) * (reduced ? 1 : 0.24);
+    dot.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
+    ring.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0)`;
+    raf = Math.abs(tx - rx) + Math.abs(ty - ry) > 0.4 ? requestAnimationFrame(follow) : 0;
+  };
+  addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    tx = e.clientX; ty = e.clientY;
+    if (!shown) { rx = tx; ry = ty; shown = true; cursorEl.classList.add("on"); }
+    const el = e.target;
+    const text = !!el.closest?.("input:not([type=checkbox]), textarea, [contenteditable]");
+    const link = !text && !!el.closest?.("a, button, summary, label, .chip, [role=tab], [data-copy]");
+    cursorEl.classList.toggle("text", text);
+    cursorEl.classList.toggle("link", link);
+    cursorEl.classList.toggle("map", !text && !link && hovering);
+    if (!raf) raf = requestAnimationFrame(follow);
+  }, { passive: true });
+  addEventListener("pointerdown", () => cursorEl.classList.add("down"));
+  addEventListener("pointerup", () => cursorEl.classList.remove("down"));
+  document.documentElement.addEventListener("mouseleave", () => { cursorEl.classList.remove("on"); shown = false; });
+}
+
+// ------------------------------------------------------------------------------------------------ feature index
+// While the index is on screen it lights one entry at a time, so the list breathes even when nothing is touched.
+const feats = $$(".feat");
+let featI = -1, featTimer = 0;
+function featTick() {
+  feats[featI]?.classList.remove("lit");
+  featI = (featI + 1) % feats.length;
+  feats[featI].classList.add("lit");
+  featTimer = setTimeout(featTick, 2400);
+}
+if (feats.length && !reduced) {
+  new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.isIntersecting) { if (!featTimer) featTimer = setTimeout(featTick, 600); }
+      else { clearTimeout(featTimer); featTimer = 0; feats[featI]?.classList.remove("lit"); }
+    }
+  }, { threshold: 0.08 }).observe($("#featGrid"));
+}
+
 // ------------------------------------------------------------------------------------------------ how it works
 let stageStep = 1;
 function renderStage() {
@@ -901,10 +953,10 @@ function renderStage() {
   const segs = [["prefecture", c.prefecture, "#8fd9ff"], ["city", c.city, "#74f0c2"], ["town", c.town, "#b8f5a0"], ["chome", `${c.chome}丁目`, "#ffd08a"], ["ban", `${c.ban}番`, "#ffb0c8"], ["go", `${c.go}号`, "#c9b8ff"]];
   const thr = nishiki.threshold;
   const views = [
-    `<div class="raw" lang="ja"><small class="mono" style="display:block;font-size:11px;letter-spacing:.12em;color:var(--fg-3);margin-bottom:6px">${esc(t("how.raw").toUpperCase())}</small>${raw}</div><div class="arrow-down">↓</div><div class="clean" lang="ja"><small class="mono" style="display:block;font:11px var(--font-mono);letter-spacing:.12em;color:var(--fg-3);margin-bottom:6px">${esc(t("how.cleaned").toUpperCase())}</small>東京都港区芝公園4-2-8</div><p class="msg mono" style="font-size:12px">〒105-0011 → postal_code</p>`,
-    `<div class="seg" lang="ja">${segs.map(([k, v, col]) => `<span style="--c:${col}">${esc(v)}<small>${esc(t(`part.${k}`))}</small></span>`).join("")}</div><p class="msg" style="margin-top:22px" lang="ja">京都市中京区<b>寺町通御池上る</b>上本能寺前町 · 札幌市中央区<b>北1条西2丁目</b></p>`,
-    `<ul class="checks" lang="ja"><li><span class="tick">✓</span><span class="what">港区</span><span class="src">131032 · ${esc(t("how.src.mic", { d: "2" }))}</span></li><li><span class="tick">✓</span><span class="what">芝公園</span><span class="src">${esc(t("how.src.town"))}</span></li><li><span class="tick">✓</span><span class="what">4丁目</span><span class="src">${esc(t("how.src.chome"))}</span></li><li><span class="tick">✓</span><span class="what">〒105-0011</span><span class="src">${esc(t("how.src.postal"))}</span></li></ul>`,
-    `<div class="decide"><div class="case"><div><b lang="ja">港区芝公園4-2-8</b><small>${esc(t("how.d.ok"))}</small></div><span class="pill ok">${esc(t("status.ACCEPTED"))}</span></div><div class="case"><div><b lang="ja">錦町1-2</b><small>${esc(t("how.d.amb"))}</small></div><span class="pill warn">${esc(t("status.AMBIGUOUS"))} · ${amb.candidates.length}</span></div><div class="case"><div><b lang="ja">東京タワー</b><small>${esc(t("how.d.bad"))}</small></div><span class="pill bad">${esc(t("status.UNSUPPORTED"))}</span></div></div>`,
+    `<div class="raw" lang="ja"><span class="lbl">${esc(t("how.raw"))}</span>${raw}</div><div class="arrow-down">↓</div><div class="clean" lang="ja"><span class="lbl">${esc(t("how.cleaned"))}</span>東京都港区芝公園4-2-8</div><p class="note">〒105-0011 → postal_code</p>`,
+    `<div class="seg" lang="ja">${segs.map(([k, v, col], i) => `<span style="--c:${col};--n:${i}">${esc(v)}<small>${esc(t(`part.${k}`))}</small></span>`).join("")}</div><p class="msg" style="margin-top:28px" lang="ja">京都市中京区<b>寺町通御池上る</b>上本能寺前町 · 札幌市中央区<b>北1条西2丁目</b></p>`,
+    `<ul class="checks" lang="ja">${[["港区", `131032 · ${t("how.src.mic", { d: "2" })}`], ["芝公園", t("how.src.town")], ["4丁目", t("how.src.chome")], ["〒105-0011", t("how.src.postal")]].map(([w, src], i) => `<li style="--n:${i}"><span class="tick">✓</span><span class="what">${esc(w)}</span><span class="src">${esc(src)}</span></li>`).join("")}</ul>`,
+    `<div class="decide">${[["港区芝公園4-2-8", t("how.d.ok"), "ok", t("status.ACCEPTED")], ["錦町1-2", t("how.d.amb"), "warn", `${t("status.AMBIGUOUS")} · ${amb.candidates.length}`], ["東京タワー", t("how.d.bad"), "bad", t("status.UNSUPPORTED")]].map(([q, why, cls, st], i) => `<div class="case" style="--n:${i}"><div><b lang="ja">${esc(q)}</b><small>${esc(why)}</small></div><span class="pill ${cls}">${esc(st)}</span></div>`).join("")}</div>`,
     `<p class="canon" lang="ja" style="margin:0">錦町1-2</p><ul class="bars"><li style="height:0"><span class="thresh" style="left:calc((100% - 68px) * ${thr.toFixed(4)})"><span>${esc(t("how.w.bar", { t: pct(thr) }))}</span></span></li>${nishiki.candidates.slice(0, 5).map((cd, i) => `<li class="${i ? "" : "top"}" style="--i:${i}"><span class="bar-track"><span class="bar-fill" style="width:${(cd.probability * 100).toFixed(2)}%"></span></span><span class="bar-name" lang="ja">${esc(cd.name)}</span><span class="bar-p">${pct(cd.probability, 1)}</span></li>`).join("")}</ul><p class="msg">${esc(t("r.notanswered"))} — ${esc(t("r.best", { name: nishiki.candidates[0].name, p: pct(nishiki.candidates[0].probability, 1), t: pct(thr) }))}</p>`,
   ];
   body.innerHTML = views.map((v, i) => `<div class="stage-view ${i + 1 === stageStep ? "on" : ""}" data-view="${i + 1}">${v}</div>`).join("");
