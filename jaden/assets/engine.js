@@ -26,7 +26,7 @@ export class Engine extends EventTarget {
     this.worker.postMessage({
       type: "init", pyodideBase: PYODIDE_BASE,
       wheelUrl: new URL(`py/${this.meta.wheel}`, base).href, wheelBytes: this.meta.wheel_bytes,
-      webUrl: new URL("py/jaden_web.py?v=c5", base).href,
+      webUrl: new URL("py/jaden_web.py?v=c6", base).href,
     });
     for (const m of this.backlog.splice(0)) this.worker.postMessage(m);
     this.emit();

@@ -1,7 +1,7 @@
 // sushilraj.dev/jaden — the page around the engine.
-import { STRINGS, format } from "./i18n.js?v=c5";
-import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c5";
-import { Engine } from "./engine.js?v=c5";
+import { STRINGS, format } from "./i18n.js?v=c6";
+import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c6";
+import { Engine } from "./engine.js?v=c6";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -903,13 +903,15 @@ sugList.addEventListener("mousedown", (e) => {
 qInput.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== qInput) { sugGen++; hideSuggest(); } }, 120));
 
 // ------------------------------------------------------------------------------------------------ map hover read-out
-const hudPin = $("#hudPin"), hudLabel = $("#hudLabel");
-let hudPick = null, hudSeq = 0, pickPending = null, lastTap = null;
+const hudPin = $("#hudPin"), hudLabel = $("#hudLabel"), hudStem = $("#hudStem");
+let hudPick = null, hudSeq = 0, lookT = 0, lastTap = null, pointer = null, hovering = false;
 const overMap = (target) => target === document.body || target === document.documentElement || target === canvas || target.matches?.("main, section[data-scene], footer, .hero-window, .map-window, .console-grid, .how-grid");
 
 function hideHud() {
   if (!hudPick) return;
-  hudPick = null; hudPin.classList.remove("on");
+  hudPick = null; clearTimeout(lookT);
+  hudPin.classList.remove("on"); hudStem.classList.remove("on");
+  field?.select(-1);
   clearTimeout(unpauseTimer);
   unpauseTimer = setTimeout(() => { tickPaused = false; }, 1500);
 }
@@ -927,32 +929,69 @@ function showHud(p) {
   }
   $("#hudName").lang = "ja";
   $("#hudAct").textContent = engine.state === "ready" ? t(touch ? "hud.tap" : "hud.click") : engine.state === "error" ? t("hud.down") : t("hud.loading");
-  hudPin.classList.add("on");
-  if (engine.state === "ready" && !p.address) lookUpHud(p);
+  hudPin.classList.add("on"); hudStem.classList.add("on");
+  field?.select(p.i);
+  updateHud();
+  // the town is named once the pointer settles on it, not for every light it passes over
+  clearTimeout(lookT);
+  if (engine.state === "ready" && !p.address) lookT = setTimeout(() => lookUpHud(p), 140);
 }
 async function lookUpHud(p) {
   const seq = ++hudSeq;
   try {
     const out = await engine.call("/v1/reverse", { lat: p.lat, lon: p.lon, limit: 1 }, "hud");
-    if (seq !== hudSeq || hudPick !== p || !out.ok) return;
+    if (seq !== hudSeq || !out.ok) return;
     const r = out.data.results?.[0];
     if (!r) return;
     p.address = r.address; p.postal = r.postal_code;
-    showHud(p);
+    if (hudPick === p) showHud(p);
   } catch { /* superseded */ }
 }
 function updateHud() {
   if (!hudPick || !field) return;
-  const pr = field.project(hudPick.lat, hudPick.lon);
-  if (!pr) return hideHud();
-  hudPin.style.transform = `translate3d(${pr.x.toFixed(1)}px, ${pr.y.toFixed(1)}px, 0)`;
-  const floor = keyEl.classList.contains("on") ? keyEl.getBoundingClientRect().top - 8 : innerHeight;   // keep clear of the map key
-  hudLabel.classList.toggle("flip-x", pr.x + hudLabel.offsetWidth + 36 > innerWidth);
-  hudLabel.classList.toggle("flip-y", pr.y + hudLabel.offsetHeight + 30 > floor);
+  const rest = field.restScreen(hudPick.i), lit = field.litScreen(hudPick.i);
+  if (!rest || !lit) return hideHud();
+  // the ring rides the light as the lens lifts it; a stem of light ties it to where the town lies on the map
+  hudPin.style.transform = `translate3d(${lit.x.toFixed(1)}px, ${lit.y.toFixed(1)}px, 0)`;
+  const dx = lit.x - rest.x, dy = lit.y - rest.y, len = Math.hypot(dx, dy);
+  hudStem.style.width = `${Math.max(0, len - 15).toFixed(1)}px`;
+  hudStem.style.transform = `translate3d(${rest.x.toFixed(1)}px, ${rest.y.toFixed(1)}px, 0) rotate(${Math.atan2(dy, dx).toFixed(4)}rad)`;
+  placeHudLabel(lit);
+}
+// The read-out sits beside its light, on the side where it fits and clears the answer's labels, the bar and the map key.
+function placeHudLabel(s) {
+  const w = hudLabel.offsetWidth, h = hudLabel.offsetHeight;
+  const taken = [...calloutRoot.querySelectorAll(".tag, .callout-count")].map((el) => el.getBoundingClientRect()).filter((r) => r.width);
+  const floor = keyEl.classList.contains("on") ? keyEl.getBoundingClientRect().top - 8 : innerHeight - 8;
+  let best = null;
+  for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const x0 = sx > 0 ? s.x + 22 : s.x - 22 - w, y0 = sy > 0 ? s.y + 18 : s.y - 18 - h;
+    const out = x0 < 8 || x0 + w > innerWidth - 8 || y0 < 72 || y0 + h > floor;
+    const clash = taken.some((r) => x0 < r.right + 6 && x0 + w > r.left - 6 && y0 < r.bottom + 6 && y0 + h > r.top - 6);
+    const cost = (out ? 2 : 0) + (clash ? 1 : 0);
+    if (!best || cost < best.cost) best = { sx, sy, cost };
+    if (!cost) break;
+  }
+  hudLabel.classList.toggle("flip-x", best.sx < 0);
+  hudLabel.classList.toggle("flip-y", best.sy < 0);
+}
+// What lies under the pointer is read again every frame: the map breathes, the camera flies, the lights settle.
+// A light is kept while it still lies close under the pointer, so the read-out does not flicker between neighbours.
+function rePick() {
+  if (!hovering || !pointer || touch || !field?.ready) return;
+  if (!mapScene() || !mapSettled()) return hideHud();
+  const p = field.pick(pointer.x, pointer.y);
+  if (p && hudPick && p.i === hudPick.i) return;
+  if (hudPick) {
+    const r = field.restScreen(hudPick.i);
+    if (r && Math.hypot(r.x - pointer.x, r.y - pointer.y) < 16) return;
+  }
+  if (p) showHud(p); else hideHud();
 }
 async function checkHudPoint(p) {
   if (p.address) return checkHudAddress(p);
   if (engine.state !== "ready") { engine.start(); return; }   // the read-out already says the engine is loading
+  clearTimeout(lookT);
   $("#hudAct").textContent = t("hud.finding");
   try {
     const out = await engine.call("/v1/reverse", { lat: p.lat, lon: p.lon, limit: 1 });
@@ -973,26 +1012,31 @@ function checkHudAddress(p) {
   if (sceneName !== "console") $("#try").scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
 }
 
+function trackPointer(target) {
+  const on = !!target && overMap(target);
+  field.setPointer(pointer.x, pointer.y, on);
+  hovering = mapScene() && on;
+  if (!hovering) hideHud();
+}
 addEventListener("pointermove", (e) => {
   if (!field || !field.ready || e.pointerType === "touch") return;
-  const on = overMap(e.target);
-  field.setPointer(e.clientX, e.clientY, on);
-  if (!mapScene() || !on || !mapSettled()) { hideHud(); return; }
-  if (pickPending) { pickPending = [e.clientX, e.clientY]; return; }
-  pickPending = [e.clientX, e.clientY];
-  requestAnimationFrame(() => {
-    const [x, y] = pickPending; pickPending = null;
-    const p = field.pick(x, y);
-    if (!p) return hideHud();
-    if (hudPick && hudPick.i === p.i) return;
-    showHud(p);
-  });
+  pointer = { x: e.clientX, y: e.clientY };
+  trackPointer(e.target);
 }, { passive: true });
-document.documentElement.addEventListener("mouseleave", () => { field?.setPointer(0, 0, false); hideHud(); });
+// scrolling moves the page under a resting pointer without any pointer event
+addEventListener("scroll", () => {
+  if (!pointer || touch || !field?.ready) return;
+  trackPointer(document.elementFromPoint(pointer.x, pointer.y));
+}, { passive: true });
+document.documentElement.addEventListener("mouseleave", () => { field?.setPointer(0, 0, false); pointer = null; hovering = false; hideHud(); });
 addEventListener("click", (e) => {
   if (!field || !field.ready || !mapScene() || !mapSettled() || !overMap(e.target)) return;
-  // the map drifts a little, so a click acts on the dot the read-out shows when it lands near it
-  const near = (q) => { const pr = q && field.project(q.lat, q.lon); return !!pr && Math.hypot(pr.x - e.clientX, pr.y - e.clientY) < (touch ? 32 : 40); };
+  // the lights drift and lift, so a click acts on the light the read-out shows when it lands near it
+  const near = (q) => {
+    if (!q) return false;
+    const d = (s) => (s ? Math.hypot(s.x - e.clientX, s.y - e.clientY) : Infinity);
+    return Math.min(d(field.restScreen(q.i)), d(field.litScreen(q.i))) < (touch ? 32 : 40);
+  };
   if (hudPick && near(hudPick) && (!touch || lastTap === hudPick)) { checkHudPoint(hudPick); lastTap = null; return; }
   const p = field.pick(e.clientX, e.clientY);
   if (!p) return;
@@ -1333,7 +1377,7 @@ async function boot() {
   for (const el of $$(".hero .rv")) el.classList.add("in");
   runExample("normalize:shiba");
   if (field) {
-    field.onFrame = (dt, now) => { updateCallouts(); updateHud(); updateKey(); refreshLabels(now); placeLabels(); drawLocator(now); };
+    field.onFrame = (dt, now) => { updateCallouts(); rePick(); updateHud(); updateKey(); refreshLabels(now); placeLabels(); drawLocator(now); };
     field.addEventListener("ready", () => {
       cityMunis = CITY_LABELS.map(([pref, name, ja, en]) => ({ m: field.munis.find((x) => x.pref === pref && x.name === name), ja, en })).filter((x) => x.m && x.m.lat != null);
       buildLocator();

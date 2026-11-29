@@ -7,6 +7,14 @@ const LON0 = 137.2, LAT0 = 36.6, KX = Math.cos(36.6 * Math.PI / 180);
 export const geoToWorld = (lat, lon) => [(lon - LON0) * KX, lat - LAT0];
 export const worldToGeo = (x, y) => [y + LAT0, x / KX + LON0];
 
+// The shader's integer hash, so a light's random numbers (and so where it breathes to) are known here too.
+function hashU(x) {
+  x = (x ^ (x >>> 16)) >>> 0; x = Math.imul(x, 0x7feb352d) >>> 0;
+  x = (x ^ (x >>> 15)) >>> 0; x = Math.imul(x, 0x846ca68b) >>> 0;
+  return (x ^ (x >>> 16)) >>> 0;
+}
+const rnd01 = (x) => (hashU(x >>> 0) >>> 8) / 16777216;
+
 export const FORM = { NEBULA: 0, MAP: 1, STREAM: 2, SEA: 3 };
 const HI_W = 2048;
 
@@ -66,6 +74,7 @@ uniform vec3 uMouse;
 uniform vec4 uFocus;
 uniform vec4 uAmb;        // each quiet part of the page has its own life: scan, pings, rain, spores
 uniform vec4 uDrops[6];   // pings on the map, drops on the sea: place, age (s), strength
+uniform vec2 uSel;        // the light the pointer reads (vertex id) and how lit it is
 uniform sampler2D uHi;
 out vec3 vCol;
 
@@ -145,6 +154,7 @@ void main() {
   // the paper: now and then a light lifts off the map like a spore and settles back
   float spore = r.y < 0.3 ? pow(max(0.0, sin(uTime * 0.21 + r.x * 61.0)), 30.0) * onMap * uAmb.w * uMotion : 0.0;
   pos.z += spore * (0.8 + 2.4 * r.z);
+  float sel = uSel.y * (1.0 - step(0.5, abs(id - uSel.x))) * onMap;
 
   vec4 hi = texelFetch(uHi, ivec2(int(aMuni + 0.5), 0), 0) * onMap;
   float hiAmt = max(max(hi.r, hi.g), hi.b);
@@ -171,11 +181,12 @@ void main() {
              * onMap * uMotion * uAmb.x * (1.0 - 0.4 * uHiOn);
   col += scan * vec3(0.40, 1.00, 0.80);
   col += ping * vec3(0.55, 1.00, 0.82) + rain * vec3(0.40, 0.95, 0.80) * 2.0 + spore * vec3(0.45, 1.00, 0.80) * 0.7;
+  col += sel * vec3(0.62, 1.00, 0.86) * 1.7;
   col = mix(col, vec3(dot(col, vec3(0.33)) * 1.6, col.g * 0.25, col.b * 0.2), uAlarm * 0.85);
   col *= uGain * uIntro;
   vCol = col;
   float zf = pow(20.0 / max(clip.w, 0.5), 0.35);          // points grow slowly as the camera comes closer
-  float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2 + scan * 0.8 + ping * 1.4 + rain * 0.9 + spore * 0.6) * zf;
+  float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2 + scan * 0.8 + ping * 1.4 + rain * 0.9 + spore * 0.6 + sel * 2.4) * zf;
   gl_PointSize = clamp(size * uDpr, 1.0, 12.0 * uDpr);
 }`;
 
@@ -213,6 +224,7 @@ export class Field extends EventTarget {
     this.mouse = { x: 0, y: 0, on: false, wx: 0, wy: 0, str: 0 };
     this.scene = null;
     this.amb = [0, 0, 0, 0]; this.drops = []; this.dropAt = 0; this.dropBuf = new Float32Array(24);
+    this.sel = -1; this.selShown = -1; this.selStr = 0;
     this.frameTimes = [];
     this.gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, premultipliedAlpha: false, powerPreference: "high-performance" });
     if (!this.gl) throw new Error("no webgl2");
@@ -237,7 +249,7 @@ export class Field extends EventTarget {
     this.prog = prog;
     this.u = {};
     for (const n of ["uPV", "uOff", "uTime", "uMotion", "uProg", "uStagger", "uCount", "uSize", "uDpr", "uGain", "uHiOn", "uPulse",
-      "uAlarm", "uIntro", "uFrom", "uTo", "uMouse", "uFocus", "uHi", "uAmb", "uDrops"]) this.u[n] = gl.getUniformLocation(prog, n);
+      "uAlarm", "uIntro", "uFrom", "uTo", "uMouse", "uFocus", "uHi", "uAmb", "uDrops", "uSel"]) this.u[n] = gl.getUniformLocation(prog, n);
     this.vao = gl.createVertexArray();
     this.hiTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.hiTex);
@@ -328,6 +340,7 @@ export class Field extends EventTarget {
         const list = this.grid.get((cx + dx) * 100003 + (cy + dy));
         if (!list) continue;
         for (const i of list) {
+          if (i >= this.drawCount) continue;                       // only lights that are drawn
           const ddx = this.geo[2 * i] - wx, ddy = this.geo[2 * i + 1] - wy, d = ddx * ddx + ddy * ddy;
           if (d < bd) { bd = d; best = i; }
         }
@@ -466,13 +479,33 @@ export class Field extends EventTarget {
   setPointer(x, y, on) { this.mouse.x = x; this.mouse.y = y; this.mouse.on = on; }
 
   pick(x, y) {
-    if (!this.ready || this.form.to !== FORM.MAP) return null;
+    if (!this.ready || this.form.to !== FORM.MAP || this.form.prog < 1) return null;   // once the lights have settled
     const w = this.unproject(x, y);
     if (!w) return null;
     const i = this.nearest(w[0], w[1], Math.max(0.03, this.cam.dist * 0.012));
     if (i < 0) return null;
     return { i, lat: this.lat[i], lon: this.lon[i], muni: this.munis[this.muniOf[i]] };
   }
+
+  // where light i lies on the map, and where it is drawn right now: breathing, and lifted by the pointer's lens
+  restScreen(i) { return this.toScreen(this.geo[2 * i], this.geo[2 * i + 1], 0); }
+  litScreen(i) {
+    const mo = this.motion, m = this.mouse, t = this.time * mo;
+    const gx = this.geo[2 * i], gy = this.geo[2 * i + 1];
+    let z = (Math.sin(gx * 1.7 + t * 0.6 + rnd01(i * 3) * 6.28) + Math.sin(gy * 1.3 - t * 0.5 + rnd01(i * 3 + 2) * 6.28)) * 0.035;
+    const dx = gx - m.wx + 1e-5, dy = gy - m.wy + 1e-5, n = Math.hypot(dx, dy);
+    const lens = m.str * (mo ? 1 : 0) * Math.exp(-((gx - m.wx) ** 2 + (gy - m.wy) ** 2) / 0.30);
+    z += lens * 0.75 * mo;
+    return this.toScreen(gx + (dx / n) * lens * 0.10 * mo, gy + (dy / n) * lens * 0.10 * mo, z);
+  }
+  toScreen(x, y, z) {
+    if (!this.PV) return null;
+    const [px, py, , w] = xform(this.PV, x, y, z, 1);
+    if (w <= 0.01) return null;
+    return { x: (px / w + this.cam.offX + 1) / 2 * this.W, y: (1 - (py / w + this.cam.offY)) / 2 * this.H };
+  }
+  // the light the pointer reads glows; -1 lets it go
+  select(i) { this.sel = i; }
 
   muniIndexes(code) {
     const m = this.byCode.get(code);
@@ -584,6 +617,8 @@ export class Field extends EventTarget {
       }
     }
     this.drops = this.drops.filter((d) => this.time - d.t0 < d.life).slice(-6);
+    this.selStr = damp(this.selStr, this.sel >= 0 ? 1 : 0, 9, dt);
+    if (this.sel >= 0) this.selShown = this.sel;
     this.dropBuf.fill(0);
     this.drops.forEach((d, k) => this.dropBuf.set([d.x, d.y, this.time - d.t0, 1], k * 4));
 
@@ -611,6 +646,7 @@ export class Field extends EventTarget {
       gl.uniform3f(u.uMouse, m.wx, m.wy, m.str * (this.motion ? 1 : 0));
       gl.uniform4f(u.uAmb, this.amb[0], this.amb[1], this.amb[2], this.amb[3]);
       gl.uniform4fv(u.uDrops, this.dropBuf);
+      gl.uniform2f(u.uSel, this.selShown, this.selStr);
       const fp = this.focus;
       gl.uniform4f(u.uFocus, fp ? fp[0] : 0, fp ? fp[1] : 0, 0, fp ? 1 : 0);
       gl.uniform1f(u.uPulse, fp ? ((this.time - this.focusT) % 2.6) : 0);
