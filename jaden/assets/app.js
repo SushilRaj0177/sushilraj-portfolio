@@ -34,6 +34,7 @@ function applyLang() {
   document.documentElement.lang = lang;
   document.title = t("meta.title");
   for (const el of $$("[data-i18n]")) el.textContent = t(el.dataset.i18n);
+  refreshDock();
   for (const el of $$("[data-i18n-html]")) el.innerHTML = t(el.dataset.i18nHtml);
   for (const el of $$("[data-i18n-attr]")) {
     for (const pair of el.dataset.i18nAttr.split(";")) {
@@ -58,6 +59,10 @@ function applyLang() {
   updateKeyNow();
 }
 
+// Japanese is split into phrases, not words: kana endings and punctuation stay with the word before them, so a line
+// never breaks inside 分からない or before a 、
+const GLUE = /^[\u3040-\u309F\u3000-\u303F\u30FC\uFF01-\uFF0F\uFF1A-\uFF20]/;
+const phrases = (segs) => segs.reduce((out, x) => { if (out.length && GLUE.test(x)) out[out.length - 1] += x; else out.push(x); return out; }, []);
 function splitWords(el) {
   let i = 0;
   const walk = (node) => {
@@ -65,7 +70,7 @@ function splitWords(el) {
       if (child.nodeType === 3) {
         const parts = lang !== "ja" ? child.textContent.split(/(\s+)/)
           : typeof Intl !== "undefined" && Intl.Segmenter                  // break Japanese only between words
-            ? [...new Intl.Segmenter("ja", { granularity: "word" }).segment(child.textContent)].map((x) => x.segment)
+            ? phrases([...new Intl.Segmenter("ja", { granularity: "word" }).segment(child.textContent)].map((x) => x.segment))
             : [...child.textContent];
         const frag = document.createDocumentFragment();
         for (const p of parts) {
@@ -80,6 +85,15 @@ function splitWords(el) {
     }
   };
   walk(el);
+  // a phrase that runs on past an emphasised word (分からない|とき、) is kept with it on one line
+  if (lang === "ja") for (const w of [...el.querySelectorAll(".w")]) {
+    const prev = w.previousSibling;
+    if (prev && prev.nodeType === 1 && !prev.classList.contains("w") && prev.tagName !== "BR" && GLUE.test(w.textContent)) {
+      const nb = document.createElement("span");
+      nb.className = "nb";
+      prev.replaceWith(nb); nb.append(prev, w);
+    }
+  }
 }
 
 // ------------------------------------------------------------------------------------------------ data
@@ -117,6 +131,7 @@ function activateScene(name, section) {
   if (sceneName === name && section?.id === activeSection) return;
   sceneName = name; activeSection = section?.id;
   for (const a of $$(".nav a")) a.classList.toggle("on", a.dataset.nav === section?.id);
+  refreshDock();
   if (field) {
     field.setScene(SCENES[name]);
     applyMapState(currentState());
@@ -1223,6 +1238,41 @@ addEventListener("pointerdown", (e) => {
   if (e.pointerType === "mouse" && field?.ready && overMap(e.target)) field.touchAt(e.clientX, e.clientY);
 }, { passive: true });
 
+// ------------------------------------------------------------------------------------------------ phone dock
+// On a phone the sections live in a dock at the bottom: where you are, how far down the page, and a tap to jump.
+const dockEl = document.getElementById("dock"), dockNow = document.getElementById("dockNow"), dockMenu = document.getElementById("dockMenu");
+function refreshDock() {
+  if (!dockEl) return;
+  const items = [...document.querySelectorAll(".nav a")];
+  const i = items.findIndex((a) => a.dataset.nav === activeSection);
+  document.getElementById("dockNum").textContent = i >= 0 ? String(i + 1).padStart(2, "0") : "00";
+  document.getElementById("dockName").textContent = i >= 0 ? items[i].textContent : "JADEN";
+  dockMenu.innerHTML = items.map((a, k) => `<a href="${a.getAttribute("href")}"${a.dataset.nav === activeSection ? ' class="on"' : ""}><b>${String(k + 1).padStart(2, "0")}</b>${esc(a.textContent)}</a>`).join("")
+    + `<a href="#top" class="top">↑ ${esc(t("foot.top"))}</a>`;
+}
+if (dockEl) {
+  const setOpen = (on) => { dockMenu.hidden = !on; dockNow.setAttribute("aria-expanded", String(on)); dockEl.classList.toggle("open", on); };
+  dockNow.addEventListener("click", () => setOpen(dockMenu.hidden));
+  dockMenu.addEventListener("click", (e) => { if (e.target.closest("a")) setOpen(false); });
+  document.addEventListener("click", (e) => { if (!dockEl.contains(e.target)) setOpen(false); });
+  const fill = document.getElementById("dockFill");
+  const onScroll = () => {
+    const max = document.documentElement.scrollHeight - innerHeight;
+    fill.style.transform = `scaleX(${max > 0 ? Math.min(1, scrollY / max).toFixed(4) : 0})`;
+    dockEl.classList.toggle("show", scrollY > innerHeight * 0.6);
+  };
+  addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+}
+// the features' swipe line: how far along the index you are
+const featGridEl = document.getElementById("featGrid"), featProg = document.getElementById("featProgress");
+if (featGridEl && featProg) {
+  const onSwipe = () => { const w = featGridEl.scrollWidth; featProg.style.transform = `scaleX(${w ? Math.min(1, (featGridEl.scrollLeft + featGridEl.clientWidth) / w).toFixed(4) : 1})`; };
+  featGridEl.addEventListener("scroll", onSwipe, { passive: true });
+  addEventListener("resize", onSwipe);
+  onSwipe();
+}
+
 // ------------------------------------------------------------------------------------------------ phones
 // On a phone the field answers the hand: touch the dark and a ring of light runs out from the finger; tilt the
 // phone and the lights turn like a hologram held in the hand. (iOS asks for the tilt on the first such touch.)
@@ -1239,7 +1289,7 @@ function phoneField() {
   const listen = () => { if (!listening) { listening = true; addEventListener("deviceorientation", onTilt, { passive: true }); } };
   const needsAsk = typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function";
   listen();                                                     // most phones send the tilt straight away; iOS once asked
-  const busy = "a, button, input, textarea, select, label, summary, pre, .chip, .tabs, .panel, .code-card, .paper-card, .feat-grid";
+  const busy = "a, button, input, textarea, select, label, summary, pre, .chip, .tabs, .panel, .code-card, .paper-card, .feat-grid, .dock";
   addEventListener("touchstart", (e) => {
     bg = !e.target.closest?.(busy);
     const now = performance.now();
