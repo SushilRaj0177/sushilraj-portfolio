@@ -137,7 +137,7 @@ export const STRINGS = {
     "use.title": "Python 3.10+. No dependencies. <em>Works offline.</em>",
     "use.sub": "Everything on this page is in the package: a library, a command line, a JSON API server and an MCP server for AI assistants. The data ships with it.",
     "use.install": "Install", "use.copy": "Copy", "use.copied": "Copied",
-    "use.b1": "MIT licence", "use.b2": "Zero dependencies", "use.b3": "1,122 tests", "use.b4": "Offline",
+    "use.b1": "MIT licence", "use.b2": "Zero dependencies", "use.b3": "1,156 tests", "use.b4": "Offline",
     "tab.py": "Python", "tab.cli": "Command line", "tab.api": "API", "tab.mcp": "AI assistants",
 
     "paper.kicker": "06 — Research",
@@ -326,7 +326,7 @@ export const STRINGS = {
     "use.title": "Python 3.10 以上。依存なし。<em>オフラインで動作。</em>",
     "use.sub": "このページの機能はすべてパッケージに入っています。ライブラリ、コマンドライン、JSON API サーバー、AI アシスタント向けの MCP サーバー。データも同梱です。",
     "use.install": "インストール", "use.copy": "コピー", "use.copied": "コピーしました",
-    "use.b1": "MIT ライセンス", "use.b2": "依存パッケージなし", "use.b3": "テスト 1,122 件", "use.b4": "オフライン",
+    "use.b1": "MIT ライセンス", "use.b2": "依存パッケージなし", "use.b3": "テスト 1,156 件", "use.b4": "オフライン",
     "tab.py": "Python", "tab.cli": "コマンドライン", "tab.api": "API", "tab.mcp": "AI アシスタント",
 
     "paper.kicker": "06 — 研究",

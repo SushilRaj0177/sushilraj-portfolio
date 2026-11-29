@@ -1,7 +1,7 @@
 // sushilraj.dev/jaden — the page around the engine.
-import { STRINGS, format } from "./i18n.js?v=2";
-import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=2";
-import { Engine } from "./engine.js?v=2";
+import { STRINGS, format } from "./i18n.js?v=c3";
+import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c3";
+import { Engine } from "./engine.js?v=c3";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
