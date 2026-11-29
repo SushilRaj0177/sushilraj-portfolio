@@ -731,3 +731,12 @@ html, body { max-width: 100%; }
 }
 @keyframes glint { 0%, 50% { background-position: -160% 0, 0 0; } 100% { background-position: 260% 0, 0 0; } }
 @media (prefers-reduced-motion: reduce) { .wordmark { animation: none; } }
+
+/* the map's read-out: a stem of light from where the town lies on the map up to its light, lifted by the lens */
+.hud-stem {
+  position: absolute; left: 0; top: 0; width: 0; height: 1px; transform-origin: 0 50%; opacity: 0; transition: opacity .25s;
+  height: 1.5px; background: linear-gradient(90deg, rgba(116, 240, 194, .45), rgba(160, 255, 220, .95)); box-shadow: 0 0 8px rgba(47, 211, 154, .75);
+  will-change: transform, width;
+}
+.hud-stem.on { opacity: 1; }
+.hud-stem::before { content: ""; position: absolute; left: -2.5px; top: -2px; width: 5px; height: 5px; border-radius: 50%; background: var(--jade-300); box-shadow: 0 0 8px var(--jade-400); }

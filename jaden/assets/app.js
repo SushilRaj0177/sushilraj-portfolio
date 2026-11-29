@@ -1,6 +1,6 @@
 // sushilraj.dev/jaden — the page around the engine.
 import { STRINGS, format } from "./i18n.js";
-import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c4";
+import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c5";
 import { Engine } from "./engine.js";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -734,18 +734,29 @@ qInput.addEventListener("blur", () => setTimeout(hideSuggest, 120));
 
 // ------------------------------------------------------------------------------------------------ map hover read-out
 const hudPin = $("#hudPin"), hudLabel = $("#hudLabel");
-let hudPick = null, hudSeq = 0, pickPending = null, lastTap = null;
+let hudPick = null, hudSeq = 0, lookT = 0, lastTap = null, pointer = null, hovering = false;
+const hudStem = $("#hudStem");
 const overMap = (target) => target === document.body || target === document.documentElement || target === canvas || target.matches?.("main, section[data-scene], footer, .hero-window, .map-window, .console-grid, .how-grid");
+const mapScene = () => sceneName === "hero" || sceneName === "console";
 
-function hideHud() { hudPick = null; hudPin.classList.remove("on"); }
+function hideHud() {
+  if (!hudPick) return;
+  hudPick = null; clearTimeout(lookT);
+  hudPin.classList.remove("on"); hudStem.classList.remove("on");
+  field?.select(-1);
+}
 function showHud(p) {
   hudPick = p;
   const m = p.muni;
   $("#hudName").textContent = m ? (lang === "en" && m.romaji ? `${m.romaji}` : `${m.pref}${m.name}`) : "";
   $("#hudSub").textContent = `${p.lat.toFixed(4)}°N ${p.lon.toFixed(4)}°E · ${m?.code || ""}`;
   $("#hudAct").textContent = engine.state === "ready" ? t(touch ? "hud.tap" : "hud.click") : t("hud.loading");
-  hudPin.classList.add("on");
-  if (engine.state === "ready") lookUpHud(p);
+  hudPin.classList.add("on"); hudStem.classList.add("on");
+  field.select(p.i);
+  updateHud();
+  // the town is named once the pointer settles on it, not for every light it passes over
+  clearTimeout(lookT);
+  if (engine.state === "ready") lookT = setTimeout(() => lookUpHud(p), 140);
 }
 async function lookUpHud(p) {
   const seq = ++hudSeq;
@@ -763,11 +774,48 @@ async function lookUpHud(p) {
 }
 function updateHud() {
   if (!hudPick || !field) return;
-  const pr = field.project(hudPick.lat, hudPick.lon);
-  if (!pr) return hideHud();
-  hudPin.style.transform = `translate3d(${pr.x.toFixed(1)}px, ${pr.y.toFixed(1)}px, 0)`;
-  hudLabel.classList.toggle("flip-x", pr.x > innerWidth - 330);
-  hudLabel.classList.toggle("flip-y", pr.y > innerHeight - 140);
+  const rest = field.restScreen(hudPick.i), lit = field.litScreen(hudPick.i);
+  if (!rest || !lit) return hideHud();
+  // the ring rides the light as the lens lifts it; a stem of light ties it to where the town lies on the map
+  hudPin.style.transform = `translate3d(${lit.x.toFixed(1)}px, ${lit.y.toFixed(1)}px, 0)`;
+  const dx = lit.x - rest.x, dy = lit.y - rest.y, len = Math.hypot(dx, dy);
+  hudStem.style.width = `${Math.max(0, len - 15).toFixed(1)}px`;
+  hudStem.style.transform = `translate3d(${rest.x.toFixed(1)}px, ${rest.y.toFixed(1)}px, 0) rotate(${Math.atan2(dy, dx).toFixed(4)}rad)`;
+  placeHudLabel(lit);
+}
+// The read-out sits beside its light, on the side where it fits and clears the answer's labels and the bar.
+const calloutsEl = document.getElementById("callouts");
+function placeHudLabel(s) {
+  const w = hudLabel.offsetWidth, h = hudLabel.offsetHeight;
+  const taken = [...calloutsEl.querySelectorAll(".tag, .callout-count")].map((el) => el.getBoundingClientRect()).filter((r) => r.width);
+  let best = null;
+  for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const x0 = sx > 0 ? s.x + 22 : s.x - 22 - w, y0 = sy > 0 ? s.y + 18 : s.y - 18 - h;
+    const out = x0 < 8 || x0 + w > innerWidth - 8 || y0 < 72 || y0 + h > innerHeight - 8;
+    const clash = taken.some((r) => x0 < r.right + 6 && x0 + w > r.left - 6 && y0 < r.bottom + 6 && y0 + h > r.top - 6);
+    const cost = (out ? 2 : 0) + (clash ? 1 : 0);
+    if (!best || cost < best.cost) best = { sx, sy, cost };
+    if (!cost) break;
+  }
+  hudLabel.classList.toggle("flip-x", best.sx < 0);
+  hudLabel.classList.toggle("flip-y", best.sy < 0);
+}
+// What lies under the pointer is read again every frame: the map breathes, the camera flies, the lights settle.
+// A light is kept while it still lies close under the pointer, so the read-out does not flicker between neighbours.
+function rePick() {
+  if (!hovering || !pointer || touch || !field?.ready) return;
+  if (!mapScene()) return hideHud();
+  const p = field.pick(pointer.x, pointer.y);
+  if (p && hudPick && p.i === hudPick.i) return;
+  if (hudPick) {
+    const r = field.restScreen(hudPick.i);
+    if (r && Math.hypot(r.x - pointer.x, r.y - pointer.y) < 16) return;
+  }
+  if (p) showHud(p); else hideHud();
+}
+async function checkWhenNamed(p) {
+  if (!p.address && engine.state === "ready") { clearTimeout(lookT); await lookUpHud(p); }
+  if (p.address) checkHudAddress(p);
 }
 function checkHudAddress(p) {
   if (!p.address) return;
@@ -778,35 +826,35 @@ function checkHudAddress(p) {
   if (sceneName !== "console") $("#try").scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
 }
 
+function trackPointer(target) {
+  const on = !!target && overMap(target);
+  field.setPointer(pointer.x, pointer.y, on);
+  hovering = mapScene() && on;
+  if (!hovering) hideHud();
+}
 addEventListener("pointermove", (e) => {
   if (!field || !field.ready || e.pointerType === "touch") return;
-  const mapScene = sceneName === "hero" || sceneName === "console";
-  const on = overMap(e.target);
-  field.setPointer(e.clientX, e.clientY, on);
-  if (!mapScene || !on) { if (hudPick) hideHud(); return; }
-  if (pickPending) { pickPending = [e.clientX, e.clientY]; return; }
-  pickPending = [e.clientX, e.clientY];
-  requestAnimationFrame(() => {
-    const [x, y] = pickPending; pickPending = null;
-    const p = field.pick(x, y);
-    if (!p) return hideHud();
-    if (hudPick && hudPick.i === p.i) return;
-    showHud(p);
-  });
+  pointer = { x: e.clientX, y: e.clientY };
+  trackPointer(e.target);
 }, { passive: true });
-document.documentElement.addEventListener("mouseleave", () => { field?.setPointer(0, 0, false); hideHud(); });
+// scrolling moves the page under a resting pointer without any pointer event
+addEventListener("scroll", () => {
+  if (!pointer || touch || !field?.ready) return;
+  trackPointer(document.elementFromPoint(pointer.x, pointer.y));
+}, { passive: true });
+document.documentElement.addEventListener("mouseleave", () => { field?.setPointer(0, 0, false); pointer = null; hovering = false; hideHud(); });
 addEventListener("click", (e) => {
-  if (!field || !field.ready || !(sceneName === "hero" || sceneName === "console") || !overMap(e.target)) return;
-  const p = field.pick(e.clientX, e.clientY);
-  if (!p) return;
+  if (!field || !field.ready || !mapScene() || !overMap(e.target)) return;
   if (touch) {
-    if (lastTap && lastTap.i === p.i && hudPick) { checkHudAddress(hudPick); lastTap = null; return; }
+    const p = field.pick(e.clientX, e.clientY);
+    if (!p) return hideHud();
+    if (lastTap && lastTap.i === p.i && hudPick) { lastTap = null; checkWhenNamed(hudPick); return; }
     lastTap = p; showHud(p);
     field.setPointer(e.clientX, e.clientY, true);
     setTimeout(() => field.setPointer(0, 0, false), 900);
     return;
   }
-  if (hudPick && hudPick.i === p.i) checkHudAddress(hudPick);
+  if (hudPick) checkWhenNamed(hudPick);                       // a mouse checks the light its ring is on
 });
 
 // ------------------------------------------------------------------------------------------------ how it works
@@ -967,7 +1015,7 @@ async function boot() {
   runExample("normalize:shiba");
   if (sceneName === "console") applyMapState(consoleState);
   if (field) {
-    field.onFrame = () => { updateCallouts(); updateHud(); };
+    field.onFrame = () => { updateCallouts(); rePick(); updateHud(); };
     field.addEventListener("ready", () => {
       field.beginIntro();
       if (sceneName === "hero") applyMapState(heroState); else if (sceneName === "console") applyMapState(consoleState);
