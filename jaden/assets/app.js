@@ -1,6 +1,6 @@
 // sushilraj.dev/jaden — the page around the engine.
 import { STRINGS, format } from "./i18n.js";
-import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c2";
+import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c4";
 import { Engine } from "./engine.js";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -85,11 +85,15 @@ catch { document.documentElement.classList.add("no-webgl"); drawStatic(canvas, "
 const yawFor = (aspect) => (aspect > 1.15 ? 0.5 : aspect < 0.8 ? -0.38 : 0.12);
 let heroState = null, consoleState = null, sceneName = "hero";
 const SCENES = {
-  hero: { form: FORM.MAP, window: $(".hero-window"), pitch: 0.6, yaw: yawFor, fit: () => heroState?.fit || "japan", gain: 1 },
+  hero: { form: FORM.MAP, window: $(".hero-window"), pitch: 0.6, yaw: yawFor, fit: () => heroState?.fit || "japan", gain: 1, amb: "scan" },
   console: { form: FORM.MAP, window: $(".map-window"), pitch: 0.5, yaw: 0, fit: () => consoleState?.fit || "japan", gain: 1, minDist: 0.9 },
   stream: { form: FORM.STREAM, window: null, pitch: 0.32, yaw: 0, dist: 30, fit: { cx: 0, cy: 0 }, gain: 1.05 },
-  sea: { form: FORM.SEA, window: null, pitch: 1.18, yaw: 0, dist: 15.5, fit: { cx: 0, cy: -9 }, gain: 0.85 },
+  sea: { form: FORM.SEA, window: null, pitch: 1.18, yaw: 0, dist: 15.5, fit: { cx: 0, cy: -9 }, gain: 1.0, amb: "rain" },
   quiet: { form: FORM.MAP, window: null, pitch: 0, yaw: 0, fit: "japan", gain: 0.5, margin: 1.02 },
+  // the quiet parts each have their own life
+  feat: { form: FORM.MAP, window: null, pitch: 0, yaw: 0, fit: "japan", gain: 0.55, margin: 1.02, amb: "pings" },
+  use: { form: FORM.MAP, window: null, pitch: 0.75, yaw: () => performance.now() * 0.00004, fit: "japan", gain: 0.6, margin: 1.06 },
+  paper: { form: FORM.MAP, window: null, pitch: 0.6, yaw: 0.35, fit: "japan", gain: 0.6, margin: 1.04, amb: "spores" },
 };
 
 function activateScene(name, section) {
