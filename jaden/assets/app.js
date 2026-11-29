@@ -899,12 +899,15 @@ const cursorEl = $("#cursor");
 if (cursorEl && matchMedia("(hover: hover) and (pointer: fine)").matches) {
   document.documentElement.classList.add("has-cursor");
   const dot = $(".cursor-dot", cursorEl), ring = $(".cursor-ring", cursorEl);
-  let tx = -100, ty = -100, rx = -100, ry = -100, shown = false, raf = 0;
-  const follow = () => {
-    rx += (tx - rx) * (reduced ? 1 : 0.24); ry += (ty - ry) * (reduced ? 1 : 0.24);
+  let tx = -100, ty = -100, rx = -100, ry = -100, shown = false, raf = 0, last = 0;
+  const follow = (now) => {
+    // eased by time, not by frame, so the ring keeps up however slowly the page draws
+    const dt = Math.min(0.1, last ? (now - last) / 1000 : 0.016); last = now;
+    const k = reduced ? 1 : 1 - Math.exp(-dt * 16);
+    rx += (tx - rx) * k; ry += (ty - ry) * k;
     dot.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
     ring.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0)`;
-    raf = Math.abs(tx - rx) + Math.abs(ty - ry) > 0.4 ? requestAnimationFrame(follow) : 0;
+    raf = Math.abs(tx - rx) + Math.abs(ty - ry) > 0.4 ? requestAnimationFrame(follow) : (last = 0);
   };
   addEventListener("pointermove", (e) => {
     if (e.pointerType !== "mouse") return;
