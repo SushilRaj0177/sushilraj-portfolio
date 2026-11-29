@@ -64,6 +64,8 @@ uniform float uTime, uMotion, uProg, uStagger, uCount, uSize, uDpr, uGain, uHiOn
 uniform int uFrom, uTo;
 uniform vec3 uMouse;
 uniform vec4 uFocus;
+uniform vec4 uAmb;        // each quiet part of the page has its own life: scan, pings, rain, spores
+uniform vec4 uDrops[6];   // pings on the map, drops on the sea: place, age (s), strength
 uniform sampler2D uHi;
 out vec3 vCol;
 
@@ -125,6 +127,25 @@ void main() {
   pos.z += (lens * 0.75 + ripple) * uMotion;
   pos.xy += normalize(dm + 1e-5) * lens * 0.10 * uMotion;
 
+  float onSea = (uTo == 3 ? p : 0.0) + (uFrom == 3 ? 1.0 - p : 0.0);
+  float ping = 0.0, rain = 0.0;
+  for (int k = 0; k < 6; k++) {
+    vec4 D = uDrops[k];
+    if (D.w <= 0.0) continue;
+    float dd = length(pos.xy - D.xy);
+    // the features: a town lights up with a small ring, as if somewhere an address had just been checked
+    float life = clamp(1.0 - D.z / 2.6, 0.0, 1.0);
+    ping += D.w * life * (exp(-pow((dd - D.z * 0.45) / 0.09, 2.0)) * 0.7 + exp(-dd * dd / 0.012) * life * 1.8);
+    // the evidence: rain on the sea of towns, each drop a ring that spreads and fades
+    rain += D.w * (exp(-pow((dd - D.z * 1.7) / 0.32, 2.0)) * exp(-D.z * 0.6) + exp(-dd * dd / 0.25) * exp(-D.z * 5.0) * 1.5);
+  }
+  ping *= onMap * uAmb.y;
+  rain *= onSea * uAmb.z;
+  pos.z += rain * 0.4 * uMotion;
+  // the paper: now and then a light lifts off the map like a spore and settles back
+  float spore = r.y < 0.3 ? pow(max(0.0, sin(uTime * 0.21 + r.x * 61.0)), 30.0) * onMap * uAmb.w * uMotion : 0.0;
+  pos.z += spore * (0.8 + 2.4 * r.z);
+
   vec4 hi = texelFetch(uHi, ivec2(int(aMuni + 0.5), 0), 0) * onMap;
   float hiAmt = max(max(hi.r, hi.g), hi.b);
   float fd = length(pos.xy - uFocus.xy);
@@ -147,13 +168,14 @@ void main() {
   float sp = mod(uTime, 13.0) / 7.5;
   float sdx = aGeo.x - mix(-8.0, 7.6, sp);
   float scan = (exp(-sdx * sdx / 0.03) * step(sp, 1.0) * 0.9 + step(sdx, 0.0) * exp(sdx * 0.9) * (1.0 - smoothstep(1.0, 1.3, sp)) * 0.16)
-             * onMap * uMotion * (1.0 - 0.4 * uHiOn);
+             * onMap * uMotion * uAmb.x * (1.0 - 0.4 * uHiOn);
   col += scan * vec3(0.40, 1.00, 0.80);
+  col += ping * vec3(0.55, 1.00, 0.82) + rain * vec3(0.40, 0.95, 0.80) * 2.0 + spore * vec3(0.45, 1.00, 0.80) * 0.7;
   col = mix(col, vec3(dot(col, vec3(0.33)) * 1.6, col.g * 0.25, col.b * 0.2), uAlarm * 0.85);
   col *= uGain * uIntro;
   vCol = col;
   float zf = pow(20.0 / max(clip.w, 0.5), 0.35);          // points grow slowly as the camera comes closer
-  float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2 + scan * 0.8) * zf;
+  float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2 + scan * 0.8 + ping * 1.4 + rain * 0.9 + spore * 0.6) * zf;
   gl_PointSize = clamp(size * uDpr, 1.0, 12.0 * uDpr);
 }`;
 
@@ -190,6 +212,7 @@ export class Field extends EventTarget {
     this.alarm = 0;
     this.mouse = { x: 0, y: 0, on: false, wx: 0, wy: 0, str: 0 };
     this.scene = null;
+    this.amb = [0, 0, 0, 0]; this.drops = []; this.dropAt = 0; this.dropBuf = new Float32Array(24);
     this.frameTimes = [];
     this.gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, premultipliedAlpha: false, powerPreference: "high-performance" });
     if (!this.gl) throw new Error("no webgl2");
@@ -214,7 +237,7 @@ export class Field extends EventTarget {
     this.prog = prog;
     this.u = {};
     for (const n of ["uPV", "uOff", "uTime", "uMotion", "uProg", "uStagger", "uCount", "uSize", "uDpr", "uGain", "uHiOn", "uPulse",
-      "uAlarm", "uIntro", "uFrom", "uTo", "uMouse", "uFocus", "uHi"]) this.u[n] = gl.getUniformLocation(prog, n);
+      "uAlarm", "uIntro", "uFrom", "uTo", "uMouse", "uFocus", "uHi", "uAmb", "uDrops"]) this.u[n] = gl.getUniformLocation(prog, n);
     this.vao = gl.createVertexArray();
     this.hiTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.hiTex);
@@ -545,6 +568,25 @@ export class Field extends EventTarget {
     }
     m.str = damp(m.str, m.on ? 1 : 0, 5, dt);
 
+    // each quiet part of the page has its own life: a scan over the hero's map, towns lighting up behind the
+    // features, rain on the evidence's sea, spores lifting off the map behind the paper
+    const want = this.scene?.amb, kinds = ["scan", "pings", "rain", "spores"];
+    for (let k = 0; k < 4; k++) this.amb[k] = damp(this.amb[k], want === kinds[k] ? 1 : 0, 1.6, dt);
+    if (this.ready && this.motion && f.prog >= (want === "rain" ? 0.5 : 1) && this.time > this.dropAt &&
+        ((want === "pings" && f.to === FORM.MAP) || (want === "rain" && f.to === FORM.SEA))) {
+      if (want === "pings") {
+        const i = Math.floor(Math.random() * (this.drawCount || this.count));
+        this.drops.push({ x: this.geo[2 * i], y: this.geo[2 * i + 1], t0: this.time, life: 2.6 });
+        this.dropAt = this.time + 0.6 + Math.random() * 1.3;
+      } else {
+        this.drops.push({ x: (Math.random() - 0.5) * 30, y: -15 + Math.random() * 14, t0: this.time, life: 4.5 });
+        this.dropAt = this.time + 0.35 + Math.random() * 1.0;
+      }
+    }
+    this.drops = this.drops.filter((d) => this.time - d.t0 < d.life).slice(-6);
+    this.dropBuf.fill(0);
+    this.drops.forEach((d, k) => this.dropBuf.set([d.x, d.y, this.time - d.t0, 1], k * 4));
+
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0.008, 0.031, 0.027, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -567,6 +609,8 @@ export class Field extends EventTarget {
       gl.uniform1f(u.uIntro, this.intro);
       gl.uniform1i(u.uFrom, f.from); gl.uniform1i(u.uTo, f.to);
       gl.uniform3f(u.uMouse, m.wx, m.wy, m.str * (this.motion ? 1 : 0));
+      gl.uniform4f(u.uAmb, this.amb[0], this.amb[1], this.amb[2], this.amb[3]);
+      gl.uniform4fv(u.uDrops, this.dropBuf);
       const fp = this.focus;
       gl.uniform4f(u.uFocus, fp ? fp[0] : 0, fp ? fp[1] : 0, 0, fp ? 1 : 0);
       gl.uniform1f(u.uPulse, fp ? ((this.time - this.focusT) % 2.6) : 0);

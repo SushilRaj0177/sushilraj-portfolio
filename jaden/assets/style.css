@@ -664,12 +664,12 @@ html, body { max-width: 100%; }
 .callout.left .tag { left: auto; right: -2px; transform: translateX(12px); }
 
 /* =============================================================================================================
-   Instrument geometry. The same void, light and type: rounded cards and pills give way to sharp panels marked
-   only at their corners, square controls, a numbered schematic for the features, labels a size easier to read.
+   A vocabulary per kind of thing, never one style for all. Readouts of the map are lit at their corners; the
+   console, the code and the paper keep their soft glass; the stage, the numbers and the chart float free over the
+   lights with room around them; the features are an index on hairlines. Controls keep their rounded forms.
    ============================================================================================================= */
 :root {
-  --tk: rgba(116, 240, 194, .5);
-  --ghost: rgba(150, 255, 214, .05);
+  --tk: rgba(116, 240, 194, .55);
   --corners:
     linear-gradient(var(--tk), var(--tk)) left top / 14px 1px no-repeat, linear-gradient(var(--tk), var(--tk)) left top / 1px 14px no-repeat,
     linear-gradient(var(--tk), var(--tk)) right top / 14px 1px no-repeat, linear-gradient(var(--tk), var(--tk)) right top / 1px 14px no-repeat,
@@ -677,28 +677,31 @@ html, body { max-width: 100%; }
     linear-gradient(var(--tk), var(--tk)) right bottom / 14px 1px no-repeat, linear-gradient(var(--tk), var(--tk)) right bottom / 1px 14px no-repeat;
 }
 
-/* square: everything that was rounded or pill-shaped */
-:focus-visible, .hud-label, .callout .tag, .callout-count, .engine, .pill-btn, .engine-pop, .btn, .glass, .pill, .ticker,
-.ticker-bar, .tabs, .tab, .input, .textarea, .go, .switch input, .switch input::after, .chip, .suggest, .suggest li, .result,
-.part, .facts-grid, .cand, .small-btn, details.json pre, .bars .bar-track, .bars .bar-fill, .marked, .marked mark, .seg span,
-.decide .case, .stat, .chart-wrap, .chart-wrap .honest, .feat, .feat code, .copy-line, .copy, .code-card pre, .paper-card,
-.paper-facts { border-radius: 0; }
+/* readouts of the map: the hero's example and the hover label, lit at the corners like an instrument */
+.ticker, .hud-label { border-radius: 0; border-color: rgba(150, 255, 214, .05); }
+.ticker { background: var(--corners), rgba(2, 12, 9, .58); }
+.hud-label { background: var(--corners), rgba(2, 10, 8, .82); }
+.ticker-bar { border-radius: 0; }
 
-/* panels: a ghost of an outline, lit at the corners */
-.glass { border-color: var(--ghost); background: var(--corners), var(--glass); }
-.ticker { border-color: var(--ghost); background: var(--corners), rgba(2, 12, 9, .58); }
-.engine-pop { border-color: var(--ghost); background: var(--corners), var(--glass-2); }
-.hud-label { border-color: var(--ghost); background: var(--corners), rgba(2, 10, 8, .82); }
+/* floating over the lights: the stage, the numbers and the chart have no card, only room and a dark halo */
+.stage.glass, .stat.glass, .chart-wrap.glass {
+  background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.stage, .stats, .chart-wrap, .feat { text-shadow: 0 0 16px rgba(1, 7, 5, .95), 0 0 3px rgba(1, 7, 5, .9); }
+.stage.glass { padding: 4px 0 0; }
+.stats { gap: 44px clamp(30px, 4vw, 64px); margin-top: 64px; }
+.stat.glass { padding: 0; }
+.chart-wrap.glass { padding: 0; gap: 56px; margin-top: 88px; }
 
-/* how it works: the parts read as a parsed line, not boxes inside a box */
+/* how it works: the parts of an address read as a parsed line, not boxes inside a box */
 .seg { gap: 8px 16px; }
-.seg span { padding: 4px 1px 9px; background: none; box-shadow: inset 0 -1px 0 var(--c, var(--line-2)); }
-.decide .case { padding: 12px 0 12px 18px; background: none; box-shadow: inset 1px 0 0 var(--line-2); }
+.seg span { border-radius: 0; padding: 4px 1px 9px; background: none; box-shadow: inset 0 -1px 0 var(--c, var(--line-2)); }
+.decide .case { border-radius: 0; padding: 12px 0 12px 18px; background: none; box-shadow: inset 1px 0 0 var(--line-2); }
 
-/* features: a numbered schematic instead of a grid of icon cards */
+/* features: a numbered index on hairlines instead of a grid of icon cards */
 .feat-grid { gap: 0 32px; counter-reset: feat; }
 .feat.glass {
-  padding: 24px 0 32px; border: 0; counter-increment: feat; backdrop-filter: none; -webkit-backdrop-filter: none;
+  padding: 24px 0 32px; border: 0; border-radius: 0; counter-increment: feat; backdrop-filter: none; -webkit-backdrop-filter: none;
   box-shadow: inset 0 1px 0 var(--line); background: linear-gradient(var(--jade-300), var(--jade-300)) left top / 26px 1px no-repeat;
 }
 .feat.glass:hover { transform: none; box-shadow: inset 0 1px 0 rgba(116, 240, 194, .32); }
@@ -706,7 +709,7 @@ html, body { max-width: 100%; }
 .feat::after { content: counter(feat, decimal-leading-zero); position: absolute; top: 25px; right: 0; font: 500 12px var(--font-mono); letter-spacing: .14em; color: var(--fg-3); transition: color .3s; }
 .feat:hover::after { color: var(--jade-300); }
 .feat h3 { margin-top: 0; padding-right: 44px; }
-.feat code { padding: 10px 0 0; background: none; box-shadow: inset 0 1px 0 var(--line); }
+.feat code { padding: 10px 0 0; border-radius: 0; background: none; box-shadow: inset 0 1px 0 var(--line); }
 
 /* labels and small copy, a size easier to read */
 .ticker-tag, .part small, .facts-grid dt, .cand small, .bars .thresh span, .seg span small, .chart .zone-t { font-size: 11px; }
@@ -729,9 +732,6 @@ html, body { max-width: 100%; }
 }
 @keyframes glint { 0%, 50% { background-position: -160% 0, 0 0; } 100% { background-position: 260% 0, 0 0; } }
 @media (prefers-reduced-motion: reduce) { .wordmark { animation: none; } }
-/* the features float over the lights: a dark halo keeps every line legible without a box behind it */
-.feat h3, .feat p, .feat code { text-shadow: 0 0 14px rgba(1, 7, 5, .95), 0 0 3px rgba(1, 7, 5, .9); }
-
 /* ---------------------------------------------------------------- map key, locator and place names */
 .callout .tag, .callout-count { translate: var(--shift, 0px) 0; }
 .map-key {
@@ -791,10 +791,10 @@ html[lang="ja"] .seemap { font-family: var(--font-jp); }
   .how-visual { order: -1; position: sticky; top: calc(var(--bar-h) + 8px); align-self: start; height: auto; z-index: 3; }
   .how-step { min-height: 46vh; }
   .stage-body { min-height: 230px; }
-  .stage { background: rgba(3, 14, 11, .9); }
+  .how-visual .stage.glass { padding: 16px 18px; background: var(--corners), rgba(3, 14, 11, .96); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }   /* text scrolls under it here */
 }
 @media (max-width: 720px) {
-  .stage { padding: 14px 16px; }
+  .how-visual .stage.glass { padding: 14px 16px; }
   .stage-body { min-height: 254px; margin-top: 14px; }
   .raw { font-size: 16px; } .clean { font-size: 20px; }
   .seg span { font-size: 17px; padding: 7px 10px; }
@@ -808,6 +808,6 @@ html[lang="ja"] .seemap { font-family: var(--font-jp); }
   .decide .case { padding: 10px 12px; } .decide .case b { font-size: 16px; }
 }
 
-/* the map key in the same instrument geometry as the other panels */
-.map-key { border-radius: 0; border-color: var(--ghost); background: var(--corners), rgba(2, 10, 8, .88); }
+/* the map key is a readout of the map, lit at its corners like the hover label */
+.map-key { border-radius: 0; border-color: rgba(150, 255, 214, .05); background: var(--corners), rgba(2, 10, 8, .88); }
 .map-key .locator { border-radius: 0; }
