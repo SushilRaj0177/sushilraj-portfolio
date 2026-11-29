@@ -67,7 +67,11 @@ uniform vec4 uFocus;
 uniform sampler2D uHi;
 out vec3 vCol;
 
-float h1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+// Each light's random numbers come from an integer hash of its index, the same on every GPU. (fract(sin(n)) loses
+// its precision on real GPUs for indexes this large: thousands of lights then share the same numbers and travel
+// together on the river as one visible thread.)
+uint hashU(uint x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; }
+float rnd(uint x) { return float(hashU(x) >> 8) * (1.0 / 16777216.0); }
 
 vec3 formation(int f, vec2 g, float cell, vec3 r, float t) {
   if (f == 1) return vec3(g, 0.0);
@@ -99,7 +103,8 @@ void main() {
   float id = float(gl_VertexID);
   // a fixed permutation spreads any prefix of the points evenly over the sea's grid
   float cell = float((gl_VertexID * 7919) % int(uCount));
-  vec3 r = vec3(h1(id + 0.5), h1(id + 17.13), h1(id + 31.71));
+  uint uid = uint(gl_VertexID) * 3u;
+  vec3 r = vec3(rnd(uid), rnd(uid + 1u), rnd(uid + 2u));
   float t = uTime * uMotion;
   vec3 a = formation(uFrom, aGeo, cell, r, t);
   vec3 b = formation(uTo, aGeo, cell, r, t);
@@ -138,11 +143,17 @@ void main() {
   col += hi.b * vec3(1.00, 0.30, 0.22) * 1.45;
   col += (ring * 1.2 + near * 1.1) * vec3(0.75, 1.0, 0.88);
   col += lens * vec3(0.35, 0.95, 0.70) * 0.9;
+  // now and then a scan crosses the country from west to east and leaves a fading wake
+  float sp = mod(uTime, 13.0) / 7.5;
+  float sdx = aGeo.x - mix(-8.0, 7.6, sp);
+  float scan = (exp(-sdx * sdx / 0.03) * step(sp, 1.0) * 0.9 + step(sdx, 0.0) * exp(sdx * 0.9) * (1.0 - smoothstep(1.0, 1.3, sp)) * 0.16)
+             * onMap * uMotion * (1.0 - 0.4 * uHiOn);
+  col += scan * vec3(0.40, 1.00, 0.80);
   col = mix(col, vec3(dot(col, vec3(0.33)) * 1.6, col.g * 0.25, col.b * 0.2), uAlarm * 0.85);
   col *= uGain * uIntro;
   vCol = col;
   float zf = pow(20.0 / max(clip.w, 0.5), 0.55);          // points grow slowly as the camera comes closer
-  float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2) * zf;
+  float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2 + scan * 0.8) * zf;
   gl_PointSize = clamp(size * uDpr, 1.0, 12.0 * uDpr);
 }`;
 

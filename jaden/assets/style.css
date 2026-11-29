@@ -661,3 +661,72 @@ html[lang="ja"] .jp-sub { display: none; }
 html, body { max-width: 100%; }
 
 .callout.left .tag { left: auto; right: -2px; transform: translateX(12px); }
+
+/* =============================================================================================================
+   Instrument geometry. The same void, light and type: rounded cards and pills give way to sharp panels marked
+   only at their corners, square controls, a numbered schematic for the features, labels a size easier to read.
+   ============================================================================================================= */
+:root {
+  --tk: rgba(116, 240, 194, .5);
+  --ghost: rgba(150, 255, 214, .05);
+  --corners:
+    linear-gradient(var(--tk), var(--tk)) left top / 14px 1px no-repeat, linear-gradient(var(--tk), var(--tk)) left top / 1px 14px no-repeat,
+    linear-gradient(var(--tk), var(--tk)) right top / 14px 1px no-repeat, linear-gradient(var(--tk), var(--tk)) right top / 1px 14px no-repeat,
+    linear-gradient(var(--tk), var(--tk)) left bottom / 14px 1px no-repeat, linear-gradient(var(--tk), var(--tk)) left bottom / 1px 14px no-repeat,
+    linear-gradient(var(--tk), var(--tk)) right bottom / 14px 1px no-repeat, linear-gradient(var(--tk), var(--tk)) right bottom / 1px 14px no-repeat;
+}
+
+/* square: everything that was rounded or pill-shaped */
+:focus-visible, .hud-label, .callout .tag, .callout-count, .engine, .pill-btn, .engine-pop, .btn, .glass, .pill, .ticker,
+.ticker-bar, .tabs, .tab, .input, .textarea, .go, .switch input, .switch input::after, .chip, .suggest, .suggest li, .result,
+.part, .facts-grid, .cand, .small-btn, details.json pre, .bars .bar-track, .bars .bar-fill, .marked, .marked mark, .seg span,
+.decide .case, .stat, .chart-wrap, .chart-wrap .honest, .feat, .feat code, .copy-line, .copy, .code-card pre, .paper-card,
+.paper-facts { border-radius: 0; }
+
+/* panels: a ghost of an outline, lit at the corners */
+.glass { border-color: var(--ghost); background: var(--corners), var(--glass); }
+.ticker { border-color: var(--ghost); background: var(--corners), rgba(2, 12, 9, .58); }
+.engine-pop { border-color: var(--ghost); background: var(--corners), var(--glass-2); }
+.hud-label { border-color: var(--ghost); background: var(--corners), rgba(2, 10, 8, .82); }
+
+/* how it works: the parts read as a parsed line, not boxes inside a box */
+.seg { gap: 8px 16px; }
+.seg span { padding: 4px 1px 9px; background: none; box-shadow: inset 0 -1px 0 var(--c, var(--line-2)); }
+.decide .case { padding: 12px 0 12px 18px; background: none; box-shadow: inset 1px 0 0 var(--line-2); }
+
+/* features: a numbered schematic instead of a grid of icon cards */
+.feat-grid { gap: 0 32px; counter-reset: feat; }
+.feat.glass {
+  padding: 24px 0 32px; border: 0; counter-increment: feat; backdrop-filter: none; -webkit-backdrop-filter: none;
+  box-shadow: inset 0 1px 0 var(--line); background: linear-gradient(var(--jade-300), var(--jade-300)) left top / 26px 1px no-repeat;
+}
+.feat.glass:hover { transform: none; box-shadow: inset 0 1px 0 rgba(116, 240, 194, .32); }
+.feat svg { display: none; }
+.feat::after { content: counter(feat, decimal-leading-zero); position: absolute; top: 25px; right: 0; font: 500 12px var(--font-mono); letter-spacing: .14em; color: var(--fg-3); transition: color .3s; }
+.feat:hover::after { color: var(--jade-300); }
+.feat h3 { margin-top: 0; padding-right: 44px; }
+.feat code { padding: 10px 0 0; background: none; box-shadow: inset 0 1px 0 var(--line); }
+
+/* labels and small copy, a size easier to read */
+.ticker-tag, .part small, .facts-grid dt, .cand small, .bars .thresh span, .seg span small, .chart .zone-t { font-size: 11px; }
+.hud-sub, .hud-act, .callout .tag small, .scroll-cue, .map-window .map-hint, .chips-label, .suggest li small, .res-head .reason,
+.res-head .lat, .sec-label, .pair div small, .found li small, .found li::before, .timeline .when, .stage-label, .stat .src,
+.chart .axis text, .foot-grid h4, .foot-bottom { font-size: 12px; }
+.kicker, .eyebrow, .how-step .num, .back, .engine-pop dl, .checks .src, details.json summary { font-size: 13px; }
+.nav a { font-size: 15px; }
+.facts li, .opts, .decide .case small { font-size: 14px; }
+.tool-desc, .feat p, .msg, .why li, .wait, .err, .paper-facts li, .ticker-note, .timeline .why2, .foot-grid { font-size: 15px; }
+.credits { font-size: 13.5px; }
+
+/* the wordmark: now and then a light passes through the letters */
+.wordmark {
+  background:
+    linear-gradient(100deg, transparent 40%, rgba(170, 255, 225, .5) 50%, transparent 60%) -160% 0 / 55% 100% no-repeat,
+    linear-gradient(180deg, rgba(116, 240, 194, .18), transparent 80%);
+  -webkit-background-clip: text; background-clip: text;
+  animation: glint 10s cubic-bezier(.45, .05, .25, 1) infinite;
+}
+@keyframes glint { 0%, 50% { background-position: -160% 0, 0 0; } 100% { background-position: 260% 0, 0 0; } }
+@media (prefers-reduced-motion: reduce) { .wordmark { animation: none; } }
+/* the features float over the lights: a dark halo keeps every line legible without a box behind it */
+.feat h3, .feat p, .feat code { text-shadow: 0 0 14px rgba(1, 7, 5, .95), 0 0 3px rgba(1, 7, 5, .9); }
