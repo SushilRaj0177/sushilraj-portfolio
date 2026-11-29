@@ -72,6 +72,7 @@ uniform vec2 uOff;
 uniform float uTime, uMotion, uProg, uStagger, uCount, uSize, uDpr, uGain, uHiOn, uPulse, uAlarm, uIntro;
 uniform int uFrom, uTo;
 uniform vec3 uMouse;
+uniform vec3 uMass[2];     // the evidence's sea: two bodies drifting over spacetime (place, mass)
 uniform vec3 uLens;        // the pointer's lens: reach², lift, push, scaled so it looks the same at every zoom
 uniform vec4 uFocus;
 uniform vec4 uAmb;        // each quiet part of the page has its own life: scan, pings, rain, spores
@@ -133,30 +134,58 @@ void main() {
   float onMap = (uTo == 1 ? p : 0.0) + (uFrom == 1 ? 1.0 - p : 0.0);
   pos.z += onMap * (sin(pos.x * 1.7 + t * 0.6 + r.x * 6.28) + sin(pos.y * 1.3 - t * 0.5 + r.z * 6.28)) * 0.035;
 
+  float onSea = (uTo == 3 ? p : 0.0) + (uFrom == 3 ? 1.0 - p : 0.0);
   vec2 dm = pos.xy - uMouse.xy;
   float md2 = dot(dm, dm);
-  float lens = uMouse.z * exp(-md2 / uLens.x);
-  float ripple = uMouse.z * float(uTo == 3) * sin(sqrt(md2) * 3.2 - uTime * 3.0) * exp(-md2 / 18.0) * 0.35;
-  pos.z += (lens * uLens.y + ripple) * uMotion;
+  float lens = uMouse.z * exp(-md2 / uLens.x) * (1.0 - onSea);
+  pos.z += lens * uLens.y * uMotion;
   pos.xy += normalize(dm + 1e-5) * lens * uLens.z * uMotion;
 
-  float onSea = (uTo == 3 ? p : 0.0) + (uFrom == 3 ? 1.0 - p : 0.0);
+  // The evidence's sea is a sheet of spacetime. The pointer and two drifting bodies are masses: the sheet sinks into a
+  // well around each, is drawn in toward it, and its lights brighten as they fall in. When a mass goes, the sheet is flat.
+  float well = 0.0;
+  if (onSea > 0.0) {
+    for (int k = 0; k < 3; k++) {
+      vec3 M = k == 0 ? vec3(uMouse.xy, uMouse.z) : uMass[k - 1];
+      if (M.z <= 0.0) continue;
+      vec2 d = pos.xy - M.xy;
+      float g = M.z / (1.0 + dot(d, d) / 3.0);
+      well += g;
+      pos.xy -= d * g * 0.12 * onSea * uMotion;
+    }
+    pos.z -= well * 2.4 * onSea * uMotion;
+  }
+  // the bodies themselves: a few lights leave the sheet and gather into a slowly turning sphere resting in each well
+  float body = 0.0;
+  if (onSea > 0.0 && r.y > 0.986) {
+    int k = r.x < 0.5 ? 0 : 1;
+    vec3 M = uMass[k];
+    if (M.z > 0.0) {
+      vec3 o = normalize(vec3(fract(r.x * 2.0), fract(r.y * 71.0), r.z) - 0.5 + 1e-4);   // all round, not one side
+      float a = uTime * 0.35 + float(k) * 2.0;
+      o.xy = mat2(cos(a), sin(a), -sin(a), cos(a)) * o.xy;
+      float rad = 0.62 * sqrt(M.z / 0.75);
+      body = onSea * smoothstep(0.0, 0.3, M.z) * uMotion;
+      pos = mix(pos, vec3(M.xy, -M.z * 2.4 + rad * 0.9) + o * rad * (0.85 + 0.15 * r.z), body);
+    }
+  }
+
   float ping = 0.0, rain = 0.0;
-  for (int k = 0; k < 6; k++) {
+  if (uAmb.y + uAmb.z > 0.001) for (int k = 0; k < 6; k++) {
     vec4 D = uDrops[k];
     if (D.w <= 0.0) continue;
     float dd = length(pos.xy - D.xy);
     // the features: a town lights up with a small ring, as if somewhere an address had just been checked
     float life = clamp(1.0 - D.z / 2.6, 0.0, 1.0);
     ping += D.w * life * (exp(-pow((dd - D.z * 0.45) / 0.09, 2.0)) * 0.7 + exp(-dd * dd / 0.012) * life * 1.8);
-    // the evidence: rain on the sea of towns, each drop a ring that spreads and fades
+    // the evidence: gravitational waves, each a ring that runs out over the sheet and fades
     rain += D.w * (exp(-pow((dd - D.z * 1.7) / 0.32, 2.0)) * exp(-D.z * 0.6) + exp(-dd * dd / 0.25) * exp(-D.z * 5.0) * 1.5);
   }
   ping *= onMap * uAmb.y;
   rain *= onSea * uAmb.z;
   pos.z += rain * 0.4 * uMotion;
   // the paper: now and then a light lifts off the map like a spore and settles back
-  float spore = r.y < 0.3 ? pow(max(0.0, sin(uTime * 0.21 + r.x * 61.0)), 30.0) * onMap * uAmb.w * uMotion : 0.0;
+  float spore = (uAmb.w > 0.0 && r.y < 0.3) ? pow(max(0.0, sin(uTime * 0.21 + r.x * 61.0)), 30.0) * onMap * uAmb.w * uMotion : 0.0;
   pos.z += spore * (0.8 + 2.4 * r.z);
   float sel = uSel.y * (1.0 - step(0.5, abs(id - uSel.x))) * onMap;
   // phones: a ring of light runs out from the finger through whatever the lights are forming
@@ -175,19 +204,23 @@ void main() {
 
   float tw = 0.72 + 0.28 * sin(t * (0.5 + r.z * 2.2) + r.x * 40.0);
   float onWord = (uTo == 4 ? p : 0.0) + (uFrom == 4 ? 1.0 - p : 0.0);
-  float base = mix(0.42, 0.16, uHiOn * onMap) * tw * (1.0 + onWord * 1.5);
+  float base = mix(0.42, 0.26, uHiOn * onMap) * tw * (1.0 + onWord * 1.5);
   vec3 col = mix(vec3(0.05, 0.42, 0.29), vec3(0.42, 1.0, 0.77), r.z * r.z) * base;
-  col += hi.r * vec3(0.30, 1.00, 0.72) * 1.35;
+  col += hi.r * vec3(0.30, 1.00, 0.72) * (1.2 + 0.25 * sin(uTime * 1.6 + r.x * 0.8));   // the place found breathes
   col += hi.g * vec3(1.00, 0.62, 0.18) * 1.45;
   col += hi.b * vec3(1.00, 0.30, 0.22) * 1.45;
   col += (ring * 1.2 + near * 1.1) * vec3(0.75, 1.0, 0.88);
   col += lens * vec3(0.35, 0.95, 0.70) * 0.9;
   // now and then a scan crosses the country from west to east and leaves a fading wake
-  float sp = mod(uTime, 13.0) / 7.5;
-  float sdx = aGeo.x - mix(-8.0, 7.6, sp);
-  float scan = (exp(-sdx * sdx / 0.03) * step(sp, 1.0) * 0.9 + step(sdx, 0.0) * exp(sdx * 0.9) * (1.0 - smoothstep(1.0, 1.3, sp)) * 0.16)
-             * onMap * uMotion * uAmb.x * (1.0 - 0.4 * uHiOn);
+  float scan = 0.0;
+  if (uAmb.x > 0.0) {
+    float sp = mod(uTime, 13.0) / 7.5;
+    float sdx = aGeo.x - mix(-8.0, 7.6, sp);
+    scan = (exp(-sdx * sdx / 0.03) * step(sp, 1.0) * 0.9 + step(sdx, 0.0) * exp(sdx * 0.9) * (1.0 - smoothstep(1.0, 1.3, sp)) * 0.16)
+         * onMap * uMotion * uAmb.x * (1.0 - 0.4 * uHiOn);
+  }
   col += scan * vec3(0.40, 1.00, 0.80);
+  col += well * vec3(0.30, 0.90, 0.70) * 0.45 * onSea + body * vec3(0.55, 1.00, 0.85) * 1.2;
   col += ping * vec3(0.55, 1.00, 0.82) + rain * vec3(0.40, 0.95, 0.80) * 2.0 + spore * vec3(0.45, 1.00, 0.80) * 0.7;
   col += sel * vec3(0.62, 1.00, 0.86) * 1.7;
   col += tr * vec3(0.55, 1.00, 0.85) * 1.3;
@@ -195,8 +228,8 @@ void main() {
   col *= uGain * uIntro;
   vCol = col;
   float zf = pow(20.0 / max(clip.w, 0.5), 0.35);          // points grow slowly as the camera comes closer
-  float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2 + scan * 0.8 + ping * 1.4 + rain * 0.9 + spore * 0.6 + sel * 2.4 + tr * 1.3) * zf;
-  gl_PointSize = clamp(size * uDpr, 1.0, 12.0 * uDpr);
+  float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2 + scan * 0.8 + ping * 1.4 + rain * 0.9 + spore * 0.6 + sel * 2.4 + tr * 1.3 + well * 0.5 * onSea + body * 0.8) * zf;
+  gl_PointSize = clamp(size * uDpr, 1.0, 9.0 * uDpr);
 }`;
 
 const FS = `#version 300 es
@@ -260,7 +293,7 @@ export class Field extends EventTarget {
     this.prog = prog;
     this.u = {};
     for (const n of ["uPV", "uOff", "uTime", "uMotion", "uProg", "uStagger", "uCount", "uSize", "uDpr", "uGain", "uHiOn", "uPulse",
-      "uAlarm", "uIntro", "uFrom", "uTo", "uMouse", "uLens", "uFocus", "uHi", "uAmb", "uDrops", "uSel", "uTouch"]) this.u[n] = gl.getUniformLocation(prog, n);
+      "uAlarm", "uIntro", "uFrom", "uTo", "uMouse", "uMass", "uLens", "uFocus", "uHi", "uAmb", "uDrops", "uSel", "uTouch"]) this.u[n] = gl.getUniformLocation(prog, n);
     this.vao = gl.createVertexArray();
     this.hiTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.hiTex);
@@ -608,10 +641,11 @@ export class Field extends EventTarget {
     if (this.ready) {
       this.frameTimes.push(dt);
       if (this.frameTimes.length > 90) {
-        const avg = this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length;
+        // judged on the median frame, so a stall (a script loading, a page layout) does not thin the map
+        const med = this.frameTimes.slice().sort((a, b) => a - b)[45];
         this.frameTimes.length = 0;
-        if (avg > 0.026 && this.drawCount > 50000) this.drawCount = Math.floor(this.drawCount * 0.72);
-        else if (avg < 0.0175 && this.drawCount < this.count) this.drawCount = Math.min(this.count, Math.floor(this.drawCount * 1.15));
+        if (this.time > 4 && med > 0.026 && this.drawCount > 90000) this.drawCount = Math.floor(this.drawCount * 0.8);
+        else if (med < 0.0185 && this.drawCount < this.count) this.drawCount = Math.min(this.count, Math.floor(this.drawCount * 1.25));
       }
     }
     const f = this.form;
@@ -666,6 +700,8 @@ export class Field extends EventTarget {
     // each quiet part of the page has its own life: a scan over the hero's map, towns lighting up behind the
     // features, rain on the evidence's sea, spores lifting off the map behind the paper
     const want = this.scene?.amb, kinds = ["scan", "pings", "rain", "spores"];
+    const tb = this.time;
+    this.bodies = [[9 * Math.cos(tb * 0.06), -9 + 4.5 * Math.sin(tb * 0.083)], [-10 * Math.cos(tb * 0.045 + 2.1), -7 + 3.5 * Math.sin(tb * 0.061 + 1.3)]];
     for (let k = 0; k < 4; k++) this.amb[k] = damp(this.amb[k], want === kinds[k] ? 1 : 0, 1.6, dt);
     if (this.ready && this.motion && f.prog >= (want === "rain" ? 0.5 : 1) && this.time > this.dropAt &&
         ((want === "pings" && f.to === FORM.MAP) || (want === "rain" && f.to === FORM.SEA))) {
@@ -674,7 +710,9 @@ export class Field extends EventTarget {
         this.drops.push({ x: this.geo[2 * i], y: this.geo[2 * i + 1], t0: this.time, life: 2.6 });
         this.dropAt = this.time + 0.6 + Math.random() * 1.3;
       } else {
-        this.drops.push({ x: (Math.random() - 0.5) * 30, y: -15 + Math.random() * 14, t0: this.time, life: 4.5 });
+        // waves come off the drifting bodies, now and then from somewhere further out
+        const b = this.bodies[Math.random() < 0.5 ? 0 : 1], far = Math.random() < 0.3;
+        this.drops.push({ x: far ? (Math.random() - 0.5) * 30 : b[0], y: far ? -15 + Math.random() * 14 : b[1], t0: this.time, life: 4.5 });
         this.dropAt = this.time + 0.35 + Math.random() * 1.0;
       }
     }
@@ -710,6 +748,8 @@ export class Field extends EventTarget {
       // closer in, the lens shrinks with the view: it lifts the lights as far on screen as it does over all of Japan
       const ls = this.lensScale = this.fullDist ? Math.min(1, Math.max(0.02, this.cam.dist / this.fullDist)) : 1;
       gl.uniform3f(u.uLens, 0.30 * ls * ls, 0.75 * ls, 0.10 * ls);
+      const ms = this.amb[2] * (this.motion ? 1 : 0), B = this.bodies;
+      gl.uniform3fv(u.uMass, [B[0][0], B[0][1], 0.75 * ms, B[1][0], B[1][1], 0.6 * ms]);
       gl.uniform4f(u.uAmb, this.amb[0], this.amb[1], this.amb[2], this.amb[3]);
       gl.uniform4fv(u.uDrops, this.dropBuf);
       gl.uniform2f(u.uSel, this.selShown, this.selStr);
