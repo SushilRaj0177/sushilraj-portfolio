@@ -1221,21 +1221,24 @@ button.sw[aria-pressed="true"]::after { content: ""; position: absolute; inset: 
           <div class="card-text">
             <div class="card-top"><span class="idx">04</span><span class="tag" data-i18n="tag.lib">Python library</span></div>
             <h3 id="c3" class="scramble">JADEN<span class="jp" data-i18n-html="c3.jp">Japanese address normalization</span></h3>
-            <p class="desc" data-i18n="c3.desc">Reads messy Japanese addresses and returns clean, structured ones. Runs offline with no dependencies.</p>
+            <p class="desc" data-i18n="c3.desc">Reads messy Japanese addresses, checks every part against official registers, and says so when it can’t tell. Runs offline, and live in your browser.</p>
             <ul>
-              <li data-i18n-html="c3.l1">Checks against <b>1,918</b> official municipality records</li>
+              <li data-i18n-html="c3.l1">Checks against <b>191,100</b> registered towns and <b>1,918</b> municipalities</li>
               <li data-i18n-html="c3.l2">Says when an address is ambiguous instead of guessing</li>
-              <li data-i18n-html="c3.l3"><b>222</b> tests on Python 3.10 to 3.13</li>
+              <li data-i18n-html="c3.l3"><b>1,122</b> tests, and pre-registered tests on <b>527,900</b> real addresses</li>
             </ul>
-            <div class="acts"><a class="btn" data-cursor="Code" data-i18n-attr="data-cursor:cur.code" data-i18n="code" href="https://github.com/SushilRaj0177/JADEN" target="_blank" rel="noopener">Code ↗</a></div>
+            <div class="acts">
+              <a class="btn solid" data-cursor="Visit" data-i18n-attr="data-cursor:cur.visit" data-i18n="c3.page" href="jaden/">Try it live →</a>
+              <a class="btn" data-cursor="Code" data-i18n-attr="data-cursor:cur.code" data-i18n="code" href="https://github.com/SushilRaj0177/JADEN" target="_blank" rel="noopener">Code ↗</a>
+            </div>
           </div>
           <div class="card-vis"><div class="vis-inner">
-<pre class="term" data-type><span class="bar3"><i></i><i></i><i></i></span><span class="d">$</span> jaden validate "府中市宮西町2-24"
+<pre class="term" data-type><span class="bar3"><i></i><i></i><i></i></span><span class="d">$</span> jaden validate "錦町1-2"
 <span class="d">Status:</span>      <span class="h">AMBIGUOUS</span>
-<span class="d">Confidence:</span>  0.50
-<span class="d">Candidates:</span>
-  • 東京都府中市 (132063)
-  • 広島県府中市 (342084)
+<span class="d">Candidates:</span>  93
+  • 熊本県錦町 (435015)
+  • 北海道小樽市 (012033)
+  …
 
 <span class="d">$</span> jaden normalize "東京都港区六本木6-10-1" -c
 <span class="h">東京都港区六本木6丁目10番1号</span>
@@ -1514,10 +1517,11 @@ Fixes proposed: 4
     'c2.private': 'コードはコンテスト終了まで非公開です。',
     'c2.alt': 'MetroFlowで新宿から浅草までの経路を表示した、暗い色の東京の地図',
     'c3.jp': '日本の住所の正規化',
-    'c3.desc': '表記ゆれのある日本の住所を読み取り、整った構造化データにして返します。オフラインで動き、依存ライブラリはありません。',
-    'c3.l1': '<b>1,918</b>件の公式な市区町村データと照合',
+    'c3.desc': '表記ゆれのある日本の住所を読み取り、各要素を公的データと照合して、分からないときは分からないと伝えます。オフラインで動き、ブラウザでもそのまま試せます。',
+    'c3.l1': '<b>191,100</b>の町字と<b>1,918</b>の市区町村の公式データと照合',
     'c3.l2': '曖昧な住所は推測せず、曖昧だと伝えます',
-    'c3.l3': 'Python 3.10〜3.13で<b>222</b>件のテスト',
+    'c3.l3': 'テスト<b>1,122</b>件と、実在の住所<b>527,900</b>件での事前登録テスト',
+    'c3.page': 'ブラウザで試す →',
     'c4.jp': '<span lang="ja">符</span> — ふ',
     'c4.desc': 'QRコードのデザインツールです。ダウンロードの前に毎回コードを読み取ってみるので、きちんと読み取れるか確かめられます。',
     'c4.l1': 'コントラストの不足や、大きすぎるロゴを警告',
