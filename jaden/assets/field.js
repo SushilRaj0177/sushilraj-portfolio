@@ -15,6 +15,8 @@ function hashU(x) {
 }
 const rnd01 = (x) => (hashU(x >>> 0) >>> 8) / 16777216;
 
+// The pointer's lens over all of Japan (world units); closer in it scales with the view.
+const LENS_R2 = 0.62, LENS_LIFT = 1.3, LENS_PUSH = 0.14;
 export const FORM = { NEBULA: 0, MAP: 1, STREAM: 2, SEA: 3, FABRIC: 4 };
 const HI_W = 2048;
 
@@ -80,6 +82,10 @@ uniform vec4 uAmb;        // each quiet part of the page has its own life: scan,
 uniform vec4 uDrops[6];   // pings on the map, drops on the sea: place, age (s), strength
 uniform vec2 uSel;        // the light the pointer reads (vertex id) and how lit it is
 uniform vec4 uTouch;      // phones: a ring of light from a touch: place, radius, strength
+uniform vec4 uTrail[8];   // the pointer's wake over the map: place, age (s), strength
+uniform float uTrailN;
+uniform vec4 uArc[6];     // streams of light between places: from, to
+uniform vec4 uArcMeta[6]; // and each stream's strength, arc height, speed
 uniform sampler2D uHi;
 out vec3 vCol;
 
@@ -162,6 +168,9 @@ void main() {
   float lens = uMouse.z * exp(-md2 / uLens.x) * max(0.0, 1.0 - onSea - onFab);
   pos.z += lens * uLens.y * uMotion;
   pos.xy += normalize(dm + 1e-5) * lens * uLens.z * uMotion;
+  // round the pointer on the map a sonar ripple keeps running outward
+  float rip = uMouse.z * onMap * sin(sqrt(md2 / uLens.x) * 3.0 - uTime * 3.5) * exp(-md2 / (uLens.x * 5.0));
+  pos.z += rip * uLens.y * 0.18 * uMotion;
   // the fabric: where the pointer touches (on screen, so it is under the pointer wherever the sheet lies), spacetime
   // dents and rings run out of the dent; as the pointer's touch fades the sheet eases back to its own shape
   if (onFab > 0.0 && uMouse.z > 0.0) {
@@ -221,6 +230,27 @@ void main() {
   // phones: a ring of light runs out from the finger through whatever the lights are forming
   float tr = uTouch.w > 0.0 ? exp(-pow((length(pos.xy - uTouch.xy) - uTouch.z) / (0.05 + uTouch.z * 0.12), 2.0)) * uTouch.w : 0.0;
   pos.z += tr * (0.2 + uTouch.z * 0.06) * uMotion;
+  // the pointer's wake: where it passed over the map, the lights flare and fade
+  float wake = 0.0;
+  for (int k = 0; k < 8; k++) {
+    if (float(k) >= uTrailN) break;
+    vec4 T = uTrail[k];
+    vec2 d = pos.xy - T.xy;
+    wake += T.w * exp(-dot(d, d) / (uLens.x * 0.35)) * max(0.0, 1.0 - T.z / 1.2);
+  }
+  wake *= onMap;
+  // streams: a few lights leave their towns and fly in arcs between places, as if addresses were being checked
+  float arc = 0.0;
+  if (onMap > 0.0 && r.y > 0.9935) {
+    int k = int(floor(fract(r.x * 7.0) * 6.0));
+    vec4 A = uArc[k], M = uArcMeta[k];
+    if (M.x > 0.0) {
+      float sa = fract(uTime * M.z + r.z);
+      vec3 ap = vec3(mix(A.xy, A.zw, sa), sin(3.14159 * sa) * M.y);
+      arc = M.x * onMap * uMotion * (0.6 + 0.4 * sin(sa * 40.0 - uTime * 8.0));
+      pos = mix(pos, ap + (vec3(fract(r.x * 91.0), fract(r.z * 37.0), 0.0) - 0.5) * 0.03 * M.y, M.x * onMap * uMotion);
+    }
+  }
 
   vec4 hi = texelFetch(uHi, ivec2(int(aMuni + 0.5), 0), 0) * onMap;
   float hiAmt = max(max(hi.r, hi.g), hi.b);
@@ -255,11 +285,12 @@ void main() {
   col += ping * vec3(0.55, 1.00, 0.82) + rain * vec3(0.40, 0.95, 0.80) * 2.0 + spore * vec3(0.45, 1.00, 0.80) * 0.7;
   col += sel * vec3(0.62, 1.00, 0.86) * 1.7;
   col += tr * vec3(0.55, 1.00, 0.85) * 1.3;
+  col += (wake * 0.8 + max(rip, 0.0) * 0.3) * vec3(0.50, 1.00, 0.84) + arc * vec3(0.60, 1.00, 0.86) * 1.1;
   col = mix(col, vec3(dot(col, vec3(0.33)) * 1.6, col.g * 0.25, col.b * 0.2), uAlarm * 0.85);
   col *= uGain * uIntro;
   vCol = col;
   float zf = pow(20.0 / max(clip.w, 0.5), 0.35);          // points grow slowly as the camera comes closer
-  float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2 + scan * 0.8 + ping * 1.4 + rain * 0.9 + spore * 0.6 + sel * 2.4 + tr * 1.3 + well * 0.5 * onSea + body * 0.8) * zf * mix(1.0, 0.5 + 0.9 * fract(r.y * 41.0), onFab);   // dust: grains of every size
+  float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2 + scan * 0.8 + ping * 1.4 + rain * 0.9 + spore * 0.6 + sel * 2.4 + tr * 1.3 + well * 0.5 * onSea + body * 0.8 + wake * 0.8 + arc * 0.7) * zf * mix(1.0, 0.5 + 0.9 * fract(r.y * 41.0), onFab);   // dust: grains of every size
   gl_PointSize = clamp(size * uDpr, 1.0, 9.0 * uDpr);
 }`;
 
@@ -300,6 +331,7 @@ export class Field extends EventTarget {
     this.sel = -1; this.selShown = -1; this.selStr = 0;
     this.tilt = { x: 0, y: 0, tx: 0, ty: 0 }; this.touchFx = null;
     this.fullDist = 0; this.lensScale = 1;
+    this.trail = []; this.trailBuf = new Float32Array(32); this.streams = []; this.arcBuf = new Float32Array(24); this.arcMeta = new Float32Array(24);
     this.frameTimes = [];
     this.gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, premultipliedAlpha: false, powerPreference: "high-performance" });
     if (!this.gl) throw new Error("no webgl2");
@@ -324,7 +356,7 @@ export class Field extends EventTarget {
     this.prog = prog;
     this.u = {};
     for (const n of ["uPV", "uOff", "uTime", "uMotion", "uProg", "uStagger", "uCount", "uSize", "uDpr", "uGain", "uHiOn", "uPulse",
-      "uAlarm", "uIntro", "uFrom", "uTo", "uMouse", "uMass", "uCursor", "uLens", "uFocus", "uHi", "uAmb", "uDrops", "uSel", "uTouch"]) this.u[n] = gl.getUniformLocation(prog, n);
+      "uAlarm", "uIntro", "uFrom", "uTo", "uMouse", "uMass", "uCursor", "uTrail", "uTrailN", "uArc", "uArcMeta", "uLens", "uFocus", "uHi", "uAmb", "uDrops", "uSel", "uTouch"]) this.u[n] = gl.getUniformLocation(prog, n);
     this.vao = gl.createVertexArray();
     this.hiTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.hiTex);
@@ -577,9 +609,9 @@ export class Field extends EventTarget {
     let z = (Math.sin(gx * 1.7 + t * 0.6 + rnd01(i * 3) * 6.28) + Math.sin(gy * 1.3 - t * 0.5 + rnd01(i * 3 + 2) * 6.28)) * 0.035;
     const dx = gx - m.wx + 1e-5, dy = gy - m.wy + 1e-5, n = Math.hypot(dx, dy);
     const L = this.lensScale;
-    const lens = m.str * (mo ? 1 : 0) * Math.exp(-((gx - m.wx) ** 2 + (gy - m.wy) ** 2) / (0.30 * L * L));
-    z += lens * 0.75 * L * mo;
-    return this.toScreen(gx + (dx / n) * lens * 0.10 * L * mo, gy + (dy / n) * lens * 0.10 * L * mo, z);
+    const lens = m.str * (mo ? 1 : 0) * Math.exp(-((gx - m.wx) ** 2 + (gy - m.wy) ** 2) / (LENS_R2 * L * L));
+    z += lens * LENS_LIFT * L * mo;
+    return this.toScreen(gx + (dx / n) * lens * LENS_PUSH * L * mo, gy + (dy / n) * lens * LENS_PUSH * L * mo, z);
   }
   toScreen(x, y, z) {
     if (!this.PV) return null;
@@ -587,6 +619,33 @@ export class Field extends EventTarget {
     if (w <= 0.01) return null;
     return { x: (px / w + this.cam.offX + 1) / 2 * this.W, y: (1 - (py / w + this.cam.offY)) / 2 * this.H };
   }
+  // Streams: a few lights leave their towns and fly in arcs between places, converging on the place being shown when
+  // there is one, as if addresses from all over were being checked against it.
+  updateStreams() {
+    const want = !!this.scene?.streams && this.ready && this.motion && this.form.to === FORM.MAP && this.form.prog >= 1;
+    for (let k = 0; k < 6; k++) {
+      let st = this.streams[k];
+      if (st && this.time > st.t1) st = this.streams[k] = null;
+      if (!st && want && Math.random() < 0.02) st = this.streams[k] = this.newStream();
+      const w = st ? Math.max(0, Math.min(1, (this.time - st.t0) / 0.8, (st.t1 - this.time) / 0.8)) : 0;
+      this.arcBuf.set(st ? [st.a[0], st.a[1], st.b[0], st.b[1]] : [0, 0, 0, 0], k * 4);
+      this.arcMeta.set([want ? w : 0, st ? st.h : 0, st ? st.v : 0, 0], k * 4);
+    }
+  }
+  newStream() {
+    const f = this.focus, span = Math.max(0.4, this.cam.dist * 0.18);
+    const town = () => { const i = Math.floor(Math.random() * (this.drawCount || this.count)); return [this.geo[2 * i], this.geo[2 * i + 1]]; };
+    let a, b;
+    if (f) {
+      b = f;
+      const ang = Math.random() * 6.2832, d = span * (0.4 + Math.random() * 0.8);
+      const i = this.nearest(f[0] + Math.cos(ang) * d, f[1] + Math.sin(ang) * d, span * 0.5);
+      a = i >= 0 ? [this.geo[2 * i], this.geo[2 * i + 1]] : town();
+    } else { a = town(); b = town(); }
+    const dist = Math.hypot(b[0] - a[0], b[1] - a[1]), dur = 5 + Math.random() * 4;
+    return { a, b, t0: this.time, t1: this.time + dur, h: Math.min(3, Math.max(0.05, dist * 0.32)), v: 0.22 + Math.random() * 0.12 };
+  }
+
   // the light the pointer reads glows; -1 lets it go
   select(i) { this.sel = i; }
   // phones: a touch on the dark sends a ring of light out through the lights; the phone's tilt turns the view
@@ -718,6 +777,16 @@ export class Field extends EventTarget {
     this.selStr = damp(this.selStr, this.sel >= 0 ? 1 : 0, 9, dt);
     if (this.sel >= 0) this.selShown = this.sel;
     if (this.touchFx && this.time - this.touchFx.t0 > 2.4) this.touchFx = null;
+    // the pointer leaves a wake of light where it passes over the map
+    const mm = this.mouse;
+    if (mm.on && mm.str > 0.3 && this.ready) {
+      const lt = this.trail[this.trail.length - 1];
+      if (!lt || Math.hypot(mm.wx - lt.x, mm.wy - lt.y) > Math.sqrt(LENS_R2) * this.lensScale * 0.35) this.trail.push({ x: mm.wx, y: mm.wy, t0: this.time });
+    }
+    this.trail = this.trail.filter((q) => this.time - q.t0 < 1.2).slice(-8);
+    this.trailBuf.fill(0);
+    this.trail.forEach((q, k) => this.trailBuf.set([q.x, q.y, this.time - q.t0, 1], k * 4));
+    this.updateStreams();
     this.dropBuf.fill(0);
     this.drops.forEach((d, k) => this.dropBuf.set([d.x, d.y, this.time - d.t0, 1], k * 4));
 
@@ -746,12 +815,14 @@ export class Field extends EventTarget {
       gl.uniform3f(u.uCursor, (m.x / this.W) * 2 - 1, 1 - (m.y / this.H) * 2, this.W / this.H);
       // closer in, the lens shrinks with the view: it lifts the lights as far on screen as it does over all of Japan
       const ls = this.lensScale = this.fullDist ? Math.min(1, Math.max(0.02, this.cam.dist / this.fullDist)) : 1;
-      gl.uniform3f(u.uLens, 0.30 * ls * ls, 0.75 * ls, 0.10 * ls);
+      gl.uniform3f(u.uLens, LENS_R2 * ls * ls, LENS_LIFT * ls, LENS_PUSH * ls);
       const ms = this.amb[2] * (this.motion ? 1 : 0), B = this.bodies;
       gl.uniform3fv(u.uMass, [B[0][0], B[0][1], 0.75 * ms, B[1][0], B[1][1], 0.6 * ms]);
       gl.uniform4f(u.uAmb, this.amb[0], this.amb[1], this.amb[2], this.amb[3]);
       gl.uniform4fv(u.uDrops, this.dropBuf);
       gl.uniform2f(u.uSel, this.selShown, this.selStr);
+      gl.uniform4fv(u.uTrail, this.trailBuf); gl.uniform1f(u.uTrailN, this.trail.length);
+      gl.uniform4fv(u.uArc, this.arcBuf); gl.uniform4fv(u.uArcMeta, this.arcMeta);
       const tf = this.touchFx, ta = tf ? this.time - tf.t0 : 0;
       gl.uniform4f(u.uTouch, tf ? tf.x : 0, tf ? tf.y : 0, tf ? ta * tf.speed : 0, tf ? Math.max(0, 1 - ta / 2.4) : 0);
       const fp = this.focus;
