@@ -15,7 +15,7 @@ function hashU(x) {
 }
 const rnd01 = (x) => (hashU(x >>> 0) >>> 8) / 16777216;
 
-export const FORM = { NEBULA: 0, MAP: 1, STREAM: 2, SEA: 3, WORD: 4 };
+export const FORM = { NEBULA: 0, MAP: 1, STREAM: 2, SEA: 3, FABRIC: 4 };
 const HI_W = 2048;
 
 // ------------------------------------------------------------------------------------------------ math
@@ -73,6 +73,7 @@ uniform float uTime, uMotion, uProg, uStagger, uCount, uSize, uDpr, uGain, uHiOn
 uniform int uFrom, uTo;
 uniform vec3 uMouse;
 uniform vec3 uMass[2];     // the evidence's sea: two bodies drifting over spacetime (place, mass)
+uniform vec3 uCursor;      // the pointer on screen (NDC) and the screen's aspect
 uniform vec3 uLens;        // the pointer's lens: reach², lift, push, scaled so it looks the same at every zoom
 uniform vec4 uFocus;
 uniform vec4 uAmb;        // each quiet part of the page has its own life: scan, pings, rain, spores
@@ -90,7 +91,27 @@ float rnd(uint x) { return float(hashU(x) >> 8) * (1.0 / 16777216.0); }
 
 vec3 formation(int f, vec2 g, vec2 w, float cell, vec3 r, float t) {
   if (f == 1) return vec3(g, 0.0);
-  if (f == 4) return vec3(w + vec2(sin(t * 0.31 + r.y * 6.283), cos(t * 0.27 + r.x * 6.283)) * 0.035, (r.z - 0.5) * 0.35);
+  if (f == 4) {
+    // the footer: the fabric of spacetime, a wormhole's two sheets joined at a throat, drawn as dusty rings and
+    // meridians with loose dust drifting off the sheet; matter slides down toward the throat, the whole turns, the throat breathes
+    float rs = 1.5 + 0.12 * sin(t * 0.5), R = 15.0, rho, phi;
+    if (r.z < 0.38) {
+      rho = rs + (R - rs) * pow((floor(r.y * 24.0) + 0.5) / 24.0, 1.7);
+      phi = r.x * 6.2832;
+    } else if (r.z < 0.74) {
+      rho = rs + (R - rs) * pow(fract(r.y - t * (0.012 + 0.02 * r.z)), 1.7);
+      phi = floor(r.x * 44.0) / 44.0 * 6.2832;
+    } else {
+      rho = rs + (R - rs) * pow(fract(r.y * 7.3 + t * 0.004), 1.4);
+      phi = r.x * 6.2832;
+    }
+    phi += t * 0.05;
+    float side = fract(r.x * 13.7) < 0.5 ? 1.0 : -1.0;
+    vec3 q = vec3(cos(phi) * rho, sin(phi) * rho, side * 1.4 * sqrt(rs * max(rho - rs, 0.0)));
+    q += (vec3(fract(r.x * 53.0), fract(r.y * 29.0), fract(r.z * 61.0)) - 0.5) * 0.22;              // dust, not wire
+    if (r.z >= 0.74) q += (vec3(fract(r.x * 31.0), fract(r.y * 17.0), fract(r.z * 23.0)) - 0.5) * 0.9 + vec3(0.0, 0.0, sin(t * 0.3 + r.x * 9.0) * 0.25);
+    return q;
+  }
   if (f == 0) {
     vec3 d = normalize(r - 0.5 + 1e-4);
     float rad = 6.0 + 10.0 * pow(r.z, 0.65);
@@ -135,11 +156,20 @@ void main() {
   pos.z += onMap * (sin(pos.x * 1.7 + t * 0.6 + r.x * 6.28) + sin(pos.y * 1.3 - t * 0.5 + r.z * 6.28)) * 0.035;
 
   float onSea = (uTo == 3 ? p : 0.0) + (uFrom == 3 ? 1.0 - p : 0.0);
+  float onFab = (uTo == 4 ? p : 0.0) + (uFrom == 4 ? 1.0 - p : 0.0);
   vec2 dm = pos.xy - uMouse.xy;
   float md2 = dot(dm, dm);
-  float lens = uMouse.z * exp(-md2 / uLens.x) * (1.0 - onSea);
+  float lens = uMouse.z * exp(-md2 / uLens.x) * max(0.0, 1.0 - onSea - onFab);
   pos.z += lens * uLens.y * uMotion;
   pos.xy += normalize(dm + 1e-5) * lens * uLens.z * uMotion;
+  // the fabric: where the pointer touches (on screen, so it is under the pointer wherever the sheet lies), spacetime
+  // dents and rings run out of the dent; as the pointer's touch fades the sheet eases back to its own shape
+  if (onFab > 0.0 && uMouse.z > 0.0) {
+    vec4 c0 = uPV * vec4(pos, 1.0);
+    vec2 sd = (c0.xy / c0.w + uOff - uCursor.xy) * vec2(uCursor.z, 1.0);
+    float s2 = dot(sd, sd), fall = exp(-s2 / 0.04);
+    pos.z += uMouse.z * fall * (sin(sqrt(s2) * 60.0 - uTime * 5.0) * 0.6 - 1.6) * onFab * uMotion;
+  }
 
   // The evidence's sea is a sheet of spacetime. The pointer and two drifting bodies are masses: the sheet sinks into a
   // well around each, is drawn in toward it, and its lights brighten as they fall in. When a mass goes, the sheet is flat.
@@ -203,8 +233,7 @@ void main() {
   gl_Position = clip;
 
   float tw = 0.72 + 0.28 * sin(t * (0.5 + r.z * 2.2) + r.x * 40.0);
-  float onWord = (uTo == 4 ? p : 0.0) + (uFrom == 4 ? 1.0 - p : 0.0);
-  float base = mix(0.42, 0.26, uHiOn * onMap) * tw * (1.0 + onWord * 1.5);
+  float base = mix(0.42, 0.26, uHiOn * onMap) * tw * (1.0 + onFab * 0.6);
   vec3 col = mix(vec3(0.05, 0.42, 0.29), vec3(0.42, 1.0, 0.77), r.z * r.z) * base;
   col += hi.r * vec3(0.30, 1.00, 0.72) * (1.2 + 0.25 * sin(uTime * 1.6 + r.x * 0.8));   // the place found breathes
   col += hi.g * vec3(1.00, 0.62, 0.18) * 1.45;
@@ -221,6 +250,8 @@ void main() {
   }
   col += scan * vec3(0.40, 1.00, 0.80);
   col += well * vec3(0.30, 0.90, 0.70) * 0.45 * onSea + body * vec3(0.55, 1.00, 0.85) * 1.2;
+  col += onFab * vec3(0.45, 1.00, 0.82) * exp(-max(length(pos.xy) - 1.5, 0.0) * 0.8) * 0.45;   // light gathers at the throat
+  col *= mix(1.0, smoothstep(14.0, 6.5, length(pos.xy)), onFab);                                // and the sheet dissolves at its rim
   col += ping * vec3(0.55, 1.00, 0.82) + rain * vec3(0.40, 0.95, 0.80) * 2.0 + spore * vec3(0.45, 1.00, 0.80) * 0.7;
   col += sel * vec3(0.62, 1.00, 0.86) * 1.7;
   col += tr * vec3(0.55, 1.00, 0.85) * 1.3;
@@ -228,7 +259,7 @@ void main() {
   col *= uGain * uIntro;
   vCol = col;
   float zf = pow(20.0 / max(clip.w, 0.5), 0.35);          // points grow slowly as the camera comes closer
-  float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2 + scan * 0.8 + ping * 1.4 + rain * 0.9 + spore * 0.6 + sel * 2.4 + tr * 1.3 + well * 0.5 * onSea + body * 0.8) * zf;
+  float size = uSize * (1.0 + hiAmt * 1.1 + near * 1.6 + lens * 0.9 + ring * 1.2 + scan * 0.8 + ping * 1.4 + rain * 0.9 + spore * 0.6 + sel * 2.4 + tr * 1.3 + well * 0.5 * onSea + body * 0.8) * zf * mix(1.0, 0.5 + 0.9 * fract(r.y * 41.0), onFab);   // dust: grains of every size
   gl_PointSize = clamp(size * uDpr, 1.0, 9.0 * uDpr);
 }`;
 
@@ -268,7 +299,7 @@ export class Field extends EventTarget {
     this.amb = [0, 0, 0, 0]; this.drops = []; this.dropAt = 0; this.dropBuf = new Float32Array(24);
     this.sel = -1; this.selShown = -1; this.selStr = 0;
     this.tilt = { x: 0, y: 0, tx: 0, ty: 0 }; this.touchFx = null;
-    this.wordReady = false; this.wordBox = null; this.fullDist = 0; this.lensScale = 1;
+    this.fullDist = 0; this.lensScale = 1;
     this.frameTimes = [];
     this.gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, premultipliedAlpha: false, powerPreference: "high-performance" });
     if (!this.gl) throw new Error("no webgl2");
@@ -293,7 +324,7 @@ export class Field extends EventTarget {
     this.prog = prog;
     this.u = {};
     for (const n of ["uPV", "uOff", "uTime", "uMotion", "uProg", "uStagger", "uCount", "uSize", "uDpr", "uGain", "uHiOn", "uPulse",
-      "uAlarm", "uIntro", "uFrom", "uTo", "uMouse", "uMass", "uLens", "uFocus", "uHi", "uAmb", "uDrops", "uSel", "uTouch"]) this.u[n] = gl.getUniformLocation(prog, n);
+      "uAlarm", "uIntro", "uFrom", "uTo", "uMouse", "uMass", "uCursor", "uLens", "uFocus", "uHi", "uAmb", "uDrops", "uSel", "uTouch"]) this.u[n] = gl.getUniformLocation(prog, n);
     this.vao = gl.createVertexArray();
     this.hiTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.hiTex);
@@ -349,7 +380,6 @@ export class Field extends EventTarget {
     this.word = new Float32Array(n * 2);
     this.buildGrid();
     this.upload();
-    this.buildWord();
     this.fitCache = new Map();
     this.ready = true;
     this.dispatchEvent(new Event("ready"));
@@ -365,38 +395,6 @@ export class Field extends EventTarget {
     this.wordBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.wordBuf); gl.bufferData(gl.ARRAY_BUFFER, this.word, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
-  }
-
-  // The footer's name: every town is given a place inside the letters of JADEN, set like the brand in the bar.
-  async buildWord(text = "JADEN") {
-    try { await document.fonts.load('600 200px "IBM Plex Sans"'); } catch { /* the fallback sans will do */ }
-    const W = 1600, H = 300, cv = document.createElement("canvas");
-    cv.width = W; cv.height = H;
-    const ctx = cv.getContext("2d", { willReadFrequently: true });
-    const face = (px) => `600 ${px}px "IBM Plex Sans", system-ui, sans-serif`;
-    // letter by letter, tracked like the brand: the advance of each letter plus a fifth of the size
-    const widthAt = (px) => { ctx.font = face(px); return [...text].reduce((w, ch) => w + ctx.measureText(ch).width, 0) + px * 0.2 * (text.length - 1); };
-    const size = 220 * Math.min(1, (W * 0.96) / widthAt(220));
-    ctx.font = face(size); ctx.fillStyle = "#fff"; ctx.textBaseline = "alphabetic";
-    let x = (W - widthAt(size)) / 2;
-    for (const ch of text) { ctx.fillText(ch, x, H * 0.82); x += ctx.measureText(ch).width + size * 0.2; }
-    const img = ctx.getImageData(0, 0, W, H).data, px = [];
-    for (let y = 0; y < H; y++) for (let k = 0; k < W; k++) if (img[(y * W + k) * 4 + 3] > 140) px.push(k, y);
-    if (px.length < 4000) return;
-    const n = px.length / 2, S = 40 / W;                  // the name is 40 world units wide
-    let seed = 101, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-    for (let i = 0; i < this.count; i++) {
-      const j = Math.floor(rnd() * n) * 2;
-      const wx = (px[j] + rnd() - W / 2) * S, wy = (H / 2 - px[j + 1] - rnd()) * S;
-      this.word[2 * i] = wx; this.word[2 * i + 1] = wy;
-      if (wx < x0) x0 = wx; if (wx > x1) x1 = wx; if (wy < y0) y0 = wy; if (wy > y1) y1 = wy;
-    }
-    this.wordBox = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, hx: (x1 - x0) / 2, hy: (y1 - y0) / 2 };
-    const gl = this.gl;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.wordBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.word);
-    this.wordReady = true;
-    if (this.scene && this.scene.form === FORM.WORD) this.setForm(FORM.WORD);
   }
 
   buildGrid() {
@@ -450,7 +448,7 @@ export class Field extends EventTarget {
   // window: a DOM element whose visible part frames the map; fit: half-extents of the content in world units
   setScene(scene) {
     this.scene = scene;
-    if (scene.form !== undefined) this.setForm(scene.form === FORM.WORD && !this.wordReady ? FORM.MAP : scene.form);
+    if (scene.form !== undefined) this.setForm(scene.form);
     this.gainTgt = scene.gain ?? 1;
   }
 
@@ -745,6 +743,7 @@ export class Field extends EventTarget {
       gl.uniform1f(u.uIntro, this.intro);
       gl.uniform1i(u.uFrom, f.from); gl.uniform1i(u.uTo, f.to);
       gl.uniform3f(u.uMouse, m.wx, m.wy, m.str * (this.motion ? 1 : 0));
+      gl.uniform3f(u.uCursor, (m.x / this.W) * 2 - 1, 1 - (m.y / this.H) * 2, this.W / this.H);
       // closer in, the lens shrinks with the view: it lifts the lights as far on screen as it does over all of Japan
       const ls = this.lensScale = this.fullDist ? Math.min(1, Math.max(0.02, this.cam.dist / this.fullDist)) : 1;
       gl.uniform3f(u.uLens, 0.30 * ls * ls, 0.75 * ls, 0.10 * ls);
