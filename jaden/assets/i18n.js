@@ -28,6 +28,7 @@ export const STRINGS = {
     "hero.caption": "Every point of light is one of Japan’s <b>191,100</b> registered towns. Hover to read one.",
     "hero.caption.touch": "Every point of light is one of Japan’s <b>191,100</b> registered towns. Tap to read one.",
     "hero.scroll": "Scroll",
+    "hero.touch": "Touch the dark · tilt your phone",
 
     "tick.fullwidth": "Full-width digits, a postal mark and a stray dash — cleaned, then verified down to the <b>丁目</b>.",
     "tick.kyoto": "Kyoto’s street directions (<b>寺町通御池上る</b>) parsed; the town decides the ward.",
@@ -186,6 +187,7 @@ export const STRINGS = {
     "hero.caption": "光の一粒一粒が、日本に登録された <b>191,100</b> の町字です。カーソルを合わせると名前が出ます。",
     "hero.caption.touch": "光の一粒一粒が、日本に登録された <b>191,100</b> の町字です。タップすると名前が出ます。",
     "hero.scroll": "スクロール",
+    "hero.touch": "暗がりに触れて · 端末を傾けて",
 
     "tick.fullwidth": "全角数字、〒記号、ダッシュの揺れを整え、<b>丁目</b>まで確認。",
     "tick.kyoto": "京都の通り名（<b>寺町通御池上る</b>）を解析し、町名から区を特定。",

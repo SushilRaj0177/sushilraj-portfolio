@@ -1,6 +1,6 @@
 // sushilraj.dev/jaden — the page around the engine.
-import { STRINGS, format } from "./i18n.js";
-import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c5";
+import { STRINGS, format } from "./i18n.js?v=c6";
+import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c6";
 import { Engine } from "./engine.js";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -857,6 +857,35 @@ addEventListener("click", (e) => {
   if (hudPick) checkWhenNamed(hudPick);                       // a mouse checks the light its ring is on
 });
 
+// ------------------------------------------------------------------------------------------------ phones
+// On a phone the field answers the hand: touch the dark and a ring of light runs out from the finger; tilt the
+// phone and the lights turn like a hologram held in the hand. (iOS asks for the tilt on the first such touch.)
+function phoneField() {
+  let b0 = null, g0 = null, asked = false, bg = false, last = 0;
+  const cl = (v) => Math.max(-1, Math.min(1, v));
+  const onTilt = (e) => {
+    if (e.beta == null || e.gamma == null) return;
+    if (b0 === null) { b0 = e.beta; g0 = e.gamma; }
+    b0 += (e.beta - b0) * 0.004; g0 += (e.gamma - g0) * 0.004;      // the angle it is held at slowly becomes level
+    field.setTilt(cl((e.gamma - g0) / 26), cl((e.beta - b0) / 26));
+  };
+  let listening = false;
+  const listen = () => { if (!listening) { listening = true; addEventListener("deviceorientation", onTilt, { passive: true }); } };
+  const needsAsk = typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function";
+  listen();                                                     // most phones send the tilt straight away; iOS once asked
+  const busy = "a, button, input, textarea, select, label, summary, pre, .chip, .tabs, .panel, .code-card, .paper-card, .feat-grid";
+  addEventListener("touchstart", (e) => {
+    bg = !e.target.closest?.(busy);
+    const now = performance.now();
+    if (bg && e.touches.length === 1 && now - last > 350) { last = now; field.touchAt(e.touches[0].clientX, e.touches[0].clientY); }
+  }, { passive: true });
+  addEventListener("touchend", () => {
+    if (!bg || asked || !needsAsk) return;
+    asked = true;
+    DeviceOrientationEvent.requestPermission().then((r) => { if (r === "granted") listen(); }).catch(() => { asked = false; });
+  }, { passive: true });
+}
+
 // ------------------------------------------------------------------------------------------------ how it works
 let stageStep = 1;
 function renderStage() {
@@ -1022,6 +1051,7 @@ async function boot() {
     }, { once: true });
     field.setScene(SCENES[sceneName]);
     field.start();
+    if (touch && !reduced) phoneField();
     field.load("data/field.json").catch(() => { document.documentElement.classList.add("no-webgl"); });
   }
   if (sceneName === "hero") tickerStart();

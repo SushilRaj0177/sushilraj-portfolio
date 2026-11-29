@@ -740,3 +740,24 @@ html, body { max-width: 100%; }
 }
 .hud-stem.on { opacity: 1; }
 .hud-stem::before { content: ""; position: absolute; left: -2.5px; top: -2px; width: 5px; height: 5px; border-radius: 50%; background: var(--jade-300); box-shadow: 0 0 8px var(--jade-400); }
+
+/* ---------------------------------------------------------------- phones: their own JADEN */
+.touch-hint { display: none; }
+@media (hover: none) {
+  .touch-hint { display: flex; align-items: center; gap: 12px; margin: 22px 0 0; font: 500 11px var(--font-mono); letter-spacing: .18em; text-transform: uppercase; color: var(--jade-300); }
+  .touch-hint::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--jade-300); animation: touchPulse 2.4s var(--ease) infinite; }
+}
+@keyframes touchPulse { 0% { box-shadow: 0 0 0 0 rgba(116, 240, 194, .55); } 70%, 100% { box-shadow: 0 0 0 14px rgba(116, 240, 194, 0); } }
+@media (max-width: 720px) {
+  /* evidence: the four numbers in two rows, not four screens */
+  .stats { grid-template-columns: 1fr 1fr; gap: 36px 20px; margin-top: 44px; }
+  .stat .v { font-size: clamp(27px, 8vw, 34px); }
+  .stat p { font-size: 14px; margin-top: 10px; }
+  /* features: an index to swipe through, the next entry peeking in, its number large and faint */
+  .feat-grid { display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 36px calc(-1 * var(--gutter)) 0; padding: 0 var(--gutter) 4px; scroll-padding: 0 var(--gutter); scrollbar-width: none; }
+  .feat-grid::-webkit-scrollbar { display: none; }
+  .feat.glass { flex: 0 0 80%; scroll-snap-align: start; padding-top: 30px; }
+  .feat::after, .feat:hover::after { top: 14px; font: 300 46px/1 var(--font-display); letter-spacing: -.02em; color: rgba(116, 240, 194, .2); }
+  .feat h3 { padding-right: 76px; }
+}
+@media (prefers-reduced-motion: reduce) { .touch-hint::before { animation: none; } }
