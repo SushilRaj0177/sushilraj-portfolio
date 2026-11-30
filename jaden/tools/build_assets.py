@@ -5,6 +5,7 @@
 Writes, next to this folder:
   py/jaden-<version>-py3-none-any.whl   the package the page runs in the browser (via Pyodide)
   data/field.json                       every registered town's point, for the map of Japan
+  data/names/<pref>.json                those towns' names, one prefecture to a file, fetched as the map needs them
   data/meta.json                        versions and counts shown on the page
 Then run tools/precompute.mjs (Node) for data/examples.json, the real outputs of the examples.
 """
@@ -99,10 +100,47 @@ def build_field(repo: Path) -> dict:
     return {"municipalities": len(records), "towns": sum(len(v) for v in towns.values())}
 
 
+def build_names(repo: Path) -> int:
+    """Each town's name, in the same order as field.json's points: for every municipality, its distinct names (kanji
+    and romaji) and a [name, 丁目] pair per town. One file per prefecture, so the page fetches only what it shows."""
+    data = repo / "src" / "jaden" / "data"
+    records = json.loads((data / "municipalities.json").read_text(encoding="utf-8"))
+    towns: dict = {}
+    with gzip.open(data / "towns.tsv.gz", "rt", encoding="utf-8") as f:
+        next(f)
+        for line in f:
+            p = line.rstrip("\n").split("\t")
+            towns.setdefault(p[0], []).append((p[3], p[4], p[9]))
+    out_dir = SITE / "data" / "names"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for old in out_dir.glob("*.json"):
+        old.unlink()
+    by_pref: dict = {}
+    for i, r in enumerate(records):
+        ts = towns.get(r["lg_code"], [])
+        if not ts:
+            continue
+        ja, en, pairs, index = [], [], [], {}
+        for name, chome, romaji in ts:
+            if name not in index:
+                index[name] = len(ja)
+                ja.append(name)
+                en.append(" ".join(w.capitalize() for w in romaji.split()))
+            pairs += [index[name], int(chome) if chome.isdigit() else 0]
+        by_pref.setdefault(r["lg_code"][:2], {})[str(i)] = [ja, en, pairs]
+    for pref, munis in by_pref.items():
+        (out_dir / f"{pref}.json").write_text(json.dumps({"m": munis}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return len(by_pref)
+
+
 def main() -> None:
     repo = Path(sys.argv[1] if len(sys.argv) > 1 else "../JADEN").resolve()
+    if "--names-only" in sys.argv:
+        print(build_names(repo), "prefecture name files")
+        return
     wheel = build_wheel(repo)
     counts = build_field(repo)
+    build_names(repo)
     commit = subprocess.run(["git", "-C", str(repo), "rev-parse", "--short", "HEAD"], capture_output=True,
                             text=True, check=True).stdout.strip()
     meta = {"wheel": wheel.name, "wheel_bytes": wheel.stat().st_size, "jaden_version": wheel.name.split("-")[1],

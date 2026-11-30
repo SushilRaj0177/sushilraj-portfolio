@@ -269,8 +269,9 @@ void main() {
   // The place found, in its municipality, in its prefecture: a ping runs out from the place through the municipality's
   // towns, then on, fainter, through the prefecture's, and stops at their borders, so the levels of the address show.
   float fd = length(pos.xy - uFocus.xy);
-  float wave = uFocus.w * exp(-pow((fd - uPulse * 0.4) / 0.035, 2.0)) * max(0.0, 1.0 - uPulse / 4.2) * (hi.r + hi.a * 0.5 * (1.0 - hi.r));
-  float near = uFocus.w * exp(-fd * fd / 0.0009) * onMap * (1.0 + uEmph.z * 1.6);
+  float fs = max(uFocus.z, 0.06);                          // close in, the place's glow and its ping shrink with the view
+  float wave = uFocus.w * exp(-pow((fd - uPulse * 0.4 * fs) / (0.035 * fs), 2.0)) * max(0.0, 1.0 - uPulse / 4.2) * (hi.r + hi.a * 0.5 * (1.0 - hi.r));
+  float near = uFocus.w * exp(-fd * fd / (0.0009 * fs * fs)) * onMap * (1.0 + uEmph.z * 1.6);
   // the municipality under the pointer lights up whole, so its extent shows; the one it left fades
   float hov = ((abs(aMuni - uHov.x) < 0.5 ? uHov.y : 0.0) + (abs(aMuni - uHov.z) < 0.5 ? uHov.w : 0.0)) * onMap;
   // a part of the address pointed at in the result lights its place on the map, and the rest steps back
@@ -467,7 +468,9 @@ export class Field extends EventTarget {
     for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = order[i]; order[i] = order[j]; order[j] = t; }
     const lat = new Float32Array(n), lon = new Float32Array(n), mu = new Float32Array(n);
     let k = 0, a = 0, b = 0;
+    const firstK = new Int32Array(munis.length);                 // where each municipality's towns begin, in file order
     for (let m = 0; m < munis.length; m++) {
+      firstK[m] = k;
       for (let j = 0; j < munis[m][7]; j++, k++) {
         a += points[2 * k]; b += points[2 * k + 1];
         const o = order[k];
@@ -475,6 +478,10 @@ export class Field extends EventTarget {
       }
     }
     this.lat = lat; this.lon = lon; this.muniOf = mu;
+    this.order = order; this.firstK = firstK;
+    // the towns' names arrive a prefecture at a time, when the map needs them
+    this.tName = new Array(n); this.tEn = new Array(n); this.tChome = new Uint8Array(n);
+    this.namesBase = url.replace(/[^/]*$/, "names"); this.namesLoading = new Map();
     this.geo = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) { const w = geoToWorld(lat[i], lon[i]); this.geo[2 * i] = w[0]; this.geo[2 * i + 1] = w[1]; }
     this.count = n;
@@ -723,6 +730,32 @@ export class Field extends EventTarget {
     this.emphTgt = [L === 0 ? 1 : 0, L === 1 ? 1 : 0, L === 2 ? 1 : 0];
   }
 
+  // the names of a prefecture's towns ("13" for Tokyo), fetched once
+  loadNames(pref) {
+    if (!pref || !this.namesBase) return Promise.resolve();
+    if (this.namesLoading.has(pref)) return this.namesLoading.get(pref);
+    const pr = fetch(`${this.namesBase}/${pref}.json`).then((r) => r.json()).then((d) => {
+      for (const [mi, [ja, en, pairs]] of Object.entries(d.m)) {
+        const k0 = this.firstK[+mi];
+        for (let j = 0; j < pairs.length / 2; j++) {
+          const o = this.order[k0 + j];
+          this.tName[o] = ja[pairs[2 * j]]; this.tEn[o] = en[pairs[2 * j]]; this.tChome[o] = pairs[2 * j + 1];
+        }
+      }
+      this.namesLoaded = (this.namesLoaded || 0) + 1;
+    }).catch(() => { this.namesLoading.delete(pref); });
+    this.namesLoading.set(pref, pr);
+    return pr;
+  }
+  prefOf(i) { const m = this.munis?.[this.muniOf[i]]; return m ? m.code.slice(0, 2) : null; }
+  // a town's name ("芝公園4丁目", or "Shibakoen 4-chome"), if its prefecture's names are here; bare skips the 丁目
+  townName(i, en = false, bare = false) {
+    const n = en ? this.tEn[i] : this.tName[i];
+    if (!n) return null;
+    const c = bare ? 0 : this.tChome[i];
+    return c ? (en ? `${n} ${c}-chome` : `${n}${c}丁目`) : n;
+  }
+
   // the light the pointer reads glows; -1 lets it go
   select(i) { this.sel = i; }
   // phones: a touch on the dark sends a ring of light out through the lights; the phone's tilt turns the view
@@ -924,7 +957,7 @@ export class Field extends EventTarget {
       const tf = this.touchFx, ta = tf ? this.time - tf.t0 : 0;
       gl.uniform4f(u.uTouch, tf ? tf.x : 0, tf ? tf.y : 0, tf ? ta * tf.speed : 0, tf ? Math.max(0, 1 - ta / 2.4) : 0);
       const fp = this.focus;
-      gl.uniform4f(u.uFocus, fp ? fp[0] : 0, fp ? fp[1] : 0, 0, fp ? 1 : 0);
+      gl.uniform4f(u.uFocus, fp ? fp[0] : 0, fp ? fp[1] : 0, this.lensScale, fp ? 1 : 0);
       gl.uniform1f(u.uPulse, fp ? ((this.time - this.focusT) % 4.2) : 0);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.hiTex); gl.uniform1i(u.uHi, 0);
       gl.bindVertexArray(this.vao);
