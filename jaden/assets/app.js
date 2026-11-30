@@ -1,6 +1,6 @@
 // sushilraj.dev/jaden — the page around the engine.
-import { STRINGS, format } from "./i18n.js?v=c18";
-import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c21";
+import { STRINGS, format } from "./i18n.js?v=c19";
+import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c22";
 import { Engine } from "./engine.js?v=c7";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -129,14 +129,14 @@ function skyPan() {
   const fx = -(b[1] - a[1]), fy = b[0] - a[0];                // across the spine, looking inland
   return { cx: p[0], cy: p[1], yaw: Math.atan2(-fx, fy) };
 }
-let heroState = null, consoleState = null, featState = null, story = null, sceneName = "hero", activeSection = "top";
+let heroState = null, consoleState = null, featState = null, sceneName = "hero", activeSection = "top";
 const SCENES = {
   hero: { form: FORM.MAP, window: $(".hero-window"), pitch: 0.6, yaw: (a) => yawFor(a) + 0.05 * Math.sin(performance.now() / 11000), fit: () => heroState?.fit || "japan", gain: 1, inset: () => keyInset() },
   console: { form: FORM.MAP, window: $(".map-window"), pitch: 0.5, yaw: () => 0.06 * Math.sin(performance.now() / 9000), fit: () => consoleState?.fit || "japan", gain: 1, minDist: 0.9, inset: () => keyInset() },
-  // How it works: the map follows one address through the five steps, framed beside them
-  stream: { form: FORM.MAP, window: $(".how-visual"), pitch: 0.55, yaw: () => 0.25 + 0.04 * Math.sin(performance.now() / 9000), fit: () => currentState()?.fit || "japan", get gain() { return narrow() ? 0.36 : 0.95; }, minDist: 0.3 },
-  // the evidence: test addresses landing all over Japan, answered in jade, declined in amber, never wrong
-  sea: { form: FORM.MAP, window: null, pitch: 0.8, yaw: () => 0.35 + performance.now() * 0.00002, fit: "japan", margin: 1.0, get gain() { return narrow() ? 0.42 : 0.6; }, amb: "pings", tests: true },
+  // How it works: a river of dust carrying real messy addresses, cleaned as they cross
+  stream: { form: FORM.STREAM, window: null, pitch: 0.32, yaw: 0, dist: 30, fit: { cx: 0, cy: 0 }, get gain() { return narrow() ? 0.9 : 1.45; } },
+  // the evidence: Kyoto's grid of streets, where addresses are written by street and direction
+  sea: { form: FORM.SEA, window: null, pitch: 1.0, yaw: 0, dist: 15, fit: { cx: 0, cy: -5 }, get gain() { return narrow() ? 0.62 : 1.4; }, amb: "rain", fog: [1.8, 3.6] },
   quiet: { form: FORM.MAP, window: null, pitch: 0, yaw: 0, fit: "japan", gain: 0.5, margin: 1.02 },
   // the quiet parts each have their own life
   // The features: Japan, low and turning, its towns lighting up now and then as if addresses were being checked; with
@@ -148,43 +148,18 @@ const SCENES = {
     get amb() { return featState ? featState.amb : "pings"; },
     get drop() { return narrow() ? 0.24 : 0; },                    // on a phone, below the entry being read
   },
-  // the footer: the camera comes down onto the one place, whose light becomes the jade dot of the j
-  fabric: { form: FORM.MAP, window: $(".fabric-stage"), fullWindow: true, pitch: 0.5, yaw: 0.15, fit: () => currentState()?.fit || "japan", gain: 0.95, minDist: 0.08 },
-  use: { form: FORM.MAP, window: null, pitch: 0.75, yaw: () => 0.2 + performance.now() * 0.00003, fit: () => currentState()?.fit || "japan", gain: 0.55 },
+  // the footer: Japan standing up, every town as tall as its neighbourhood is crowded, its cities named
+  fabric: {
+    form: FORM.FABRIC, window: $(".fabric-stage"), fit: () => (narrow() ? skyPan() : "japan"), margin: 1.12, fog: [1.1, 2.4],
+    get gain() { return narrow() ? 1.5 : 1.15; }, get drop() { return narrow() ? 0.3 : 0.2; },
+    get pitch() { return narrow() ? 1.24 : 1.12; }, get dist() { return narrow() ? 12.5 : undefined; },
+    yaw: () => (narrow() ? skyPan().yaw : 0.8),
+  },
+  use: { form: FORM.MAP, window: null, pitch: 0.75, yaw: () => performance.now() * 0.00004, fit: "japan", gain: 0.6, margin: 1.06 },
   paper: { form: FORM.MAP, window: null, pitch: 0.6, yaw: 0.35, fit: "japan", gain: 0.6, margin: 1.04, amb: "spores" },
 };
 const mapScene = () => sceneName === "hero" || sceneName === "console";
-function currentState() {
-  if (sceneName === "hero") return heroState;
-  if (sceneName === "console") return consoleState;
-  if (sceneName === "feat") return featState;
-  const s = storyStates();
-  if (!s) return null;
-  return sceneName === "stream" ? s.how[stageStep - 1] : sceneName === "use" ? s.use : sceneName === "fabric" ? s.finale : null;
-}
-// The story's one address, 港区芝公園4-2-8, as JADEN worked it out: what the map shows at each step of How it works,
-// near it at the close, and on it at the very end. (錦町1-2 stands for the addresses that could be in many places.)
-function storyStates() {
-  if (story || !field?.ready || !ex("normalize:shiba") || !ex("normalize:nishiki") || !ex("resolve:nishiki")) return story;
-  const shiba = stateForRecord(ex("normalize:shiba").data, "console");
-  if (!shiba?.focus) return null;
-  const f = shiba.focus, amb = stateForRecord(ex("normalize:nishiki").data, "hero");
-  let res = amb;
-  try { res = RENDER.resolve(ex("resolve:nishiki").data, {}).state; } catch { /* keep the ambiguous view */ }
-  const place = (half) => ({ hi: shiba.hi, focus: f, fit: boxAround(f.lat, f.lon, half) });
-  story = {
-    how: [
-      { hi: [] },                                                                        // clean: all of Japan settles
-      { hi: [{ pref: "東京都" }, { code: "131032", color: "jade", w: 0.45 }], fit: boxAround(35.69, 139.5, 0.5) },   // parse
-      place(0.3),                                                                        // verify: the place itself
-      { hi: [...(amb.hi || []), { code: "131032", color: "jade" }] },                    // decide: one place, or 93
-      { hi: res.hi, focus: res.focus, fit: res.fit },                                    // weigh: their chances
-    ],
-    use: place(0.6),
-    finale: place(0.09),
-  };
-  return story;
-}
+const currentState = () => (sceneName === "hero" ? heroState : sceneName === "console" ? consoleState : sceneName === "feat" ? featState : null);
 const mapSettled = () => field && field.ready && field.form.to === FORM.MAP && field.form.prog >= 1;
 
 function activateScene(name, section) {
@@ -199,8 +174,6 @@ function activateScene(name, section) {
   if (name === "hero") tickerStart(); else tickerStop();
   if (!mapScene()) hideHud();
   field?.emphasize(null);
-  if (name === "stream") { if (stageStep === 1) field?.settle(); field?.emphasize(stageStep === 2 ? "prefecture" : stageStep === 3 ? "city" : null); }
-  $("#finale")?.classList.toggle("on", name === "fabric");
   updateKeyNow();
 }
 
@@ -1422,12 +1395,6 @@ function setStage(n) {
     if (on && !s.classList.contains("on")) for (const b of $$(".bar-fill", s)) { b.style.animation = "none"; void b.offsetWidth; b.style.animation = ""; }
     s.classList.toggle("on", on);
   }
-  // the map behind follows the step
-  if (sceneName === "stream" && field?.ready) {
-    applyMapState(currentState());
-    if (n === 1) field.settle();
-    field.emphasize(n === 2 ? "prefecture" : n === 3 ? "city" : null);   // parse names the prefecture; verify, the municipality
-  }
 }
 
 // ------------------------------------------------------------------------------------------------ evidence chart
@@ -1479,6 +1446,131 @@ function countUp(el) {
   };
   requestAnimationFrame(step);
 }
+
+// ------------------------------------------------------------------------------------------------ the scenes' jobs
+// Each scene behind the words shows something real. The river carries real messy addresses, cleaned as they cross;
+// the city places addresses the way Kyoto writes them, by street and direction; the skyline names its cities.
+const sceneRoot = $("#sceneLabels");
+function tagSet(cls) {
+  const box = document.createElement("div");
+  box.className = `tags ${cls}`;
+  sceneRoot?.appendChild(box);
+  const els = [];
+  return {
+    get(i) { let el = els[i]; if (!el) { el = document.createElement("div"); el.className = "stag"; box.appendChild(el); els[i] = el; } return el; },
+    hide(from = 0) { for (let i = from; i < els.length; i++) els[i].classList.remove("on"); },
+  };
+}
+const place = (el, p, dx = 0, dy = 0) => { el.style.transform = `translate3d(${(p.x + dx).toFixed(1)}px, ${(p.y + dy).toFixed(1)}px, 0)`; };
+const settled = (form) => field?.ready && field.form.to === form && field.form.prog >= 1;
+
+// The river: real addresses from JADEN's examples ride the middle of the stream, as typed, and come out clean.
+const WAVE_EX = ["fullwidth", "kana", "kanji", "typofix", "merged", "fuchu", "sapporo", "kyoto"];
+const waveTags = tagSet("wave");
+const riders = [0, 1, 2].map((k) => ({ s0: k / 3, ex: k, prev: 1, clean: false, seq: 0 }));
+function updateWave() {
+  if (sceneName !== "stream" || !settled(FORM.STREAM) || !examples.items["normalize:fullwidth"]) return waveTags.hide();
+  const t = field.time * field.motion, W = innerWidth, H = innerHeight, phone = narrow();
+  riders.forEach((R, k) => {
+    const el = waveTags.get(k);
+    if (phone && k > 0) return el.classList.remove("on");
+    const s = (R.s0 + field.time * 0.028) % 1;
+    if (s < R.prev) { R.ex = (R.ex + 3) % WAVE_EX.length; R.clean = false; R.seq++; el.textContent = ""; }
+    R.prev = s;
+    const d = ex(`normalize:${WAVE_EX[R.ex]}`)?.data;
+    const p = d && field.toScreen((s - 0.5) * 46, Math.sin(s * 7 + t * 0.22) * 2.4, Math.cos(s * 5 + t * 0.18) * 1.7);
+    // on a wide screen it rides only beside the words, on a phone only above them
+    const show = p && p.x > (phone ? 24 : W * 0.5) && p.x < W - 24 && p.y > 80 && p.y < (phone ? H * 0.42 : H - 40);
+    el.classList.toggle("on", !!show);
+    if (!p) return;
+    place(el, p);
+    if (!R.clean && p.x > W * (phone ? 0.5 : 0.74)) {
+      R.clean = true;
+      el.classList.add("clean");
+      const my = R.seq;
+      scramble(el, d.canonical || d.input, 700, () => my === R.seq);
+    } else if (!R.clean && el.textContent !== d.input) { el.classList.remove("clean"); el.textContent = d.input; }
+  });
+}
+
+// The city: Kyoto's streets by name, and each address placed the Kyoto way: on a street, past a crossing, which way.
+const KYOTO_NS = ["大宮", "猪熊", "黒門", "葭屋町", "堀川", "醒ヶ井", "油小路", "小川", "西洞院", "釜座", "新町", "衣棚", "室町", "両替町", "烏丸",
+  "車屋町", "東洞院", "間之町", "高倉", "堺町", "柳馬場", "富小路", "麩屋町", "御幸町", "寺町", "河原町", "木屋町", "川端"];     // west to east
+const KYOTO_EW = ["丸太町", "竹屋町", "夷川", "二条", "押小路", "御池", "姉小路", "三条", "六角", "蛸薬師", "錦小路", "四条", "綾小路", "仏光寺",
+  "高辻", "松原", "万寿寺", "五条"];                                                                                         // north to south
+const nsAt = (kx) => KYOTO_NS[kx - 8], ewAt = (ky) => KYOTO_EW[21 - ky];
+const gx = (i) => ((i + 0.5) / 44 - 0.5) * 36, gy = (j) => ((j + 0.5) / 30 - 0.5) * 24 - 3;
+const cityZ = (x, y, t) => Math.sin(x * 0.32 + t * 0.55) * Math.cos(y * 0.27 + t * 0.38) * 0.75 + Math.sin(Math.hypot(x, y + 8) * 0.45 - t * 0.7) * 0.35;
+const cityTags = tagSet("city"), streetTags = tagSet("street");
+let cityTag = null;
+function placeAddress(d) {
+  if (narrow() || d.kx == null || d.x < 1 || (cityTag && performance.now() - cityTag.at < 3200)) return;   // beside the words, not under them
+  const ns = nsAt(d.kx), ew = ewAt(d.ky), dir = ["上る", "下る", "東入る", "西入る"][Math.floor(Math.random() * 4)];
+  const text = dir === "上る" || dir === "下る" ? `${ns}通${ew}${dir}` : `${ew}通${ns}${dir}`;
+  const north = dir === "上る" || (dir !== "下る" && Math.random() < 0.5);
+  const ward = d.ky === 21 && north ? "上京区" : d.ky > 10 || (d.ky === 10 && north) ? "中京区" : "下京区";
+  cityTag = { x: d.x, y: d.y, at: performance.now(), html: `<span lang="ja">${esc(text)}</span><small lang="ja">→ ${esc(ward)}</small>` };
+  const el = cityTags.get(0);
+  el.innerHTML = cityTag.html;
+}
+const STREET_NAMES = [["ew", 21], ["ew", 16], ["ew", 10], ["ew", 4], ["ns", 12], ["ns", 22], ["ns", 33]];
+function updateCity() {
+  if (sceneName !== "sea" || !settled(FORM.SEA)) { cityTags.hide(); streetTags.hide(); return; }
+  const t = field.time * field.motion, W = innerWidth, H = innerHeight;
+  if (narrow()) { cityTags.hide(); streetTags.hide(); return; }
+  const el = cityTags.get(0);
+  const live = cityTag && performance.now() - cityTag.at < 3000;
+  const p = live && field.toScreen(cityTag.x, cityTag.y, cityZ(cityTag.x, cityTag.y, t));
+  el.classList.toggle("on", !!(p && p.x > W * 0.52 && p.x < W - 40 && p.y > 90 && p.y < H - 60));
+  if (p) place(el, p);
+  // the great streets, named quietly where they run off the edge of the city in view
+  STREET_NAMES.forEach(([kind, i], k) => {
+    const tag = streetTags.get(k);
+    if (!tag.textContent) tag.textContent = `${kind === "ew" ? ewAt(i) : nsAt(i)}通`;
+    const x = kind === "ew" ? 11 : gx(i), y = kind === "ew" ? gy(i) : 6.5;
+    const q = field.toScreen(x, y, cityZ(x, y, t));
+    tag.classList.toggle("on", !!(q && q.x > W * 0.5 && q.x < W - 30 && q.y > 90 && q.y < H - 40));
+    if (q) place(tag, q);
+  });
+}
+
+// The skyline: its cities named, with how many registered towns stand round them
+const SKY_CITIES = [["東京", "Tokyo", 35.69, 139.76], ["大阪", "Osaka", 34.69, 135.5], ["名古屋", "Nagoya", 35.17, 136.9], ["横浜", "Yokohama", 35.45, 139.63],
+  ["札幌", "Sapporo", 43.06, 141.35], ["福岡", "Fukuoka", 33.59, 130.4], ["京都", "Kyoto", 35.01, 135.76], ["神戸", "Kobe", 34.69, 135.19],
+  ["仙台", "Sendai", 38.27, 140.87], ["広島", "Hiroshima", 34.39, 132.46]];
+const skyTags = tagSet("sky");
+let skyCities = null;
+function skyData() {
+  if (skyCities || !field?.ready) return skyCities;
+  const c = field.cell;
+  skyCities = SKY_CITIES.map(([ja, en, lat, lon]) => {
+    const [x, y] = geoToWorld(lat, lon), cx = Math.floor(x / c), cy = Math.floor(y / c);
+    let n = 0;
+    for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) n += field.grid.get((cx + dx) * 100003 + (cy + dy))?.length || 0;
+    const i = field.nearest(x, y, 0.3);
+    return { ja, en, x, y, n, h: i >= 0 ? field.word[2 * i] : 0 };
+  }).sort((a, b) => b.n - a.n);
+  return skyCities;
+}
+function updateSky() {
+  const cities = sceneName === "fabric" && settled(FORM.FABRIC) ? skyData() : null;
+  if (!cities) return skyTags.hide();
+  const t = field.time * field.motion, stage = $(".fabric-stage").getBoundingClientRect(), cap = narrow() ? 3 : 7, placed = [];
+  cities.forEach((C, k) => {
+    const el = skyTags.get(k);
+    if (!el.innerHTML || el.dataset.lang !== lang) { el.innerHTML = `<span lang="ja">${esc(C.ja)}</span><small>${lang === "en" ? `${esc(C.en)} · ` : ""}${esc(t2("sky.towns", { n: num(C.n) }))}</small>`; el.dataset.lang = lang; }
+    const z = C.h * 1.05 * (0.86 + 0.14 * Math.sin(t * 0.6 + C.x * 0.7 - C.y * 0.3)) + 0.06;
+    const p = field.toScreen(C.x, C.y, z);
+    let ok = p && placed.length < cap && p.x > stage.left + 40 && p.x < stage.right - 40 && p.y > Math.max(stage.top, 70) + 30 && p.y < stage.bottom;
+    if (ok) {
+      const r = { x0: p.x - 60, x1: p.x + 60, y0: p.y - 44, y1: p.y };
+      if (placed.some((q) => overlaps(r, q, 8))) ok = false; else placed.push(r);
+    }
+    el.classList.toggle("on", !!ok);
+    if (p) place(el, p);
+  });
+}
+const t2 = (key, vars) => t(key, vars);
 
 // ------------------------------------------------------------------------------------------------ the features' examples on the map
 // Each entry's example, worked out by JADEN ahead of time, shown where it lies while the pointer is on the entry (on a
@@ -1597,7 +1689,8 @@ async function boot() {
   for (const el of $$(".hero .rv")) el.classList.add("in");
   runExample("normalize:shiba");
   if (field) {
-    field.onFrame = (dt, now) => { updateCallouts(); rePick(); updateHud(dt); updateKey(); refreshLabels(now); placeLabels(); drawLocator(now); };
+    field.onFrame = (dt, now) => { updateWave(); updateCity(); updateSky(); updateCallouts(); rePick(); updateHud(dt); updateKey(); refreshLabels(now); placeLabels(); drawLocator(now); };
+    field.onDrop = placeAddress;
     field.addEventListener("ready", () => {
       cityMunis = CITY_LABELS.map(([pref, name, ja, en]) => ({ m: field.munis.find((x) => x.pref === pref && x.name === name), ja, en })).filter((x) => x.m && x.m.lat != null);
       buildLocator();

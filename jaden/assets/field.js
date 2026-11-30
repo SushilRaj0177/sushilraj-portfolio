@@ -138,13 +138,15 @@ vec3 city(vec3 r, float t, inout vec2 tag) {
   if (r.y < 0.42) {
     bool ew = r.y < 0.21;
     float j = floor(fract(r.z * 7.31) * (ew ? NY : NX));
-    float w = mod(j, 5.0) == 2.0 ? 0.085 : 0.04;
+    bool ave = ew ? (j == 4.0 || j == 10.0 || j == 16.0 || j == 21.0) : (j == 12.0 || j == 22.0 || j == 33.0);
+    float w = ave ? 0.085 : 0.04;
     if (ew) { x = (r.x - 0.5) * W; y = ((j + 0.5) / NY - 0.5) * D + YC + a * w; }
     else { x = ((j + 0.5) / NX - 0.5) * W + a * w; y = (r.x - 0.5) * D + YC; }
     tag.x = w > 0.05 ? 0.3 : 0.0;
   } else if (r.y < 0.54) {
     bool ew = r.y < 0.48;
-    float j = floor(fract(r.z * 5.17) * (ew ? 6.0 : 9.0)) * 5.0 + 2.0;
+    float k = floor(fract(r.z * 5.17) * (ew ? 4.0 : 3.0));
+    float j = ew ? (k < 1.0 ? 4.0 : k < 2.0 ? 10.0 : k < 3.0 ? 16.0 : 21.0) : (k < 1.0 ? 12.0 : k < 2.0 ? 22.0 : 33.0);
     float dir = fract(r.z * 53.0) < 0.5 ? -1.0 : 1.0;
     float s = fract(r.x + t * (0.005 + 0.007 * fract(r.z * 17.0)) * dir);
     if (ew) { x = (s - 0.5) * W; y = ((j + 0.5) / NY - 0.5) * D + YC + dir * 0.04; }
@@ -854,7 +856,9 @@ export class Field extends EventTarget {
       } else {
         // an address found: a ring of light from a crossing of the streets in view
         const kx = 8 + Math.floor(Math.random() * 28), ky = 4 + Math.floor(Math.random() * 18);
-        this.drops.push({ x: ((kx + 0.5) / 44 - 0.5) * 36, y: ((ky + 0.5) / 30 - 0.5) * 24 - 3, t0: this.time, life: 4.5 });
+        const drop = { x: ((kx + 0.5) / 44 - 0.5) * 36, y: ((ky + 0.5) / 30 - 0.5) * 24 - 3, t0: this.time, life: 4.5, kx, ky };
+        this.drops.push(drop);
+        if (this.onDrop) this.onDrop(drop);
         this.dropAt = this.time + 0.35 + Math.random() * 1.0;
       }
     }

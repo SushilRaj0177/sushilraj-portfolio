@@ -102,7 +102,7 @@ export const STRINGS = {
     "how.label": "Step", "how.raw": "As typed", "how.cleaned": "Cleaned",
     "how.src.mic": "MIC municipality code · check digit {d} ✓", "how.src.town": "MLIT registered towns ✓", "how.src.chome": "MLIT 丁目 list ✓", "how.src.postal": "Japan Post postal data ✓",
     "how.d.ok": "One place left: answer.", "how.d.amb": "93 places left: say so, list them.", "how.d.bad": "No such place: reject.",
-    "how.w.bar": "JADEN answers only above {t}", "ft.more": "Also",
+    "how.w.bar": "JADEN answers only above {t}", "ft.more": "Also", "sky.towns": "{n} towns round it", "sky.cap": "Every registered town in Japan, standing as tall as its neighbourhood is crowded.",
 
     "ev.kicker": "03 — Evidence",
     "ev.title": "Tested on millions of real addresses — with the rules <em>written down first.</em>",
@@ -292,7 +292,7 @@ export const STRINGS = {
     "how.label": "手順", "how.raw": "入力どおり", "how.cleaned": "整えた後",
     "how.src.mic": "総務省 団体コード・検査数字 {d} ✓", "how.src.town": "国土交通省 登録町字 ✓", "how.src.chome": "国土交通省 丁目一覧 ✓", "how.src.postal": "日本郵便 郵便番号データ ✓",
     "how.d.ok": "一か所に絞れた：回答する。", "how.d.amb": "93 か所残った：そう伝え、すべて示す。", "how.d.bad": "該当なし：退ける。",
-    "how.w.bar": "{t} 以上でのみ回答", "ft.more": "ほかにも",
+    "how.w.bar": "{t} 以上でのみ回答", "ft.more": "ほかにも", "sky.towns": "周辺 {n} 町字", "sky.cap": "日本のすべての町字を、まわりの町字の多さに応じた高さで立てています。",
 
     "ev.kicker": "03 — 検証",
     "ev.title": "数百万件の実在の住所で検証。<em>ルールは先に公開</em>してから。",

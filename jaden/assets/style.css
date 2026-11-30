@@ -1264,3 +1264,31 @@ html[lang="ja"] .stat .src { font-family: var(--font-jp); }
 @media (prefers-reduced-motion: reduce) { .finale .j-stone, .finale .j-halo, .finale .j-body, .finale .j-loose { transition: none; animation: none; } }
 /* on a phone the story's map lies behind the words: they keep a halo of dark */
 @media (max-width: 1020px) { .how-step h3, .how-step p, .step-visual { text-shadow: 0 0 14px rgba(1, 7, 5, .95), 0 0 4px rgba(1, 7, 5, .9); } }
+
+/* =============================================================================================================
+   The scenes' jobs: words that ride the pictures, so each one shows something real. Quiet, few, never over the text.
+   ============================================================================================================= */
+.scenelabels { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+.stag {
+  position: absolute; left: 0; top: 0; white-space: nowrap; opacity: 0; will-change: transform;
+  font: 500 13px/1.3 var(--font-jp); color: var(--fg-2); letter-spacing: .02em; text-shadow: var(--halo);
+  transition: opacity .9s var(--ease-soft), color .9s var(--ease-soft);
+}
+.stag.on { opacity: .9; }
+.stag small { display: block; margin-top: 2px; font: 500 11.5px var(--font-sans); color: var(--fg-3); letter-spacing: .01em; }
+html[lang="ja"] .stag small { font-family: var(--font-jp); }
+/* the river: an address as typed, translucent; clean, it lights jade */
+.wave .stag { translate: -50% -170%; font-size: 15px; color: var(--fg-2); }
+.wave .stag.clean { color: var(--jade-100); }
+.wave .stag .scr { color: var(--jade-300); opacity: .7; }
+/* the city: an address placed by its streets; the great streets named, faint */
+.city .stag { translate: -50% -150%; font-size: 14px; color: var(--fg); }
+.city .stag small { color: var(--jade-300); }
+.street .stag { translate: 8px -50%; font-size: 11.5px; color: var(--fg-3); }
+.street .stag.on { opacity: .55; }
+/* the skyline: each city's name over its tallest towers */
+.sky .stag { translate: -50% -100%; text-align: center; font-size: 13px; color: var(--fg); }
+.sky .stag small { font-size: 11px; }
+.sky-cap { position: absolute; left: 0; bottom: 6px; margin: 0; max-width: 34em; font-size: 13px; line-height: 1.6; color: var(--fg-3); }
+@media (max-width: 720px) { .sky-cap { bottom: 0; font-size: 12.5px; } .fabric-stage { height: 62vh; height: 62svh; } }
+
