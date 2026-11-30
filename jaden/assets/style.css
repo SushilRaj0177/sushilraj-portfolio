@@ -975,13 +975,13 @@ html[lang="ja"] h2.title, html[lang="ja"] .how-step h3, html[lang="ja"] .chart-w
    opens round the light, the name settles in after it, and how to check it comes last */
 .hud-pin { transition: opacity .45s var(--ease-soft); }
 .hud-label {
-  left: 34px; top: 22px; min-width: 0; max-width: 300px; padding: 0; border: 0; background: none; box-shadow: none;
+  left: 26px; top: 16px; min-width: 0; max-width: 300px; padding: 0; border: 0; background: none; box-shadow: none;
   backdrop-filter: none; -webkit-backdrop-filter: none; text-shadow: var(--halo), 0 0 40px rgba(2, 8, 7, .85);
   opacity: 0; transform: translateY(5px); transition: opacity .55s var(--ease-soft) .08s, transform .7s var(--ease-soft) .08s;
 }
 .hud-pin.on .hud-label { opacity: 1; transform: none; }
-.hud-label.flip-x { left: auto; right: 34px; text-align: right; }
-.hud-label.flip-y { top: auto; bottom: 22px; }
+.hud-label.flip-x { left: auto; right: 26px; text-align: right; }
+.hud-label.flip-y { top: auto; bottom: 16px; }
 .hud-sub { margin-top: 4px; color: var(--fg-2); }
 .hud-act { margin-top: 7px; font: 500 11px var(--font-mono); letter-spacing: .04em; text-transform: none; color: var(--jade-300); opacity: 0; transition: opacity .7s var(--ease-soft) .5s; }
 .hud-pin.on .hud-act { opacity: .85; }
@@ -1038,4 +1038,147 @@ html[lang="ja"] h2.title, html[lang="ja"] .how-step h3, html[lang="ja"] .chart-w
 .foot-grid a:hover { transition-duration: .45s; }
 .foot-bottom a { transition: color .9s var(--ease-soft), border-color .9s var(--ease-soft); }
 .foot-bottom a:hover { transition-duration: .45s; }
+
+/* =============================================================================================================
+   Clean minimalism. Nothing is drawn round anything: no outlines, frames, corner brackets, crosshairs or rules.
+   Things are set apart by space and by tone; status is a coloured word; small labels are quiet sentence-case words;
+   where an action matters it is filled, and everything else is plain text.
+   ============================================================================================================= */
+:root { --tone: rgba(255, 255, 255, .045); --tone-2: rgba(255, 255, 255, .075); --tone-jade: rgba(47, 211, 154, .13); --tone-amber: rgba(255, 181, 71, .12); }
+
+/* the mark: a j of dust under a jade stone; the stone settles in, the loose grains keep drifting off */
+.brand svg { width: 30px; height: 30px; overflow: visible; }
+.mark .j-body, .mark .j-loose, .mark .j-stone, .mark .j-halo { transform-box: fill-box; transform-origin: center; }
+.mark.play .j-body { animation: jBody 1.4s var(--ease-out) both; }
+.mark.play .j-stone { animation: jStone 1.3s cubic-bezier(.2, 1.4, .3, 1) .35s both; }
+.mark .j-loose { animation: jLoose 7s ease-in-out infinite; }
+.mark .j-halo { transition: transform 1s var(--ease-soft); }
+.brand:hover .mark .j-halo { transform: scale(1.35); transition-duration: .6s; }
+@keyframes jBody { from { opacity: 0; transform: translateY(6%); } to { opacity: 1; transform: none; } }
+@keyframes jStone { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: none; } }
+@keyframes jLoose { 0%, 100% { transform: translate(0, 0); opacity: 1; } 50% { transform: translate(-5%, 6%); opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .mark.play .j-body, .mark.play .j-stone, .mark .j-loose { animation: none; } }
+
+/* small words say what things are, quietly: no capitals, no tracking, no instrument type */
+.kicker, .eyebrow, .sec-label, .chips-label, .stage-label, .foot-grid h4, .facts-grid dt, .part small, .timeline .when, .install .lbl2,
+.how-step .num, details.json summary, .hud-act, .hud-sub, .res-head .reason, .res-head .lat, .callout .tag small, .map-window .map-hint {
+  font-family: var(--font-sans); text-transform: none; letter-spacing: .005em;
+}
+html[lang="ja"] :is(.kicker, .eyebrow, .sec-label, .chips-label, .stage-label, .foot-grid h4, .facts-grid dt, .part small, .timeline .when,
+  .install .lbl2, details.json summary, .hud-act, .hud-sub, .res-head .reason, .res-head .lat, .callout .tag small) { font-family: var(--font-jp); }
+.kicker { font-size: 14px; font-weight: 500; gap: 0; }
+.kicker::before { display: none; }
+.eyebrow { font-size: 13.5px; font-weight: 400; color: var(--fg-2); }
+.sec-label, .chips-label, .stage-label, .foot-grid h4 { font-size: 13px; font-weight: 500; color: var(--fg-3); }
+.facts-grid dt, .part small { font-size: 12px; font-weight: 400; }
+.how-step .num { font-size: 14px; font-weight: 500; }
+.res-head .lat { font-size: 12.5px; }
+.hud-act { font-size: 12.5px; }
+
+/* status is a coloured word with a point of light, never a pill */
+.pill, .pill.ok, .pill.warn, .pill.bad {
+  height: auto; padding: 0; border-radius: 0; background: none; box-shadow: none; gap: 8px;
+  font: 500 13.5px var(--font-sans); letter-spacing: .005em; text-transform: none;
+}
+html[lang="ja"] .pill { font-family: var(--font-jp); }
+.badges { gap: 10px 26px; }
+
+/* the bar: the mark, the sections, and three quiet words; no outlined pills, no rule beneath */
+.bar.scrolled { box-shadow: none; }
+.engine { height: 34px; padding: 0 2px; gap: 9px; border: 0; background: none; font: 500 13px var(--font-sans); letter-spacing: .005em; }
+html[lang="ja"] .engine { font-family: var(--font-jp); }
+.engine .engine-ring { display: none; }
+.engine::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--fg-3); transition: background .6s var(--ease-soft), box-shadow .6s var(--ease-soft); }
+.engine[data-state="busy"]::before { background: var(--amber); animation: dotPulse 1.1s ease-in-out infinite; }
+.engine[data-state="ready"]::before { background: var(--jade-300); box-shadow: 0 0 10px var(--jade-400); }
+.engine[data-state="error"]::before { background: var(--cinnabar); }
+@keyframes dotPulse { 50% { opacity: .3; } }
+.pill-btn { min-width: 0; padding: 0 4px; border: 0; background: none; font-size: 13.5px; }
+.bar-tools { gap: 18px; }
+.nav a::after { left: 50%; right: auto; bottom: -3px; width: 4px; height: 4px; border-radius: 50%; transform: translateX(-50%) scale(0); }
+.nav a:hover::after, .nav a.on::after { transform: translateX(-50%) scale(1); }
+.engine-pop { border: 0; }
+
+/* the hero's example: two lines of type and a coloured word, no box round them */
+.ticker { padding: 0; border: 0; border-radius: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.ticker-tag, .ticker-bar { display: none; }
+.ticker-row { grid-template-columns: minmax(0, 1fr) auto; gap: 18px; min-height: 0; }
+.ticker-in { font-size: 15px; color: var(--fg-3); }
+.ticker-out { font-size: 20px; margin-top: 2px; }
+.ticker-note { margin-top: 14px; padding-top: 0; border-top: 0; }
+@media (max-width: 720px) { .ticker-row { grid-template-columns: minmax(0, 1fr); } .ticker-row .pill { grid-column: 1; } }
+.btn-ghost, .btn-ghost:hover { background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; transform: none; }
+.btn-ghost { padding: 0 10px; }
+.btn-ghost:hover { color: var(--jade-300); }
+.scroll-cue { display: none; }
+
+/* panels hold text over the lights by tone alone */
+.glass { border: 0; box-shadow: 0 30px 90px -40px rgba(0, 0, 0, .9); }
+.result { border: 0; background: rgba(0, 0, 0, .3); }
+
+/* the map: the light itself is the marker; names sit beside it, nothing is drawn round it */
+.hud-ring, .hud-stem { display: none; }
+.callout .stem, .callout .dot { display: none; }
+.callout .tag { bottom: calc(10px + var(--lift, 0px)); }
+.callout.small .tag { bottom: calc(8px + var(--lift, 0px)); }
+.callout-count { padding: 0; border: 0; border-radius: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; font: 500 14px var(--font-sans); letter-spacing: .005em; text-shadow: var(--halo); }
+.map-key { border: 0; border-radius: 16px; background: rgba(2, 10, 8, .82); box-shadow: 0 24px 60px -30px rgba(0, 0, 0, .9); }
+.map-key.collapsed { background: none; box-shadow: none; }
+.map-key.collapsed::before { display: none; }
+.map-key .locator { box-shadow: none; border-radius: 10px; background: rgba(255, 255, 255, .03); }
+.key-legend { border-top: 0; padding-top: 4px; }
+.key-legend .k-hover i { width: 9px; height: 9px; border: 0; background: rgba(116, 240, 194, .45); box-shadow: 0 0 8px rgba(47, 211, 154, .6); }
+
+/* the console: fields, examples and parts are tones, the selected one a little greener */
+.tab[aria-selected="true"] { box-shadow: none; background: var(--tone-jade); }
+.input, .textarea { border: 0; background: var(--tone); }
+.input:focus, .textarea:focus { background: var(--tone-2); box-shadow: 0 18px 40px -24px rgba(47, 211, 154, .8); }
+.input:focus-visible, .textarea:focus-visible { outline: none; }
+.chip { border: 0; background: var(--tone); }
+.chip:hover { background: rgba(47, 211, 154, .1); }
+.chip.on { background: var(--tone-jade); }
+.suggest { border: 0; }
+.part, .part.ok { box-shadow: none; }
+.part { background: var(--tone); }
+.part.ok { background: rgba(47, 211, 154, .1); }
+.part.inferred { border: 0; background: var(--tone-amber); }
+.cand { box-shadow: none; background: rgba(255, 181, 71, .1); }
+.facts-grid { gap: 16px 24px; margin-top: 22px; background: none; border-radius: 0; overflow: visible; }
+.facts-grid div { padding: 0; background: none; }
+.why li, .found li, .checks li { border-top: 0; }
+details.json { border-top: 0; padding-top: 4px; }
+.small-btn { border: 0; background: var(--tone-2); }
+.small-btn:hover { background: rgba(47, 211, 154, .14); }
+.small-btn.jade { background: rgba(47, 211, 154, .18); }
+.timeline { border-left: 0; }
+.timeline li { padding-left: 22px; }
+.timeline li::before { left: 0; }
+.marked mark { box-shadow: none; }
+.wait .spin { width: 8px; height: 8px; border: 0; background: var(--jade-300); box-shadow: 0 0 10px var(--jade-400); animation: dotPulse 1s ease-in-out infinite; }
+
+/* how it works, the evidence, the features, the code, the paper, the footer: space and tone, no lines */
+.seg span { box-shadow: none; background: var(--tone); background: color-mix(in srgb, var(--c, #74f0c2) 14%, transparent); }
+.decide .case { box-shadow: none; padding-left: 0; }
+@media (max-width: 1020px) { .how-visual .stage.glass { background: rgba(3, 14, 11, .96); } }
+.chart-wrap .honest { border-left: 0; border-radius: 12px; background: rgba(255, 181, 71, .07); }
+.feat.glass, .feat.glass:hover { box-shadow: none; background: none; }
+.copy-line { border: 0; background: var(--tone); }
+.copy { border: 0; background: none; padding: 0 6px; color: var(--fg-3); }
+.copy:hover { color: var(--fg); }
+.copy.done { color: var(--jade-300); }
+.paper-facts { gap: 18px 28px; background: none; border-radius: 0; overflow: visible; }
+.paper-facts li { padding: 0; background: none; }
+.foot-grid { border-top: 0; }
+.foot-bottom a { height: auto; padding: 0; border: 0; }
+@media (max-width: 720px) { .dock-now, .dock-menu { border: 0; } }
+/* the last instrument type goes: captions, links and values read as words */
+.stage .cap { display: block; margin-bottom: 6px; font: 500 12.5px var(--font-sans); color: var(--fg-3); letter-spacing: .005em; }
+html[lang="ja"] .stage .cap { font-family: var(--font-jp); }
+.key-toggle, .seemap { font: 500 12.5px var(--font-sans); letter-spacing: .005em; text-decoration: none; }
+html[lang="ja"] .key-toggle, html[lang="ja"] .seemap { font-family: var(--font-jp); }
+.key-toggle:hover, .seemap:hover { color: var(--fg); }
+.back { font: 13px var(--font-sans); letter-spacing: .005em; }
+.facts-grid dd { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+.paper-card .meta { font: 13px var(--font-sans); letter-spacing: .005em; }
+.brand svg { width: 34px; height: 34px; }
 

@@ -217,7 +217,7 @@ function updateCallouts() {
     if (!c.w) {
       const tag = c.el.querySelector(".tag, .callout-count");
       c.w = tag.offsetWidth; c.h = tag.offsetHeight;
-      c.base = c.count ? -c.h / 2 : c.el.classList.contains("small") ? 22 : 34;
+      c.base = c.count ? -c.h / 2 : c.el.classList.contains("small") ? 8 : 10;
     }
     const flip = !c.count && p.x + c.w > innerWidth - 12;   // near the right edge: hang the label leftwards
     c.el.classList.toggle("left", flip);
@@ -1000,7 +1000,7 @@ function placeHudLabel(s) {
   const floor = keyEl.classList.contains("on") ? keyEl.getBoundingClientRect().top - 8 : innerHeight - 8;
   let best = null;
   for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-    const x0 = sx > 0 ? s.x + 34 : s.x - 34 - w, y0 = sy > 0 ? s.y + 22 : s.y - 22 - h;   // clear of the lens's glow
+    const x0 = sx > 0 ? s.x + 26 : s.x - 26 - w, y0 = sy > 0 ? s.y + 16 : s.y - 16 - h;   // clear of the lens's glow
     const out = x0 < 8 || x0 + w > innerWidth - 8 || y0 < 72 || y0 + h > floor;
     const clash = taken.some((r) => x0 < r.right + 6 && x0 + w > r.left - 6 && y0 < r.bottom + 6 && y0 + h > r.top - 6);
     const cost = (out ? 2 : 0) + (clash ? 1 : 0);
@@ -1337,7 +1337,7 @@ function renderStage() {
   const segs = [["prefecture", c.prefecture, "#8fd9ff"], ["city", c.city, "#74f0c2"], ["town", c.town, "#b8f5a0"], ["chome", `${c.chome}丁目`, "#ffd08a"], ["ban", `${c.ban}番`, "#ffb0c8"], ["go", `${c.go}号`, "#c9b8ff"]];
   const thr = nishiki.threshold;
   const views = [
-    `<div class="raw" lang="ja"><small class="mono" style="display:block;font-size:11px;letter-spacing:.12em;color:var(--fg-3);margin-bottom:6px">${esc(t("how.raw").toUpperCase())}</small>${raw}</div><div class="arrow-down">↓</div><div class="clean" lang="ja"><small class="mono" style="display:block;font:11px var(--font-mono);letter-spacing:.12em;color:var(--fg-3);margin-bottom:6px">${esc(t("how.cleaned").toUpperCase())}</small>東京都港区芝公園4-2-8</div><p class="msg mono" style="font-size:12px">〒105-0011 → ${esc(t("r.postal"))}</p>`,
+    `<div class="raw" lang="ja"><small class="cap">${esc(t("how.raw"))}</small>${raw}</div><div class="arrow-down">↓</div><div class="clean" lang="ja"><small class="cap">${esc(t("how.cleaned"))}</small>東京都港区芝公園4-2-8</div><p class="msg mono" style="font-size:12px">〒105-0011 → ${esc(t("r.postal"))}</p>`,
     `<div class="seg" lang="ja">${segs.map(([k, v, col]) => `<span style="--c:${col}">${esc(v)}<small>${esc(t(`part.${k}`))}</small></span>`).join("")}</div><p class="msg" style="margin-top:22px" lang="ja">京都市中京区<b>寺町通御池上る</b>上本能寺前町 · 札幌市中央区<b>北1条西2丁目</b></p>`,
     `<ul class="checks" lang="ja"><li><span class="tick">✓</span><span class="what">港区</span><span class="src">131032 · ${esc(t("how.src.mic", { d: "2" }))}</span></li><li><span class="tick">✓</span><span class="what">芝公園</span><span class="src">${esc(t("how.src.town"))}</span></li><li><span class="tick">✓</span><span class="what">4丁目</span><span class="src">${esc(t("how.src.chome"))}</span></li><li><span class="tick">✓</span><span class="what">〒105-0011</span><span class="src">${esc(t("how.src.postal"))}</span></li></ul>`,
     `<div class="decide"><div class="case"><div><b lang="ja">港区芝公園4-2-8</b><small>${esc(t("how.d.ok"))}</small></div><span class="pill ok">${esc(t("status.ACCEPTED"))}</span></div><div class="case"><div><b lang="ja">錦町1-2</b><small>${esc(t("how.d.amb"))}</small></div><span class="pill warn">${esc(t("status.AMBIGUOUS"))} · ${amb.candidates.length}</span></div><div class="case"><div><b lang="ja">東京タワー</b><small>${esc(t("how.d.bad"))}</small></div><span class="pill bad">${esc(t("status.UNSUPPORTED"))}</span></div></div>`,
