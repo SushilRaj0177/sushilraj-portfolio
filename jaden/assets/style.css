@@ -1364,3 +1364,8 @@ html[lang="ja"] .hud-geo { font-family: var(--font-jp); }
   html[lang="ja"] .dock-now, html[lang="ja"] .dock-menu a { font-family: var(--font-jp); }
   footer { padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px)); }
 }
+/* while a phone's suggestions are open they stand in for the button below the field: solid, and the button out of sight */
+@media (max-width: 720px) {
+  .field-row .suggest { background: rgb(3, 14, 11); }
+  .field-row:has(.suggest:not([hidden])) .go { visibility: hidden; }
+}
