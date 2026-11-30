@@ -1182,3 +1182,54 @@ html[lang="ja"] .key-toggle, html[lang="ja"] .seemap { font-family: var(--font-j
 .paper-card .meta { font: 13px var(--font-sans); letter-spacing: .005em; }
 .brand svg { width: 34px; height: 34px; }
 
+/* ---------------------------------------------------------------- How it works, drawn as type */
+.cap { display: block; margin-bottom: 6px; font: 500 12.5px var(--font-sans); color: var(--fg-3); letter-spacing: .005em; }
+html[lang="ja"] .cap { font-family: var(--font-jp); }
+.raw, .clean { text-wrap: balance; }
+/* the parts of an address: each word over a small coloured name, no tiles */
+.seg { gap: 16px 26px; }
+.seg span { padding: 0; background: none; box-shadow: none; border-radius: 0; font: 500 22px var(--font-jp); }
+.seg span small { display: flex; align-items: center; gap: 6px; margin-top: 4px; font: 500 12px var(--font-sans); letter-spacing: .005em; text-transform: none; color: var(--c, var(--fg-3)); }
+.seg span small::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+html[lang="ja"] .seg span small { font-family: var(--font-jp); }
+.checks .src { font: 12.5px/1.5 var(--font-sans); letter-spacing: .005em; color: var(--fg-3); }
+html[lang="ja"] .checks .src { font-family: var(--font-jp); }
+/* probabilities: a name, its number, and a fine amber line as long as its chance; no tracks, no dashed bar */
+.bars li { height: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 14px; padding: 7px 0 12px; }
+.bars .bar-track { left: 0; right: 0; top: auto; bottom: 3px; height: 3px; border-radius: 3px; background: none; }
+.bars .bar-fill { border-radius: 3px; }
+.bars .bar-name { padding-left: 0; }
+.bars .bar-p { font: 500 13.5px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--fg-2); }
+.bars li.top .bar-p { color: var(--fg); }
+.bars .thresh { display: none; }
+/* phones and tablets: no card pinned over the steps; each step shows its own picture under its words */
+.step-visual { display: none; }
+.step-visual p { max-width: none; }
+.step-visual .msg { font-size: 13.5px; color: var(--fg-2); }
+.step-visual .canon { font: 500 22px/1.4 var(--font-jp); color: var(--fg); }
+@media (max-width: 1020px) {
+  .how-visual { display: none; }
+  .step-visual { display: block; margin-top: 26px; }
+  .how-step { min-height: 0; padding: 7vh 0; }
+  .how-step:first-child { padding-top: 3vh; }
+  .step-visual .bars li:nth-child(n + 4) { display: none; }
+}
+@media (max-width: 720px) {
+  .seg span { font-size: 18px; }
+  .step-visual .raw { font-size: 17px; }
+  .step-visual .clean, .step-visual .canon { font-size: 21px; }
+  .step-visual .decide .case { padding: 10px 0; }
+  .step-visual .decide .case b { font-size: 16px; }
+}
+
+/* ---------------------------------------------------------------- the evidence, calmer */
+.stat .src { font: 12.5px/1.5 var(--font-sans); letter-spacing: .005em; }
+html[lang="ja"] .stat .src { font-family: var(--font-jp); }
+.chart .grid { display: none; }
+.chart .axis text { font: 11.5px var(--font-sans); }
+.chart .zone-t { font: 500 11.5px var(--font-sans); letter-spacing: .005em; }
+.chart-wrap .honest { padding: 0; border-radius: 0; background: none; }
+
+/* ---------------------------------------------------------------- the footer on a phone: a tall room for the skyline */
+@media (max-width: 720px) { .fabric-stage { height: 62vh; height: 62svh; margin-bottom: 24px; } }
+

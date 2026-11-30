@@ -102,7 +102,7 @@ export const STRINGS = {
     "how.label": "Step", "how.raw": "As typed", "how.cleaned": "Cleaned",
     "how.src.mic": "MIC municipality code · check digit {d} ✓", "how.src.town": "MLIT registered towns ✓", "how.src.chome": "MLIT 丁目 list ✓", "how.src.postal": "Japan Post postal data ✓",
     "how.d.ok": "One place left: answer.", "how.d.amb": "93 places left: say so, list them.", "how.d.bad": "No such place: reject.",
-    "how.w.bar": "answers only above {t}",
+    "how.w.bar": "JADEN answers only above {t}",
 
     "ev.kicker": "03 — Evidence",
     "ev.title": "Tested on millions of real addresses — with the rules <em>written down first.</em>",
@@ -114,7 +114,7 @@ export const STRINGS = {
     "ev.chart.t": "Answer less. Be wrong <em>far</em> less.",
     "ev.chart.cap": "Town-only addresses from blind test 1 (39,577-address sample). JADEN’s rules answer 53% at 0.34% wrong; its calibrated threshold answers 61% at 1.0%. Pushed to answer more, it is no better than the alternative.",
     "ev.honest": "<b>An honest caveat.</b> When the alternative (jageocoder) is also allowed to decline on ambiguous matches, it beats JADEN at the coverage it reaches. JADEN’s edge is a controllable, calibrated operating point near 1% error — not better ranking. The paper says so.",
-    "ev.x": "Share of inputs answered", "ev.y": "Wrong among answers (log scale)", "ev.zone": "≤1% WRONG",
+    "ev.x": "Share of inputs answered", "ev.y": "Wrong among answers (log scale)", "ev.zone": "≤1% wrong",
     "ev.p.rules": "JADEN rules", "ev.p.cal": "JADEN calibrated", "ev.p.cal2": "JADEN, pushed to answer more", "ev.p.jgc": "jageocoder", "ev.p.jgc2": "jageocoder, declining",
 
     "ft.kicker": "04 — Everything it does",

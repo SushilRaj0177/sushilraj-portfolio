@@ -1,5 +1,5 @@
 // sushilraj.dev/jaden — the page around the engine.
-import { STRINGS, format } from "./i18n.js?v=c16";
+import { STRINGS, format } from "./i18n.js?v=c17";
 import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c20";
 import { Engine } from "./engine.js?v=c7";
 
@@ -109,12 +109,30 @@ try { field = new Field(canvas, { reducedMotion: reduced }); }
 catch { document.documentElement.classList.add("no-webgl"); drawStatic(canvas, "data/field.json").catch(() => {}); }
 
 const yawFor = (aspect) => (aspect > 1.15 ? 0.5 : aspect < 0.8 ? -0.38 : 0.12);
+// The footer on a phone: the skyline seen close, the camera travelling slowly along Japan, Kyushu to Hokkaido and back,
+// always looking in from the Pacific side.
+const SPINE = [[33.6, 130.4], [34.4, 132.5], [34.7, 135.5], [35.2, 136.9], [35.7, 139.7], [37.4, 140.4], [38.3, 140.9], [40.0, 141.1],
+  [41.8, 140.8], [43.1, 141.4]].map(([la, lo]) => geoToWorld(la, lo));
+const spineLen = SPINE.reduce((acc, q, i) => (i ? [...acc, acc[i - 1] + Math.hypot(q[0] - SPINE[i - 1][0], q[1] - SPINE[i - 1][1])] : [0]), []);
+function spineAt(d) {
+  d = Math.max(0, Math.min(spineLen[spineLen.length - 1], d));
+  let i = 1;
+  while (i < SPINE.length - 1 && spineLen[i] < d) i++;
+  const a = SPINE[i - 1], b = SPINE[i], u = (d - spineLen[i - 1]) / (spineLen[i] - spineLen[i - 1]);
+  return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+}
+function skyPan() {
+  const L = spineLen[spineLen.length - 1], u = 0.5 - 0.5 * Math.cos((performance.now() / 110000) * 2 * Math.PI);
+  const d = 2 + u * (L - 4), p = spineAt(d), a = spineAt(d - 1.2), b = spineAt(d + 1.2);
+  const fx = -(b[1] - a[1]), fy = b[0] - a[0];                // across the spine, looking inland
+  return { cx: p[0], cy: p[1], yaw: Math.atan2(-fx, fy) };
+}
 let heroState = null, consoleState = null, featState = null, sceneName = "hero", activeSection = "top";
 const SCENES = {
   hero: { form: FORM.MAP, window: $(".hero-window"), pitch: 0.6, yaw: (a) => yawFor(a) + 0.05 * Math.sin(performance.now() / 11000), fit: () => heroState?.fit || "japan", gain: 1, inset: () => keyInset() },
   console: { form: FORM.MAP, window: $(".map-window"), pitch: 0.5, yaw: () => 0.06 * Math.sin(performance.now() / 9000), fit: () => consoleState?.fit || "japan", gain: 1, minDist: 0.9, inset: () => keyInset() },
   stream: { form: FORM.STREAM, window: null, pitch: 0.32, yaw: 0, dist: 30, fit: { cx: 0, cy: 0 }, gain: 1.45 },
-  sea: { form: FORM.SEA, window: null, pitch: 1.0, yaw: 0, dist: 15, fit: { cx: 0, cy: -5 }, gain: 1.5, amb: "rain", fog: [1.8, 3.6] },
+  sea: { form: FORM.SEA, window: null, pitch: 1.0, yaw: 0, dist: 15, fit: { cx: 0, cy: -5 }, get gain() { return narrow() ? 0.62 : 1.4; }, amb: "rain", fog: [1.8, 3.6] },
   quiet: { form: FORM.MAP, window: null, pitch: 0, yaw: 0, fit: "japan", gain: 0.5, margin: 1.02 },
   // the quiet parts each have their own life
   // The features: Japan, low and turning, its towns lighting up now and then as if addresses were being checked; with
@@ -127,7 +145,12 @@ const SCENES = {
     get drop() { return narrow() ? 0.24 : 0; },                    // on a phone, below the entry being read
   },
   // the footer: Japan standing up, a skyline of every town
-  fabric: { form: FORM.FABRIC, window: $(".fabric-stage"), pitch: 1.12, yaw: 0.8, fit: "japan", gain: 1.15, margin: 1.12, drop: 0.2, fog: [1.1, 2.4] },
+  fabric: {
+    form: FORM.FABRIC, window: $(".fabric-stage"), fit: () => (narrow() ? skyPan() : "japan"), margin: 1.12, fog: [1.1, 2.4],
+    get gain() { return narrow() ? 1.5 : 1.15; }, get drop() { return narrow() ? 0.3 : 0.2; },
+    get pitch() { return narrow() ? 1.24 : 1.12; }, get dist() { return narrow() ? 12.5 : undefined; },
+    yaw: () => (narrow() ? skyPan().yaw : 0.8),
+  },
   use: { form: FORM.MAP, window: null, pitch: 0.75, yaw: () => performance.now() * 0.00004, fit: "japan", gain: 0.6, margin: 1.06 },
   paper: { form: FORM.MAP, window: null, pitch: 0.6, yaw: 0.35, fit: "japan", gain: 0.6, margin: 1.04, amb: "spores" },
 };
@@ -729,10 +752,10 @@ const RENDER = {
     else h += `<p class="verdict">${esc(t("r.notanswered"))}<small>${esc(t("r.nocands"))}</small></p>`;
     const shown = cands.slice(0, 8);
     if (shown.length) {
-      h += `<ul class="bars"><li style="height:0"><span class="thresh" style="left:calc((100% - 68px) * ${thr.toFixed(4)})"></span></li>`;
+      h += `<ul class="bars">`;
       h += shown.map((c, i) => `<li class="${i === 0 ? (d.answered ? "yes top" : "top") : ""}" style="--i:${i}"><span class="bar-track"><span class="bar-fill" style="width:${Math.max(0.4, c.probability * 100).toFixed(2)}%"></span></span><span class="bar-name" lang="ja">${esc(c.name)}</span><span class="bar-p">${pct(c.probability, 1)}</span></li>`).join("");
       h += `</ul>`;
-      h += `<p class="msg mono" style="font-size:12px">${esc(t("r.bar", { t: pct(thr) }))} · ${esc(t("r.none", { p: pct(d.none_probability || 0, 1) }))}</p>`;
+      h += `<p class="msg" style="font-size:13px">${esc(t("r.bar", { t: pct(thr) }))} · ${esc(t("r.none", { p: pct(d.none_probability || 0, 1) }))}</p>`;
     }
     h += jsonBlock(d);
     if (!top) return { html: h, state: { hi: [], caption: t("now.none") } };
@@ -1337,13 +1360,19 @@ function renderStage() {
   const segs = [["prefecture", c.prefecture, "#8fd9ff"], ["city", c.city, "#74f0c2"], ["town", c.town, "#b8f5a0"], ["chome", `${c.chome}丁目`, "#ffd08a"], ["ban", `${c.ban}番`, "#ffb0c8"], ["go", `${c.go}号`, "#c9b8ff"]];
   const thr = nishiki.threshold;
   const views = [
-    `<div class="raw" lang="ja"><small class="cap">${esc(t("how.raw"))}</small>${raw}</div><div class="arrow-down">↓</div><div class="clean" lang="ja"><small class="cap">${esc(t("how.cleaned"))}</small>東京都港区芝公園4-2-8</div><p class="msg mono" style="font-size:12px">〒105-0011 → ${esc(t("r.postal"))}</p>`,
+    `<div class="raw" lang="ja"><small class="cap">${esc(t("how.raw"))}</small>${raw}</div><div class="arrow-down">↓</div><div class="clean" lang="ja"><small class="cap">${esc(t("how.cleaned"))}</small>東京都港区芝公園4-2-8</div><p class="msg" style="font-size:13px">〒105-0011 → ${esc(t("r.postal"))}</p>`,
     `<div class="seg" lang="ja">${segs.map(([k, v, col]) => `<span style="--c:${col}">${esc(v)}<small>${esc(t(`part.${k}`))}</small></span>`).join("")}</div><p class="msg" style="margin-top:22px" lang="ja">京都市中京区<b>寺町通御池上る</b>上本能寺前町 · 札幌市中央区<b>北1条西2丁目</b></p>`,
     `<ul class="checks" lang="ja"><li><span class="tick">✓</span><span class="what">港区</span><span class="src">131032 · ${esc(t("how.src.mic", { d: "2" }))}</span></li><li><span class="tick">✓</span><span class="what">芝公園</span><span class="src">${esc(t("how.src.town"))}</span></li><li><span class="tick">✓</span><span class="what">4丁目</span><span class="src">${esc(t("how.src.chome"))}</span></li><li><span class="tick">✓</span><span class="what">〒105-0011</span><span class="src">${esc(t("how.src.postal"))}</span></li></ul>`,
     `<div class="decide"><div class="case"><div><b lang="ja">港区芝公園4-2-8</b><small>${esc(t("how.d.ok"))}</small></div><span class="pill ok">${esc(t("status.ACCEPTED"))}</span></div><div class="case"><div><b lang="ja">錦町1-2</b><small>${esc(t("how.d.amb"))}</small></div><span class="pill warn">${esc(t("status.AMBIGUOUS"))} · ${amb.candidates.length}</span></div><div class="case"><div><b lang="ja">東京タワー</b><small>${esc(t("how.d.bad"))}</small></div><span class="pill bad">${esc(t("status.UNSUPPORTED"))}</span></div></div>`,
-    `<p class="canon" lang="ja" style="margin:0">錦町1-2</p><ul class="bars"><li style="height:0"><span class="thresh" style="left:calc((100% - 68px) * ${thr.toFixed(4)})"><span>${esc(t("how.w.bar", { t: pct(thr) }))}</span></span></li>${nishiki.candidates.slice(0, 5).map((cd, i) => `<li class="${i ? "" : "top"}" style="--i:${i}"><span class="bar-track"><span class="bar-fill" style="width:${(cd.probability * 100).toFixed(2)}%"></span></span><span class="bar-name" lang="ja">${esc(cd.name)}</span><span class="bar-p">${pct(cd.probability, 1)}</span></li>`).join("")}</ul><p class="msg">${esc(t("r.notanswered"))} — ${esc(t("r.best", { name: nishiki.candidates[0].name, p: pct(nishiki.candidates[0].probability, 1), t: pct(thr) }))}</p>`,
+    `<p class="canon" lang="ja" style="margin:0">錦町1-2</p><small class="cap" style="margin-top:6px">${esc(t("how.w.bar", { t: pct(thr) }))}</small><ul class="bars">${nishiki.candidates.slice(0, 5).map((cd, i) => `<li class="${i ? "" : "top"}" style="--i:${i}"><span class="bar-track"><span class="bar-fill" style="width:${(cd.probability * 100).toFixed(2)}%"></span></span><span class="bar-name" lang="ja">${esc(cd.name)}</span><span class="bar-p">${pct(cd.probability, 1)}</span></li>`).join("")}</ul><p class="msg">${esc(t("r.notanswered"))} — ${esc(t("r.best", { name: nishiki.candidates[0].name, p: pct(nishiki.candidates[0].probability, 1), t: pct(thr) }))}</p>`,
   ];
   body.innerHTML = views.map((v, i) => `<div class="stage-view ${i + 1 === stageStep ? "on" : ""}" data-view="${i + 1}">${v}</div>`).join("");
+  // on phones and tablets each step carries its own picture in the flow of the text, instead of one card pinned over it
+  $$(".how-step").forEach((s, i) => {
+    let v = s.querySelector(".step-visual");
+    if (!v) { v = document.createElement("div"); v.className = "step-visual"; v.setAttribute("aria-hidden", "true"); s.appendChild(v); }
+    v.innerHTML = views[i] || "";
+  });
   setStage(stageStep);
 }
 function setStage(n) {
@@ -1357,7 +1386,11 @@ function setStage(n) {
     }
     v.classList.toggle("on", on);
   }
-  for (const s of $$(".how-step")) s.classList.toggle("on", +s.dataset.step === n);
+  for (const s of $$(".how-step")) {
+    const on = +s.dataset.step === n;
+    if (on && !s.classList.contains("on")) for (const b of $$(".bar-fill", s)) { b.style.animation = "none"; void b.offsetWidth; b.style.animation = ""; }
+    s.classList.toggle("on", on);
+  }
 }
 
 // ------------------------------------------------------------------------------------------------ evidence chart
