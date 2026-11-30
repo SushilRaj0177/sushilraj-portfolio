@@ -1,6 +1,6 @@
 // sushilraj.dev/jaden — the page around the engine.
 import { STRINGS, format } from "./i18n.js?v=c20";
-import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c24";
+import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c25";
 import { Engine } from "./engine.js?v=c7";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -136,7 +136,9 @@ const SCENES = {
   // How it works: a river of dust carrying real messy addresses, cleaned as they cross
   stream: { form: FORM.STREAM, window: null, pitch: 0.32, yaw: 0, dist: 30, fit: { cx: 0, cy: 0 }, get gain() { return narrow() ? 0.9 : 1.45; } },
   // the evidence: Kyoto's grid of streets, where addresses are written by street and direction
-  sea: { form: FORM.SEA, window: null, pitch: 1.0, yaw: 0, dist: 15, fit: { cx: 0, cy: -5 }, get gain() { return narrow() ? 0.62 : 1.4; }, amb: "rain", fog: [1.8, 3.6] },
+  // (where the words fill the width, a phone or a tablet, the city and its avenues run quiet instead of as bright seams
+  // through them)
+  sea: { form: FORM.SEA, window: null, pitch: 1.0, yaw: 0, dist: 15, fit: { cx: 0, cy: -5 }, get gain() { return innerWidth <= 1020 ? 0.62 : 1.4; }, get streets() { return innerWidth <= 1020 ? 0.3 : 1; }, amb: "rain", fog: [1.8, 3.6] },
   quiet: { form: FORM.MAP, window: null, pitch: 0, yaw: 0, fit: "japan", gain: 0.5, margin: 1.02 },
   // the quiet parts each have their own life
   // The features: Japan, low and turning, its towns lighting up now and then as if addresses were being checked; with
@@ -151,6 +153,9 @@ const SCENES = {
   // the footer: Japan standing up, every town as tall as its neighbourhood is crowded, its cities named
   fabric: {
     form: FORM.FABRIC, window: $(".fabric-stage"), fit: () => (narrow() ? skyPan() : "japan"), margin: 1.12, fog: [1.1, 2.4],
+    // on a phone the skyline keeps to its stage and scrolls away with it, instead of filling the screen behind the
+    // credits once the stage has gone by
+    get fullWindow() { return narrow(); },
     get gain() { return narrow() ? 1.5 : 1.15; }, get drop() { return narrow() ? 0.3 : 0.2; },
     get pitch() { return narrow() ? 1.24 : 1.12; }, get dist() { return narrow() ? 12.5 : undefined; },
     yaw: () => (narrow() ? skyPan().yaw : 0.8),
@@ -172,7 +177,7 @@ function activateScene(name, section) {
     applyMapState(currentState());
   }
   if (name === "hero") tickerStart(); else tickerStop();
-  if (!mapScene()) hideHud();
+  hideHud();                                                  // a read-out belongs to the scene it was asked in
   field?.emphasize(null);
   updateKeyNow();
 }
@@ -958,6 +963,15 @@ sugList.addEventListener("mousedown", (e) => {
   qInput.value = sugItems[+li.dataset.i].text; sugGen++; hideSuggest(); qInput.focus();
 });
 qInput.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== qInput) { sugGen++; hideSuggest(); } }, 120));
+// On a phone the keyboard takes the lower half of the screen: the field rises to just under the bar, so its
+// suggestions open into the room left above the keyboard instead of behind it.
+qInput.addEventListener("focus", () => {
+  if (!narrow()) return;
+  setTimeout(() => {
+    const top = qInput.getBoundingClientRect().top, want = $("#bar").offsetHeight + 14;
+    if (top > want + 6) scrollBy({ top: top - want, behavior: reduced ? "auto" : "smooth" });
+  }, 260);
+});
 
 // ------------------------------------------------------------------------------------------------ map hover read-out
 const hudPin = $("#hudPin"), hudLabel = $("#hudLabel"), hudStem = $("#hudStem");
@@ -1014,6 +1028,13 @@ function updateHud(dt = 0.016) {
   if (!hudPick || !field) return;
   const rest = field.restScreen(hudPick.i), lit = field.litScreen(hudPick.i);
   if (!rest || !lit) return hideHud();
+  // where the map sits above the tools (a phone, a narrow window) it scrolls away with the page, and its read-out
+  // goes with it instead of staying behind over the words below
+  const win = SCENES[sceneName]?.window;
+  if (win && (touch || innerWidth <= 1020)) {
+    const r = win.getBoundingClientRect();
+    if (!windowVisible() || rest.y < Math.max(r.top, 56) || rest.y > Math.min(r.bottom, innerHeight)) return hideHud();
+  }
   // the ring rides the light as the lens lifts it, gliding to the next light instead of jumping there; a stem of light
   // ties it to where the town lies on the map
   if (!hudXY) hudXY = { x: lit.x, y: lit.y };
@@ -1028,7 +1049,8 @@ function updateHud(dt = 0.016) {
 function placeHudLabel(s) {
   const w = hudLabel.offsetWidth, h = hudLabel.offsetHeight;
   const taken = [...calloutRoot.querySelectorAll(".tag, .callout-count")].map((el) => el.getBoundingClientRect()).filter((r) => r.width);
-  const floor = keyEl.classList.contains("on") ? keyEl.getBoundingClientRect().top - 8 : innerHeight - 8;
+  const dockTop = dockShown() ? dockEl.getBoundingClientRect().top : innerHeight;
+  const floor = keyEl.classList.contains("on") ? keyEl.getBoundingClientRect().top - 8 : dockTop - 8;
   let best = null;
   for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
     const x0 = sx > 0 ? s.x + 26 : s.x - 26 - w, y0 = sy > 0 ? s.y + 16 : s.y - 16 - h;   // clear of the lens's glow
@@ -1040,9 +1062,13 @@ function placeHudLabel(s) {
   }
   hudLabel.classList.toggle("flip-x", best.sx < 0);
   hudLabel.classList.toggle("flip-y", best.sy < 0);
-  // where neither side has room (a phone), it slides along until it is inside the screen, still below or above its light
+  // where neither side has room (a phone), it slides along until it is inside the screen, still below or above its
+  // light, and up until it clears the map key (never up under the bar)
   const x0 = best.sx > 0 ? s.x + 26 : s.x - 26 - w, dx = Math.max(0, 12 - x0) + Math.min(0, innerWidth - 12 - (x0 + w));
-  hudLabel.style.translate = dx ? `${dx.toFixed(1)}px 0` : "";
+  const y0 = best.sy > 0 ? s.y + 16 : s.y - 16 - h;
+  let dy = y0 + h > floor ? floor - (y0 + h) : 0;
+  if (y0 + dy < 72) dy = 72 - y0;
+  hudLabel.style.translate = dx || dy ? `${dx.toFixed(1)}px ${dy.toFixed(1)}px` : "";
 }
 // What lies under the pointer is read again every frame: the map breathes, the camera flies, the lights settle.
 // A light is kept while it still lies close under the pointer, so the read-out does not flicker between neighbours.
@@ -1151,7 +1177,9 @@ function updateKey() {
   const want = Math.round(Math.min(620, r.x1 - r.x0 - 2 * (narrow() ? 12 : KEY_GAP)));
   if (want !== keyW) { keyW = want; keyEl.style.width = `${want}px`; }
   const x = r.x0 + (r.x1 - r.x0 - keyW) / 2;
-  const y = Math.max(r.y0 + 70, r.y1 - keySize.h - KEY_GAP);
+  // on a phone it stands clear of the dock (whose top is the screen's floor while it shows)
+  const floor = dockShown() ? dockEl.getBoundingClientRect().top - 6 : innerHeight;
+  const y = Math.max(r.y0 + 70, Math.min(r.y1, floor) - keySize.h - KEY_GAP);
   keyEl.style.transform = `translate3d(${x.toFixed(0)}px, ${y.toFixed(0)}px, 0)`;
 }
 
@@ -1309,6 +1337,9 @@ addEventListener("pointerdown", (e) => {
 // ------------------------------------------------------------------------------------------------ phone dock
 // On a phone the sections live in a dock at the bottom: where you are, how far down the page, and a tap to jump.
 const dockEl = document.getElementById("dock"), dockNow = document.getElementById("dockNow"), dockMenu = document.getElementById("dockMenu");
+// the dock is in view (a phone or a tablet, scrolled into the page, nothing being typed)
+const dockMQ = matchMedia("(max-width: 1180px)");
+const dockShown = () => !!dockEl && dockMQ.matches && dockEl.classList.contains("show") && !dockEl.classList.contains("typing");
 function refreshDock() {
   if (!dockEl) return;
   const items = [...document.querySelectorAll(".nav a")];
@@ -1331,7 +1362,20 @@ if (dockEl) {
   };
   addEventListener("scroll", onScroll, { passive: true });
   onScroll();
+  // while something is being typed the dock steps aside: it would sit over the suggestions and the keyboard's edge
+  const typingIn = (e) => e.target.matches?.("input:not([type=checkbox]), textarea, select");
+  document.addEventListener("focusin", (e) => { if (typingIn(e)) { dockEl.classList.add("typing"); setOpen(false); } });
+  document.addEventListener("focusout", (e) => { if (typingIn(e)) dockEl.classList.remove("typing"); });
 }
+// On a phone or a tablet the map stands before the tools: a jump to Try (the dock, "Try it live") lands on the tools,
+// with the map a short scroll above, not on the map with the field still under the dock.
+document.addEventListener("click", (e) => {
+  const a = e.target.closest?.('a[href="#try"]');
+  if (!a || a.classList.contains("sr") || innerWidth > 1020 || e.defaultPrevented) return;
+  e.preventDefault();
+  const top = $(".console-main").getBoundingClientRect().top + scrollY - $("#bar").offsetHeight - 14;
+  scrollTo({ top, behavior: reduced ? "auto" : "smooth" });
+});
 // the features' swipe line: how far along the index you are
 const featGridEl = document.getElementById("featGrid"), featProg = document.getElementById("featProgress");
 if (featGridEl && featProg) {
@@ -1363,8 +1407,14 @@ function phoneField() {
   const needsAsk = typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function";
   listen();                                                     // most phones send the tilt straight away; iOS once asked
   const busy = "a, button, input, textarea, select, label, summary, pre, .chip, .tabs, .panel, .code-card, .paper-card, .feat-grid, .dock";
+  // on the Try map a tap reads the place under the finger: no ring of light over what it reads, and no ask for the tilt
+  const onTryMap = (p) => {
+    if (sceneName !== "console" || !p) return false;
+    const r = visibleWindow();
+    return p.clientX >= r.x0 && p.clientX <= r.x1 && p.clientY >= r.y0 && p.clientY <= r.y1;
+  };
   addEventListener("touchstart", (e) => {
-    bg = !e.target.closest?.(busy);
+    bg = !e.target.closest?.(busy) && !onTryMap(e.touches[0]);
     const now = performance.now();
     if (bg && e.touches.length === 1 && now - last > 350) { last = now; field.touchAt(e.touches[0].clientX, e.touches[0].clientY); }
   }, { passive: true });
@@ -1490,6 +1540,13 @@ const settled = (form) => field?.ready && field.form.to === form && field.form.p
 const WAVE_EX = ["fullwidth", "kana", "kanji", "typofix", "merged", "fuchu", "sapporo", "kyoto"];
 const waveTags = tagSet("wave");
 const riders = [0, 1, 2].map((k) => ({ s0: k / 3, ex: k, prev: 1, clean: false, seq: 0 }));
+// the words of How it works on screen, which a rider on a phone must not cross
+let howEls = null;
+function howWords() {
+  howEls ??= $$("#how .kicker, #how-title, .how-step .num, .how-step h3, .how-step p, .how-step .step-visual");
+  return howEls.map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.bottom > 0 && r.top < innerHeight)
+    .map((r) => ({ x0: r.left, x1: r.right, y0: r.top, y1: r.bottom }));
+}
 function updateWave() {
   if (sceneName !== "stream" || !settled(FORM.STREAM) || !examples.items["normalize:fullwidth"]) return waveTags.hide();
   const t = field.time * field.motion, W = innerWidth, H = innerHeight, phone = narrow();
@@ -1501,11 +1558,16 @@ function updateWave() {
     R.prev = s;
     const d = ex(`normalize:${WAVE_EX[R.ex]}`)?.data;
     const p = d && field.toScreen((s - 0.5) * 46, Math.sin(s * 7 + t * 0.22) * 2.4, Math.cos(s * 5 + t * 0.18) * 1.7);
-    // on a wide screen it rides only beside the words, on a phone only above them
-    const show = p && p.x > (phone ? 24 : W * 0.5) && p.x < W - 24 && p.y > 80 && p.y < (phone ? H * 0.42 : H - 40);
-    el.classList.toggle("on", !!show);
-    if (!p) return;
+    // on a wide screen it rides only beside the words; on a phone, where the words fill the width, only through the
+    // gaps between them, and wholly on the screen
+    let show = p && p.x > (phone ? 24 : W * 0.5) && p.x < W - 24 && p.y > 80 && p.y < (phone ? H * 0.42 : H - 40);
+    if (!p) return el.classList.remove("on");
     place(el, p);
+    if (show && phone) {
+      const r = el.getBoundingClientRect(), box = { x0: r.left, x1: r.right, y0: r.top, y1: r.bottom };
+      show = r.left > 8 && r.right < W - 8 && !howWords().some((q) => overlaps(box, q, 10));
+    }
+    el.classList.toggle("on", !!show);
     if (!R.clean && p.x > W * (phone ? 0.5 : 0.74)) {
       R.clean = true;
       el.classList.add("clean");
@@ -1580,12 +1642,15 @@ function updateSky() {
   const t = field.time * field.motion, stage = $(".fabric-stage").getBoundingClientRect(), cap = narrow() ? 3 : 7, placed = [];
   cities.forEach((C, k) => {
     const el = skyTags.get(k);
-    if (!el.innerHTML || el.dataset.lang !== lang) { el.innerHTML = `<span lang="ja">${esc(C.ja)}</span><small>${lang === "en" ? `${esc(C.en)} · ` : ""}${esc(t2("sky.towns", { n: num(C.n) }))}</small>`; el.dataset.lang = lang; }
+    if (!el.innerHTML || el.dataset.lang !== lang) { el.innerHTML = `<span lang="ja">${esc(C.ja)}</span><small>${lang === "en" ? `${esc(C.en)} · ` : ""}${esc(t2("sky.towns", { n: num(C.n) }))}</small>`; el.dataset.lang = lang; el._w = 0; }
+    el._w ||= el.offsetWidth; el._h ||= el.offsetHeight;
     const z = C.h * 1.05 * (0.86 + 0.14 * Math.sin(t * 0.6 + C.x * 0.7 - C.y * 0.3)) + 0.06;
     const p = field.toScreen(C.x, C.y, z);
-    let ok = p && placed.length < cap && p.x > stage.left + 40 && p.x < stage.right - 40 && p.y > Math.max(stage.top, 70) + 30 && p.y < stage.bottom;
+    // a name stands centred over its towers: all of it inside the stage and the screen, and clear of the others
+    const hw = Math.max(40, (el._w || 120) / 2), lh = el._h || 34;
+    let ok = p && placed.length < cap && p.x - hw > Math.max(stage.left, 0) + 10 && p.x + hw < Math.min(stage.right, innerWidth) - 10 && p.y - lh > Math.max(stage.top, 70) && p.y < stage.bottom;
     if (ok) {
-      const r = { x0: p.x - 60, x1: p.x + 60, y0: p.y - 44, y1: p.y };
+      const r = { x0: p.x - hw, x1: p.x + hw, y0: p.y - lh, y1: p.y };
       if (placed.some((q) => overlaps(r, q, 8))) ok = false; else placed.push(r);
     }
     el.classList.toggle("on", !!ok);
@@ -1680,6 +1745,14 @@ const sceneObs = new IntersectionObserver((entries) => {
   for (const e of entries) if (e.isIntersecting) activateScene(e.target.dataset.scene, e.target);
 }, { rootMargin: "-50% 0px -50% 0px" });
 for (const s of $$("[data-scene]")) sceneObs.observe(s);
+// The observer hears the page scroll past the middle of the screen; but when the page changes height under a still
+// screen (a result replaced by a shorter one), a section can slide past the middle unheard and leave the wrong scene
+// behind (the river behind the tools). On every such change the middle is read again.
+if (window.ResizeObserver) new ResizeObserver(() => {
+  const y = innerHeight / 2;
+  const s = $$("[data-scene]").find((el) => { const r = el.getBoundingClientRect(); return r.top <= y && r.bottom > y; });
+  if (s) activateScene(s.dataset.scene, s);
+}).observe(document.querySelector("main"));
 
 const revealObs = new IntersectionObserver((entries) => {
   for (const e of entries) {
@@ -1698,6 +1771,9 @@ for (const s of $$(".how-step")) stepObs.observe(s);
 
 // ------------------------------------------------------------------------------------------------ boot
 async function boot() {
+  // a Japanese visitor reads Japanese from the first moment, not English until the data has come (the title, split
+  // into its words for this, comes in at once too)
+  if (lang !== "en") { applyLang(); requestAnimationFrame(() => $("#hero-title").classList.add("in")); }
   const [m, e] = await Promise.all([
     fetch("data/meta.json").then((r) => r.json()).catch(() => ({})),
     fetch("data/examples.json").then((r) => r.json()).catch(() => ({ items: {} })),
@@ -1710,6 +1786,11 @@ async function boot() {
   requestAnimationFrame(() => { $("#hero-title").classList.add("in"); $("#mark").classList.add("play"); });
   for (const el of $$(".hero .rv")) el.classList.add("in");
   runExample("normalize:shiba");
+  // The engine (Python and the registers, some 14 MB) waits for the map to be in: on a phone's connection the two
+  // would share the line, and the map, the first thing seen, would come in last. A tool touched starts it at once.
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1200));
+  let engineQueued = false;
+  const startEngineSoon = (ms) => { if (engineQueued) return; engineQueued = true; setTimeout(() => idle(maybeStartEngine), ms); };
   if (field) {
     field.onFrame = (dt, now) => { updateWave(); updateCity(); updateSky(); updateCallouts(); rePick(); updateHud(dt); updateKey(); refreshLabels(now); placeLabels(); drawLocator(now); };
     field.onDrop = placeAddress;
@@ -1726,11 +1807,11 @@ async function boot() {
     field.setScene(SCENES[sceneName]);
     field.start();
     if (touch && !reduced) phoneField();
-    field.load("data/field.json").catch(() => { document.documentElement.classList.add("no-webgl"); });
-  }
+    field.addEventListener("ready", () => startEngineSoon(800), { once: true });
+    setTimeout(() => startEngineSoon(0), 20000);             // a map that is slow to come does not hold it back for ever
+    field.load("data/field.json").catch(() => { document.documentElement.classList.add("no-webgl"); startEngineSoon(0); });
+  } else startEngineSoon(1500);
   if (sceneName === "hero") tickerStart();
-  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1200));
-  setTimeout(() => idle(maybeStartEngine), 1500);
 }
 boot();
 if (new URLSearchParams(location.search).has("debug")) window.__jaden = { field, engine };

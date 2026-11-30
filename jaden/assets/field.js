@@ -88,6 +88,7 @@ uniform vec4 uTrail[8];    // the pointer's wake over the map: place, age (s), s
 uniform float uTrailN;
 uniform vec4 uHov;         // the municipality under the pointer, and the one it just left: index, strength, index, strength
 uniform vec3 uEmph;        // the part of the address pointed at in the result: its prefecture, its municipality, its place
+uniform float uStreets;    // how loud the city's avenues and traffic are: quieter on a phone, where the words fill the width
 uniform sampler2D uHi;     // per municipality: the place found, places it could be, where a wrong code points, its prefecture
 out vec3 vCol;
 
@@ -308,7 +309,8 @@ void main() {
   col += hov * vec3(0.30, 0.95, 0.72) * 0.5;
   col += lens * vec3(0.35, 0.95, 0.70) * 0.9;
   col += onFab * vec3(0.40, 1.00, 0.80) * (smoothstep(0.3, 2.4, pos.z) * 0.4 + rise * 0.6);   // the towers' tops burn
-  col += tag.x * (onSea + onFab) * vec3(0.50, 1.00, 0.84) * 0.85;                // avenues, traffic, rooftops
+  float street = tag.x * (onSea * uStreets + onFab);
+  col += street * vec3(0.50, 1.00, 0.84) * 0.85;                                 // avenues, traffic, rooftops
   float blink = step(0.5, tag.y) * onFab * pow(max(0.0, sin(uTime * 2.3 + (tag.y - 1.0) * 7.0)), 18.0);
   col += blink * vec3(1.00, 0.26, 0.18) * 3.2;                                    // aviation lights on the tallest
   col += lensRing * vec3(0.55, 1.00, 0.86) * 2.4;
@@ -316,12 +318,13 @@ void main() {
   col += sel * vec3(0.62, 1.00, 0.86) * 1.7;
   col += tr * vec3(0.55, 1.00, 0.85) * 1.3;
   col += (wake * 0.8 + max(rip, 0.0) * 0.2) * vec3(0.50, 1.00, 0.84);
+  col *= mix(1.0, uStreets, onSea * step(0.9, tag.x));                           // the traffic itself, as loud
   col = mix(col, vec3(dot(col, vec3(0.33)) * 1.6, col.g * 0.25, col.b * 0.2), uAlarm * 0.85);
   col *= uGain * uIntro;
   col *= 1.0 - smoothstep(uFog.x, uFog.y, clip.w) * 0.6;    // far lights sink into haze
   vCol = col;
   float zf = pow(20.0 / max(clip.w, 0.5), 0.35);          // points grow slowly as the camera comes closer
-  float size = uSize * (1.0 + hiAmt * 1.1 + near * 0.9 + lens * 0.9 + wave * 1.4 + (ping + pingA) * 1.4 + rain * 0.9 + spore * 0.6 + sel * 2.4 + tr * 1.3 + wake * 0.8 + lensRing * 1.4 + hov * 0.4 + emIn * 0.6 + tag.x * 0.5 * (onSea + onFab) + blink * 1.2) * zf * mix(1.0, 0.75 + 0.45 * fract(r.y * 41.0), onFab);
+  float size = uSize * (1.0 + hiAmt * 1.1 + near * 0.9 + lens * 0.9 + wave * 1.4 + (ping + pingA) * 1.4 + rain * 0.9 + spore * 0.6 + sel * 2.4 + tr * 1.3 + wake * 0.8 + lensRing * 1.4 + hov * 0.4 + emIn * 0.6 + street * 0.5 + blink * 1.2) * zf * mix(1.0, 0.75 + 0.45 * fract(r.y * 41.0), onFab);
   gl_PointSize = clamp(size * uDpr, 1.0, 9.0 * uDpr);
 }`;
 
@@ -492,7 +495,7 @@ export class Field extends EventTarget {
     this.prog = prog;
     this.u = {};
     for (const n of ["uPV", "uOff", "uTime", "uMotion", "uProg", "uStagger", "uSize", "uDpr", "uGain", "uHiOn", "uPulse", "uAlarm", "uIntro",
-      "uFrom", "uTo", "uMouse", "uCursor", "uFog", "uNoise", "uTrail", "uTrailN", "uLens", "uFocus", "uHi", "uAmb", "uDrops", "uSel", "uTouch", "uHov", "uEmph"]) this.u[n] = gl.getUniformLocation(prog, n);
+      "uFrom", "uTo", "uMouse", "uCursor", "uFog", "uNoise", "uTrail", "uTrailN", "uLens", "uFocus", "uHi", "uAmb", "uDrops", "uSel", "uTouch", "uHov", "uEmph", "uStreets"]) this.u[n] = gl.getUniformLocation(prog, n);
     this.vao = gl.createVertexArray();
     this.hiTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.hiTex);
@@ -1044,6 +1047,7 @@ export class Field extends EventTarget {
       gl.uniform1f(u.uSize, this.W < 760 ? 1.15 : 1.25);
       gl.uniform1f(u.uDpr, this.dpr);
       gl.uniform1f(u.uGain, this.gain);
+      gl.uniform1f(u.uStreets, this.scene?.streets ?? 1);
       gl.uniform1f(u.uHiOn, this.hiOn);
       gl.uniform1f(u.uAlarm, this.alarm);
       gl.uniform1f(u.uIntro, this.intro);
