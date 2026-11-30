@@ -381,6 +381,59 @@ void main() {
   o = vec4(vCol * exp(-d * 2.6), 1.0);
 }`;
 
+// ---------------------------------------------------------------- the borders
+// Where one municipality's towns give way to another's (the edges of the towns' Voronoi cells, from the same town list),
+// drawn as fine lines of light on the ground: each piece a thin strip facing the screen, brightest along its middle.
+// A border of the place found shows in jade, of the places it could be in amber, of the one under the pointer faintly;
+// near the pointer the lines lift with the lens like the lights round them.
+const VS_LINE = `#version 300 es
+precision highp float;
+layout(location = 0) in vec2 aCorner;    // which end of the piece, which side of it
+layout(location = 1) in vec4 aSeg;       // its two ends on the ground
+layout(location = 2) in vec2 aMunis;     // the municipalities either side
+uniform mat4 uPV;
+uniform vec2 uOff, uView, uFog;
+uniform float uAlpha, uWidth, uFade, uMotion, uAlarm;
+uniform vec3 uTint, uMouse, uLens, uEmph;
+uniform vec4 uHov;
+uniform sampler2D uHi;
+out vec3 vCol;
+out float vSide;
+vec4 place(vec2 g) {
+  vec2 dm = g - uMouse.xy;
+  float lens = uMouse.z * exp(-dot(dm, dm) / uLens.x) * uMotion;
+  vec4 c = uPV * vec4(g + normalize(dm + 1e-5) * lens * uLens.z, lens * uLens.y, 1.0);
+  c.xy += uOff * c.w;
+  return c;
+}
+void main() {
+  vec4 a = place(aSeg.xy), b = place(aSeg.zw);
+  vSide = aCorner.y;
+  if (a.w < 0.05 || b.w < 0.05) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); vCol = vec3(0.0); return; }
+  // a border between what is lit and what is not: the outline of the place found, its candidates, its prefecture
+  vec4 edge = abs(texelFetch(uHi, ivec2(int(aMunis.x + 0.5), 0), 0) - texelFetch(uHi, ivec2(int(aMunis.y + 0.5), 0), 0));
+  float lit = edge.r * (1.0 + uEmph.y * 1.3);
+  float ctx = edge.a * (0.4 + uEmph.x * 1.6);
+  float hov = (abs(aMunis.x - uHov.x) < 0.5 || abs(aMunis.y - uHov.x) < 0.5 ? uHov.y : 0.0)
+            + (abs(aMunis.x - uHov.z) < 0.5 || abs(aMunis.y - uHov.z) < 0.5 ? uHov.w : 0.0);
+  float w = uWidth * (1.0 + lit * 1.1 + max(edge.g, edge.b) * 0.5 + hov * 0.6 + ctx * 0.3);
+  vec2 d = (b.xy / b.w - a.xy / a.w) * uView;
+  vec2 dir = dot(d, d) > 1e-10 ? normalize(d) : vec2(1.0, 0.0);
+  vec4 p = mix(a, b, aCorner.x);
+  p.xy += vec2(-dir.y, dir.x) * aCorner.y * w * 2.0 / uView * p.w;
+  gl_Position = p;
+  vec3 col = uTint * uAlpha + vec3(0.32, 1.00, 0.74) * (lit * 2.0 + hov * 0.8 + ctx * 0.6)
+           + vec3(1.00, 0.62, 0.18) * edge.g * 1.1 + vec3(1.00, 0.30, 0.22) * edge.b * 1.1;
+  col = mix(col, vec3(dot(col, vec3(0.33)) * 1.6, col.g * 0.25, col.b * 0.2), uAlarm * 0.85);
+  vCol = col * uFade * (1.0 - smoothstep(uFog.x, uFog.y, p.w) * 0.6);
+}`;
+const FS_LINE = `#version 300 es
+precision mediump float;
+in vec3 vCol;
+in float vSide;
+out vec4 o;
+void main() { o = vec4(vCol * exp(-vSide * vSide * 4.5), 1.0); }`;
+
 // ------------------------------------------------------------------------------------------------ field
 export class Field extends EventTarget {
   constructor(canvas, { reducedMotion = false } = {}) {
@@ -410,11 +463,16 @@ export class Field extends EventTarget {
     this.trail = []; this.trailBuf = new Float32Array(32);
     this.hov = { a: -1, as: 0, b: -1, bs: 0 };              // the municipality under the pointer, and the one it left
     this.emph = [0, 0, 0]; this.emphTgt = [0, 0, 0];         // a part of the address pointed at: prefecture, municipality, place
+    this.borders = new Map(); this.borderLoading = new Map(); this.bordersOn = 0;
     this.frameTimes = [];
     this.gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, premultipliedAlpha: false, powerPreference: "high-performance" });
     if (!this.gl) throw new Error("no webgl2");
     canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.lost = true; });
-    canvas.addEventListener("webglcontextrestored", () => { this.lost = false; this.initGL(); if (this.geo) this.upload(); });
+    canvas.addEventListener("webglcontextrestored", () => {
+      this.lost = false; this.initGL(); if (this.geo) this.upload();
+      this.post = null; this.postProg = null;
+      for (const L of this.borders.values()) L.vao = null;    // drawn again from what is already here
+    });
     this.initGL();
     this.resize();
     addEventListener("resize", () => this.resize());
@@ -443,6 +501,19 @@ export class Field extends EventTarget {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     this.hiDirty = true;
+    // the borders: a strip of four corners, repeated once for every piece of border
+    try {
+      const lp = gl.createProgram();
+      gl.attachShader(lp, sh(gl.VERTEX_SHADER, VS_LINE)); gl.attachShader(lp, sh(gl.FRAGMENT_SHADER, FS_LINE));
+      gl.linkProgram(lp);
+      if (!gl.getProgramParameter(lp, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(lp));
+      this.lineProg = lp;
+      this.lu = {};
+      for (const n of ["uPV", "uOff", "uView", "uFog", "uAlpha", "uWidth", "uFade", "uMotion", "uAlarm", "uTint", "uMouse", "uLens", "uEmph", "uHov", "uHi"]) this.lu[n] = gl.getUniformLocation(lp, n);
+      this.cornerBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.cornerBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, -1, 0, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+    } catch { this.lineProg = null; }                         // the map is still the map without them
   }
 
   resize() {
@@ -482,6 +553,7 @@ export class Field extends EventTarget {
     // the towns' names arrive a prefecture at a time, when the map needs them
     this.tName = new Array(n); this.tEn = new Array(n); this.tChome = new Uint8Array(n);
     this.namesBase = url.replace(/[^/]*$/, "names"); this.namesLoading = new Map();
+    this.bordersBase = url.replace(/[^/]*$/, "borders");
     this.geo = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) { const w = geoToWorld(lat[i], lon[i]); this.geo[2 * i] = w[0]; this.geo[2 * i + 1] = w[1]; }
     this.count = n;
@@ -511,6 +583,7 @@ export class Field extends EventTarget {
     this.upload();
     this.fitCache = new Map();
     this.ready = true;
+    this.loadBorders("pref"); this.loadBorders("muni");
     this.dispatchEvent(new Event("ready"));
   }
 
@@ -748,6 +821,40 @@ export class Field extends EventTarget {
     return pr;
   }
   prefOf(i) { const m = this.munis?.[this.muniOf[i]]; return m ? m.code.slice(0, 2) : null; }
+  // the borders between prefectures ("pref"), or between municipalities ("muni"), fetched once
+  loadBorders(key) {
+    if (!key || !this.bordersBase || !this.lineProg) return Promise.resolve();
+    if (this.borderLoading.has(key)) return this.borderLoading.get(key);
+    const pr = fetch(`${this.bordersBase}/${key}.json`).then((r) => r.json()).then((d) => {
+      // lines of points (x, y stepped from the last), each with how many points it has and the municipalities either side
+      const { q, v, p } = d, xy = new Float32Array(v.length);
+      let x = 0, y = 0, n = 0;
+      for (let k = 0; k < v.length; k += 2) { x += v[k]; y += v[k + 1]; xy[k] = x * q; xy[k + 1] = y * q; }
+      for (let j = 0; j < p.length; j += 3) n += p[j] - 1;
+      const inst = new Float32Array(n * 6);
+      for (let j = 0, at = 0, o = 0; j < p.length; at += p[j], j += 3) {
+        for (let i = 0; i < p[j] - 1; i++, o += 6) {
+          const a = (at + i) * 2;
+          inst[o] = xy[a]; inst[o + 1] = xy[a + 1]; inst[o + 2] = xy[a + 2]; inst[o + 3] = xy[a + 3]; inst[o + 4] = p[j + 1]; inst[o + 5] = p[j + 2];
+        }
+      }
+      this.borders.set(key, { key, inst, n, vao: null, vis: 0 });
+    }).catch(() => { this.borderLoading.delete(key); });
+    this.borderLoading.set(key, pr);
+    return pr;
+  }
+  uploadBorder(L) {
+    const gl = this.gl;
+    L.vao = gl.createVertexArray();
+    gl.bindVertexArray(L.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.cornerBuf);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(0, 0);
+    const b = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, L.inst, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 24, 0); gl.vertexAttribDivisor(1, 1);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 24, 16); gl.vertexAttribDivisor(2, 1);
+    gl.bindVertexArray(null);
+  }
   // a town's name ("芝公園4丁目", or "Shibakoen 4-chome"), if its prefecture's names are here; bare skips the 丁目
   townName(i, en = false, bare = false) {
     const n = en ? this.tEn[i] : this.tName[i];
@@ -915,6 +1022,9 @@ export class Field extends EventTarget {
     for (let k = 0; k < 3; k++) this.emph[k] = damp(this.emph[k], this.emphTgt[k], this.emphTgt[k] > this.emph[k] ? 3.4 : 2.2, dt);
     this.dropBuf.fill(0);
     this.drops.forEach((d, k) => this.dropBuf.set([d.x, d.y, this.time - d.t0, d.w || 1], k * 4));
+    // the borders come in once the lights have settled on the map, and go before they leave it
+    const bordersWanted = this.ready && this.scene?.borders && f.to === FORM.MAP && f.prog >= 1;
+    this.bordersOn = damp(this.bordersOn, bordersWanted ? 1 - this.noise : 0, bordersWanted ? 1.8 : 4, dt);
 
     const P = this.ready ? this.ensurePost() : null;
     gl.bindFramebuffer(gl.FRAMEBUFFER, P ? P.scene.f : null);
@@ -963,9 +1073,44 @@ export class Field extends EventTarget {
       gl.bindVertexArray(this.vao);
       gl.drawArrays(gl.POINTS, 0, this.drawCount);
       gl.bindVertexArray(null);
+      if (this.lineProg && this.bordersOn > 0.004 && this.borders.size) this.drawBorders(dt, ez, hs);
       if (P) this.drawPost(P);
     }
     if (this.onFrame) this.onFrame(dt, now);
+  }
+
+  // The prefectures' borders over all of Japan; the municipalities' as the view closes in (over all of Japan only the
+  // outlines of the place found and of the one under the pointer); every layer fades in as it arrives.
+  drawBorders(dt, ez, hs) {
+    const gl = this.gl, u = this.lu, hv = this.hov, narrowView = this.W < 760;
+    gl.useProgram(this.lineProg);
+    gl.uniformMatrix4fv(u.uPV, false, this.PV);
+    gl.uniform2f(u.uOff, this.cam.offX, this.cam.offY);
+    gl.uniform2f(u.uView, this.canvas.width, this.canvas.height);
+    const fg = this.scene?.fog || [0.85, 1.7];
+    gl.uniform2f(u.uFog, this.cam.dist * fg[0], this.cam.dist * fg[1]);
+    gl.uniform1f(u.uMotion, this.motion);
+    gl.uniform1f(u.uAlarm, this.alarm);
+    gl.uniform3f(u.uMouse, this.mouse.wx, this.mouse.wy, ez);
+    const ls = this.lensScale;
+    gl.uniform3f(u.uLens, LENS_R2 * ls * ls, LENS_LIFT * ls, LENS_PUSH * ls);
+    gl.uniform3f(u.uEmph, hs(this.emph[0]), hs(this.emph[1]), hs(this.emph[2]));
+    gl.uniform4f(u.uHov, hv.a, hs(hv.as), hv.b, hs(hv.bs));
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.hiTex); gl.uniform1i(u.uHi, 0);
+    const near = Math.min(1, Math.max(0, (0.42 - ls) / 0.26)), muniBase = near * near * (3 - 2 * near);
+    const fade = this.bordersOn * this.gain * this.intro;
+    for (const L of this.borders.values()) {
+      if (!L.vao) this.uploadBorder(L);
+      L.vis = damp(L.vis, 1, 2.2, dt);
+      const pref = L.key === "pref";
+      gl.uniform1f(u.uAlpha, pref ? (narrowView ? 0.26 : 0.32) * (1.0 - 0.2 * muniBase) : 0.1 * muniBase);
+      gl.uniform3f(u.uTint, ...(pref ? [0.5, 1.0, 0.84] : [0.26, 0.92, 0.68]));
+      gl.uniform1f(u.uWidth, (pref ? 1.9 : 1.6) * this.dpr);
+      gl.uniform1f(u.uFade, fade * L.vis);
+      gl.bindVertexArray(L.vao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, L.n);
+    }
+    gl.bindVertexArray(null);
   }
 
   // ---------------------------------------------------------------- the light pipeline

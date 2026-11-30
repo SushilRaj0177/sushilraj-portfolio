@@ -1297,9 +1297,9 @@ html[lang="ja"] .stag small { font-family: var(--font-jp); }
 .mlabel.pref.on { opacity: .62; }
 .mlabel.muni span { font-size: 12px; }
 .mlabel.muni.on { opacity: .62; }
-.mlabel.town span { font-size: 11px; font-weight: 400; color: rgba(190, 222, 209, .9); }
-.mlabel.town small { font-size: 9.5px; }
-.mlabel.town.on { opacity: .5; }
 .hud-geo { margin-top: 4px; font: 11.5px/1.45 var(--font-sans); font-variant-numeric: tabular-nums; color: var(--fg-3); }
 html[lang="ja"] .hud-geo { font-family: var(--font-jp); }
+
+/* ---------------------------------------------------------------- the read-out on a phone: narrow enough to fit */
+@media (max-width: 720px) { .hud-label { max-width: min(240px, calc(100vw - 40px)); } }
 

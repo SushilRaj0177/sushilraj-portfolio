@@ -1,6 +1,6 @@
 // sushilraj.dev/jaden — the page around the engine.
 import { STRINGS, format } from "./i18n.js?v=c20";
-import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c23";
+import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c24";
 import { Engine } from "./engine.js?v=c7";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -131,8 +131,8 @@ function skyPan() {
 }
 let heroState = null, consoleState = null, featState = null, sceneName = "hero", activeSection = "top";
 const SCENES = {
-  hero: { form: FORM.MAP, window: $(".hero-window"), pitch: 0.6, yaw: (a) => yawFor(a) + 0.05 * Math.sin(performance.now() / 11000), fit: () => heroState?.fit || "japan", gain: 1, inset: () => keyInset() },
-  console: { form: FORM.MAP, window: $(".map-window"), pitch: 0.5, yaw: () => 0.06 * Math.sin(performance.now() / 9000), fit: () => consoleState?.fit || "japan", gain: 1, minDist: 0.25, inset: () => keyInset() },
+  hero: { form: FORM.MAP, window: $(".hero-window"), pitch: 0.6, yaw: (a) => yawFor(a) + 0.05 * Math.sin(performance.now() / 11000), fit: () => heroState?.fit || "japan", gain: 1, inset: () => keyInset(), borders: true },
+  console: { form: FORM.MAP, window: $(".map-window"), pitch: 0.5, yaw: () => 0.06 * Math.sin(performance.now() / 9000), fit: () => consoleState?.fit || "japan", gain: 1, minDist: 0.9, inset: () => keyInset(), borders: true },
   // How it works: a river of dust carrying real messy addresses, cleaned as they cross
   stream: { form: FORM.STREAM, window: null, pitch: 0.32, yaw: 0, dist: 30, fit: { cx: 0, cy: 0 }, get gain() { return narrow() ? 0.9 : 1.45; } },
   // the evidence: Kyoto's grid of streets, where addresses are written by street and direction
@@ -142,7 +142,7 @@ const SCENES = {
   // The features: Japan, low and turning, its towns lighting up now and then as if addresses were being checked; with
   // the pointer on an entry, the map flies to that entry's own example, worked out by JADEN, and shows what it found.
   feat: {
-    form: FORM.MAP, window: null, fit: () => featState?.fit || "japan", gain: 0.85, margin: 1.02, minDist: 0.9,
+    form: FORM.MAP, window: null, fit: () => featState?.fit || "japan", gain: 0.85, margin: 1.02, minDist: 0.9, borders: true,
     get pitch() { return featState?.fit ? 0.62 : 0.92; },
     yaw: () => (featState?.fit ? 0.2 : 0.35 + performance.now() * 0.000035),
     get amb() { return featState ? featState.amb : "pings"; },
@@ -284,7 +284,7 @@ function stateForRecord(d, where) {
     const caption = t(hero ? "now.hero.ok" : "now.ok", { place: muniLabel(d.lg_code) });
     const ctx = m ? [{ pref: m.pref }] : [];                // the address's first level: its prefecture, faintly round it
     if (lat == null) return { hi: d.lg_code ? [{ code: d.lg_code, color: "jade" }, ...ctx] : [], caption };
-    const half = hero ? (reduced ? null : 0.85) : d.location ? (["chome", "town"].includes(d.verification_level) ? 0.06 : 0.2) : 0.6;
+    const half = hero ? (reduced ? null : 0.85) : d.location ? 0.55 : 0.6;
     const postal = d.postal_code && !/0000$/.test(d.postal_code) ? `〒${d.postal_code}` : "";
     const small = hero ? postal : [t("co.answer"), postal].filter(Boolean).join(" · ");
     return {
@@ -987,7 +987,8 @@ function showHud(p) {
     $("#hudSub").textContent = lang === "en" && m?.romaji ? [townEn, `${m.romaji}, ${m.prefRomaji}`].filter(Boolean).join(", ") : "";
     if (!town && field) field.loadNames(field.prefOf(p.i)).then(() => { if (hudPick === p && !p.address) showHud(p); });
   }
-  $("#hudGeo").textContent = m ? `${p.lat.toFixed(4)}°N ${p.lon.toFixed(4)}°E · ${t("hud.of", { n: num(m.count), m: lang === "en" && m.romaji ? m.romaji : m.name })}` : "";
+  const of = m ? t("hud.of", { n: num(m.count), m: lang === "en" && m.romaji ? m.romaji : m.name }) : "";
+  $("#hudGeo").textContent = m ? (narrow() ? of : `${p.lat.toFixed(4)}°N ${p.lon.toFixed(4)}°E · ${of}`) : "";
   $("#hudName").lang = "ja";
   $("#hudAct").textContent = engine.state === "ready" ? t(touch ? "hud.tap" : "hud.click") : engine.state === "error" ? t("hud.down") : t("hud.loading");
   hudPin.classList.add("on"); hudStem.classList.add("on");
@@ -1039,6 +1040,9 @@ function placeHudLabel(s) {
   }
   hudLabel.classList.toggle("flip-x", best.sx < 0);
   hudLabel.classList.toggle("flip-y", best.sy < 0);
+  // where neither side has room (a phone), it slides along until it is inside the screen, still below or above its light
+  const x0 = best.sx > 0 ? s.x + 26 : s.x - 26 - w, dx = Math.max(0, 12 - x0) + Math.min(0, innerWidth - 12 - (x0 + w));
+  hudLabel.style.translate = dx ? `${dx.toFixed(1)}px 0` : "";
 }
 // What lies under the pointer is read again every frame: the map breathes, the camera flies, the lights settle.
 // A light is kept while it still lies close under the pointer, so the read-out does not flicker between neighbours.
@@ -1210,7 +1214,7 @@ function drawLocator(now) {
 }
 
 // The map names what it shows, like a map: across all of Japan its prefectures; over a region its cities, wards,
-// towns and villages; close in, its towns by name. Only as many as fit, never over each other or the read-outs.
+// towns and villages. Only as many as fit, never over each other or the read-outs.
 const labelRoot = $("#mapLabels");
 let prefLabels = [], labels = [], labelKey = "", labelAt = 0;
 const labelPool = new Map();
@@ -1251,34 +1255,7 @@ function refreshLabels(now) {
     } else {
       // a region: the cities, wards, towns and villages in view, the largest first
       const ms = field.munis.filter((m) => m.lat != null && m.count && !lit.has(m.code) && inView(m.lat, m.lon, 40)).sort((a, b) => b.count - a.count);
-      const close = scale <= 0.0011;
-      pick = ms.slice(0, close ? 4 : 14).map((m) => ({ id: `m${m.i}`, kind: "muni", lat: m.lat, lon: m.lon, ja: m.name, en: m.romaji }));
-      if (close) {
-        // close in: the towns themselves, by name, nearest the middle first
-        const c = field.unproject(cx, cy);
-        if (c) {
-          const reach = Math.max(r.x1 - r.x0, r.y1 - r.y0) * 0.55 * scale, cell = field.cell, n = Math.min(5, Math.ceil(reach / cell));
-          const ccx = Math.floor(c[0] / cell), ccy = Math.floor(c[1] / cell), groups = new Map(), want = new Set();
-          for (let dx = -n; dx <= n; dx++) for (let dy = -n; dy <= n; dy++) {
-            for (const i of field.grid.get((ccx + dx) * 100003 + (ccy + dy)) || []) {
-              const nm = field.townName(i, false, true);
-              if (!nm) { want.add(field.prefOf(i)); continue; }
-              const key = `${field.muniOf[i]}:${nm}`;
-              let g = groups.get(key);
-              if (!g) groups.set(key, (g = { i, nm, n: 0, lat: 0, lon: 0 }));
-              g.n++; g.lat += field.lat[i]; g.lon += field.lon[i];
-            }
-          }
-          for (const pf of want) field.loadNames(pf);
-          const answer = st?.callouts?.[0]?.html || "";
-          const towns = [...groups.values()].map((g) => ({ ...g, lat: g.lat / g.n, lon: g.lon / g.n }))
-            .filter((g) => !answer.includes(`>${g.nm}`) && !answer.includes(` ${g.nm}`) && inView(g.lat, g.lon, 24))
-            .map((g) => ({ ...g, d: (() => { const p = field.project(g.lat, g.lon); return Math.hypot(p.x - cx, p.y - cy); })() }))
-            .sort((a, b) => a.d - b.d).slice(0, 18);
-          // the towns come first, the larger places round them after, where there is room
-          pick = towns.map((g) => ({ id: `t${g.i}`, kind: "town", lat: g.lat, lon: g.lon, ja: g.nm, en: field.townName(g.i, true, true) })).concat(pick);
-        }
-      }
+      pick = ms.slice(0, 14).map((m) => ({ id: `m${m.i}`, kind: "muni", lat: m.lat, lon: m.lon, ja: m.name, en: m.romaji }));
     }
   }
   const key = pick.map((x) => x.id).join(",") + lang + (field.namesLoaded || 0);
