@@ -102,7 +102,7 @@ export const STRINGS = {
     "how.label": "Step", "how.raw": "As typed", "how.cleaned": "Cleaned",
     "how.src.mic": "MIC municipality code · check digit {d} ✓", "how.src.town": "MLIT registered towns ✓", "how.src.chome": "MLIT 丁目 list ✓", "how.src.postal": "Japan Post postal data ✓",
     "how.d.ok": "One place left: answer.", "how.d.amb": "93 places left: say so, list them.", "how.d.bad": "No such place: reject.",
-    "how.w.bar": "JADEN answers only above {t}",
+    "how.w.bar": "JADEN answers only above {t}", "ft.more": "Also",
 
     "ev.kicker": "03 — Evidence",
     "ev.title": "Tested on millions of real addresses — with the rules <em>written down first.</em>",
@@ -141,7 +141,7 @@ export const STRINGS = {
     "use.b1": "MIT licence", "use.b2": "Zero dependencies", "use.b3": "1,156 tests", "use.b4": "Offline",
     "tab.py": "Python", "tab.cli": "Command line", "tab.api": "API", "tab.mcp": "AI assistants",
 
-    "paper.kicker": "06 — Research",
+    "paper.kicker": "The research",
     "paper.meta": "Sushil Raj · November 2026 · preprint, not yet peer-reviewed",
     "paper.abs": "About one in twenty hand-typed Japanese addresses leaves out its municipality, and the district that remains often exists in many places. The paper treats municipality resolution as selective prediction — answer only when the evidence settles it — and tests JADEN in two pre-registered blind tests and two further pre-registered studies.",
     "paper.read": "Read the paper (PDF)", "paper.data": "Protocols and results",
@@ -292,7 +292,7 @@ export const STRINGS = {
     "how.label": "手順", "how.raw": "入力どおり", "how.cleaned": "整えた後",
     "how.src.mic": "総務省 団体コード・検査数字 {d} ✓", "how.src.town": "国土交通省 登録町字 ✓", "how.src.chome": "国土交通省 丁目一覧 ✓", "how.src.postal": "日本郵便 郵便番号データ ✓",
     "how.d.ok": "一か所に絞れた：回答する。", "how.d.amb": "93 か所残った：そう伝え、すべて示す。", "how.d.bad": "該当なし：退ける。",
-    "how.w.bar": "{t} 以上でのみ回答",
+    "how.w.bar": "{t} 以上でのみ回答", "ft.more": "ほかにも",
 
     "ev.kicker": "03 — 検証",
     "ev.title": "数百万件の実在の住所で検証。<em>ルールは先に公開</em>してから。",
@@ -331,7 +331,7 @@ export const STRINGS = {
     "use.b1": "MIT ライセンス", "use.b2": "依存パッケージなし", "use.b3": "テスト 1,156 件", "use.b4": "オフライン",
     "tab.py": "Python", "tab.cli": "コマンドライン", "tab.api": "API", "tab.mcp": "AI アシスタント",
 
-    "paper.kicker": "06 — 研究",
+    "paper.kicker": "研究",
     "paper.meta": "Sushil Raj・2026 年 11 月・プレプリント（査読前）",
     "paper.abs": "手入力された日本の住所の約 20 件に 1 件は市区町村が書かれておらず、残った町名は多くの場所に存在します。論文では、市区町村の特定を「証拠がそろったときだけ答える」選択的予測として扱い、JADEN を 2 つの事前登録された盲検テストと、2 つの事前登録研究で検証しています（英語）。",
     "paper.read": "論文を読む（PDF・英語）", "paper.data": "プロトコルと結果",

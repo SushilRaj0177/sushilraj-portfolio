@@ -1,6 +1,6 @@
 // sushilraj.dev/jaden — the page around the engine.
-import { STRINGS, format } from "./i18n.js?v=c17";
-import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c20";
+import { STRINGS, format } from "./i18n.js?v=c18";
+import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c21";
 import { Engine } from "./engine.js?v=c7";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -46,6 +46,8 @@ function applyLang() {
   $("#keyHover").textContent = t(touch ? "key.hover.touch" : "key.hover");
   setKeyCollapsed(keyCollapsed);
   splitWords($("#hero-title"));
+  const fm = $("#featMore");
+  if (fm) fm.textContent = ["f4.t", "f5.t", "f7.t", "f8.t", "f9.t", "f10.t", "f11.t", "f14.t"].map((k) => t(k)).join(" · ");
   for (const em of $$("#hero-title em")) em.dataset.dust = em.textContent;   // its dust is drawn from a copy of the word
   renderChips();
   renderStage();
@@ -127,12 +129,14 @@ function skyPan() {
   const fx = -(b[1] - a[1]), fy = b[0] - a[0];                // across the spine, looking inland
   return { cx: p[0], cy: p[1], yaw: Math.atan2(-fx, fy) };
 }
-let heroState = null, consoleState = null, featState = null, sceneName = "hero", activeSection = "top";
+let heroState = null, consoleState = null, featState = null, story = null, sceneName = "hero", activeSection = "top";
 const SCENES = {
   hero: { form: FORM.MAP, window: $(".hero-window"), pitch: 0.6, yaw: (a) => yawFor(a) + 0.05 * Math.sin(performance.now() / 11000), fit: () => heroState?.fit || "japan", gain: 1, inset: () => keyInset() },
   console: { form: FORM.MAP, window: $(".map-window"), pitch: 0.5, yaw: () => 0.06 * Math.sin(performance.now() / 9000), fit: () => consoleState?.fit || "japan", gain: 1, minDist: 0.9, inset: () => keyInset() },
-  stream: { form: FORM.STREAM, window: null, pitch: 0.32, yaw: 0, dist: 30, fit: { cx: 0, cy: 0 }, gain: 1.45 },
-  sea: { form: FORM.SEA, window: null, pitch: 1.0, yaw: 0, dist: 15, fit: { cx: 0, cy: -5 }, get gain() { return narrow() ? 0.62 : 1.4; }, amb: "rain", fog: [1.8, 3.6] },
+  // How it works: the map follows one address through the five steps, framed beside them
+  stream: { form: FORM.MAP, window: $(".how-visual"), pitch: 0.55, yaw: () => 0.25 + 0.04 * Math.sin(performance.now() / 9000), fit: () => currentState()?.fit || "japan", get gain() { return narrow() ? 0.36 : 0.95; }, minDist: 0.3 },
+  // the evidence: test addresses landing all over Japan, answered in jade, declined in amber, never wrong
+  sea: { form: FORM.MAP, window: null, pitch: 0.8, yaw: () => 0.35 + performance.now() * 0.00002, fit: "japan", margin: 1.0, get gain() { return narrow() ? 0.42 : 0.6; }, amb: "pings", tests: true },
   quiet: { form: FORM.MAP, window: null, pitch: 0, yaw: 0, fit: "japan", gain: 0.5, margin: 1.02 },
   // the quiet parts each have their own life
   // The features: Japan, low and turning, its towns lighting up now and then as if addresses were being checked; with
@@ -144,18 +148,43 @@ const SCENES = {
     get amb() { return featState ? featState.amb : "pings"; },
     get drop() { return narrow() ? 0.24 : 0; },                    // on a phone, below the entry being read
   },
-  // the footer: Japan standing up, a skyline of every town
-  fabric: {
-    form: FORM.FABRIC, window: $(".fabric-stage"), fit: () => (narrow() ? skyPan() : "japan"), margin: 1.12, fog: [1.1, 2.4],
-    get gain() { return narrow() ? 1.5 : 1.15; }, get drop() { return narrow() ? 0.3 : 0.2; },
-    get pitch() { return narrow() ? 1.24 : 1.12; }, get dist() { return narrow() ? 12.5 : undefined; },
-    yaw: () => (narrow() ? skyPan().yaw : 0.8),
-  },
-  use: { form: FORM.MAP, window: null, pitch: 0.75, yaw: () => performance.now() * 0.00004, fit: "japan", gain: 0.6, margin: 1.06 },
+  // the footer: the camera comes down onto the one place, whose light becomes the jade dot of the j
+  fabric: { form: FORM.MAP, window: $(".fabric-stage"), fullWindow: true, pitch: 0.5, yaw: 0.15, fit: () => currentState()?.fit || "japan", gain: 0.95, minDist: 0.08 },
+  use: { form: FORM.MAP, window: null, pitch: 0.75, yaw: () => 0.2 + performance.now() * 0.00003, fit: () => currentState()?.fit || "japan", gain: 0.55 },
   paper: { form: FORM.MAP, window: null, pitch: 0.6, yaw: 0.35, fit: "japan", gain: 0.6, margin: 1.04, amb: "spores" },
 };
 const mapScene = () => sceneName === "hero" || sceneName === "console";
-const currentState = () => (sceneName === "hero" ? heroState : sceneName === "console" ? consoleState : sceneName === "feat" ? featState : null);
+function currentState() {
+  if (sceneName === "hero") return heroState;
+  if (sceneName === "console") return consoleState;
+  if (sceneName === "feat") return featState;
+  const s = storyStates();
+  if (!s) return null;
+  return sceneName === "stream" ? s.how[stageStep - 1] : sceneName === "use" ? s.use : sceneName === "fabric" ? s.finale : null;
+}
+// The story's one address, 港区芝公園4-2-8, as JADEN worked it out: what the map shows at each step of How it works,
+// near it at the close, and on it at the very end. (錦町1-2 stands for the addresses that could be in many places.)
+function storyStates() {
+  if (story || !field?.ready || !ex("normalize:shiba") || !ex("normalize:nishiki") || !ex("resolve:nishiki")) return story;
+  const shiba = stateForRecord(ex("normalize:shiba").data, "console");
+  if (!shiba?.focus) return null;
+  const f = shiba.focus, amb = stateForRecord(ex("normalize:nishiki").data, "hero");
+  let res = amb;
+  try { res = RENDER.resolve(ex("resolve:nishiki").data, {}).state; } catch { /* keep the ambiguous view */ }
+  const place = (half) => ({ hi: shiba.hi, focus: f, fit: boxAround(f.lat, f.lon, half) });
+  story = {
+    how: [
+      { hi: [] },                                                                        // clean: all of Japan settles
+      { hi: [{ pref: "東京都" }, { code: "131032", color: "jade", w: 0.45 }], fit: boxAround(35.69, 139.5, 0.5) },   // parse
+      place(0.3),                                                                        // verify: the place itself
+      { hi: [...(amb.hi || []), { code: "131032", color: "jade" }] },                    // decide: one place, or 93
+      { hi: res.hi, focus: res.focus, fit: res.fit },                                    // weigh: their chances
+    ],
+    use: place(0.6),
+    finale: place(0.09),
+  };
+  return story;
+}
 const mapSettled = () => field && field.ready && field.form.to === FORM.MAP && field.form.prog >= 1;
 
 function activateScene(name, section) {
@@ -170,6 +199,8 @@ function activateScene(name, section) {
   if (name === "hero") tickerStart(); else tickerStop();
   if (!mapScene()) hideHud();
   field?.emphasize(null);
+  if (name === "stream") { if (stageStep === 1) field?.settle(); field?.emphasize(stageStep === 2 ? "prefecture" : stageStep === 3 ? "city" : null); }
+  $("#finale")?.classList.toggle("on", name === "fabric");
   updateKeyNow();
 }
 
@@ -1391,6 +1422,12 @@ function setStage(n) {
     if (on && !s.classList.contains("on")) for (const b of $$(".bar-fill", s)) { b.style.animation = "none"; void b.offsetWidth; b.style.animation = ""; }
     s.classList.toggle("on", on);
   }
+  // the map behind follows the step
+  if (sceneName === "stream" && field?.ready) {
+    applyMapState(currentState());
+    if (n === 1) field.settle();
+    field.emphasize(n === 2 ? "prefecture" : n === 3 ? "city" : null);   // parse names the prefecture; verify, the municipality
+  }
 }
 
 // ------------------------------------------------------------------------------------------------ evidence chart
@@ -1446,8 +1483,7 @@ function countUp(el) {
 // ------------------------------------------------------------------------------------------------ the features' examples on the map
 // Each entry's example, worked out by JADEN ahead of time, shown where it lies while the pointer is on the entry (on a
 // phone, while the entry is the one swiped into view). Whole files and the API have no one place: Japan lights up all over.
-const FEAT_EX = ["normalize:shiba", "normalize:kyoto", "normalize:typofix", "normalize:kana", "normalize:shiba", "compare:same", "postal:shiba",
-  "reverse:tower", "extract:email", "*", "*", "resolve:nishiki", "history:hatogaya", "audit:conflict"];
+const FEAT_EX = ["normalize:shiba", "normalize:kyoto", "normalize:typofix", "compare:same", "resolve:nishiki", "history:hatogaya"];
 function featStateFor(i) {
   const key = FEAT_EX[i];
   if (!key || !field?.ready) return null;

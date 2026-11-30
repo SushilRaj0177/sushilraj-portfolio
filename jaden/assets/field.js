@@ -73,7 +73,7 @@ layout(location = 1) in float aMuni;
 layout(location = 2) in vec2 aWord;      // x: how crowded the town's place is, so how tall it stands in the footer's skyline
 uniform mat4 uPV;
 uniform vec2 uOff;
-uniform float uTime, uMotion, uProg, uStagger, uSize, uDpr, uGain, uHiOn, uPulse, uAlarm, uIntro;
+uniform float uTime, uMotion, uProg, uStagger, uSize, uDpr, uGain, uHiOn, uPulse, uAlarm, uIntro, uNoise;
 uniform int uFrom, uTo;
 uniform vec3 uMouse;       // the pointer over the ground (world, followed with weight) and how strongly it touches
 uniform vec3 uCursor;      // the pointer on screen (NDC, followed with weight) and the screen's aspect
@@ -81,7 +81,7 @@ uniform vec2 uFog;         // depth haze: where it starts and where it is thicke
 uniform vec3 uLens;        // the pointer's lens: reach², lift, push, scaled so it looks the same at every zoom
 uniform vec4 uFocus;       // the place found, and whether there is one
 uniform vec4 uAmb;         // each quiet part of the page has its own life: -, -, addresses found in the city, spores
-uniform vec4 uDrops[6];    // addresses found in the city: place, age (s), strength
+uniform vec4 uDrops[12];   // addresses landing: place, age (s), kind (1 answered, 2 declined)
 uniform vec2 uSel;         // the light the pointer reads (vertex id) and how lit it is
 uniform vec4 uTouch;       // phones: a ring of light from a touch: place, radius, strength
 uniform vec4 uTrail[8];    // the pointer's wake over the map: place, age (s), strength
@@ -208,6 +208,7 @@ void main() {
 
   float onMap = (uTo == 1 ? p : 0.0) + (uFrom == 1 ? 1.0 - p : 0.0);
   pos.z += onMap * (sin(pos.x * 1.7 + t * 0.6 + r.x * 6.28) + sin(pos.y * 1.3 - t * 0.5 + r.z * 6.28)) * 0.035;
+  pos.xy += (vec2(fract(r.x * 31.7), fract(r.z * 17.3)) - 0.5) * uNoise * 0.7 * onMap;   // messy, then clean
 
   float onSea = (uTo == 3 ? p : 0.0) + (uFrom == 3 ? 1.0 - p : 0.0);
   float onFab = (uTo == 4 ? p : 0.0) + (uFrom == 4 ? 1.0 - p : 0.0);
@@ -220,17 +221,19 @@ void main() {
   float rip = uMouse.z * onMap * sin(sqrt(md2 / uLens.x) * 3.0 - uTime * 3.5) * exp(-md2 / (uLens.x * 5.0));
   pos.z += rip * uLens.y * 0.12 * uMotion;
 
-  float ping = 0.0, rain = 0.0;
-  if (uAmb.y + uAmb.z > 0.001) for (int k = 0; k < 6; k++) {
+  float ping = 0.0, pingA = 0.0, rain = 0.0;
+  if (uAmb.y + uAmb.z > 0.001) for (int k = 0; k < 12; k++) {
     vec4 D = uDrops[k];
     if (D.w <= 0.0) continue;
     float dd = length(pos.xy - D.xy);
     float life = clamp(1.0 - D.z / 2.6, 0.0, 1.0);
-    ping += D.w * life * (exp(-pow((dd - D.z * 0.45) / 0.09, 2.0)) * 0.7 + exp(-dd * dd / 0.012) * life * 1.8);
+    // an address lands: a small ring, jade where JADEN answered, amber where it declined
+    float pv = life * (exp(-pow((dd - D.z * 0.32) / 0.07, 2.0)) * 0.5 + exp(-dd * dd / 0.008) * life * 0.95);
+    if (D.w > 1.5) pingA += pv; else ping += pv;
     // the evidence: an address found at a crossing of the streets, its ring running out through the city
-    rain += D.w * (exp(-pow((dd - D.z * 1.7) / 0.32, 2.0)) * exp(-D.z * 0.6) + exp(-dd * dd / 0.25) * exp(-D.z * 5.0) * 1.5);
+    rain += min(D.w, 1.0) * (exp(-pow((dd - D.z * 1.7) / 0.32, 2.0)) * exp(-D.z * 0.6) + exp(-dd * dd / 0.25) * exp(-D.z * 5.0) * 1.5);
   }
-  ping *= onMap * uAmb.y;
+  ping *= onMap * uAmb.y; pingA *= onMap * uAmb.y;
   rain *= onSea * uAmb.z;
   pos.z += rain * 0.4 * uMotion;
   // the paper: now and then a light lifts off the map like a spore and settles back
@@ -306,7 +309,7 @@ void main() {
   float blink = step(0.5, tag.y) * onFab * pow(max(0.0, sin(uTime * 2.3 + (tag.y - 1.0) * 7.0)), 18.0);
   col += blink * vec3(1.00, 0.26, 0.18) * 3.2;                                    // aviation lights on the tallest
   col += lensRing * vec3(0.55, 1.00, 0.86) * 2.4;
-  col += ping * vec3(0.55, 1.00, 0.82) + rain * vec3(0.40, 0.95, 0.80) * 2.0 + spore * vec3(0.45, 1.00, 0.80) * 0.7;
+  col += ping * vec3(0.55, 1.00, 0.82) + pingA * vec3(1.00, 0.72, 0.32) + rain * vec3(0.40, 0.95, 0.80) * 2.0 + spore * vec3(0.45, 1.00, 0.80) * 0.7;
   col += sel * vec3(0.62, 1.00, 0.86) * 1.7;
   col += tr * vec3(0.55, 1.00, 0.85) * 1.3;
   col += (wake * 0.8 + max(rip, 0.0) * 0.2) * vec3(0.50, 1.00, 0.84);
@@ -315,7 +318,7 @@ void main() {
   col *= 1.0 - smoothstep(uFog.x, uFog.y, clip.w) * 0.6;    // far lights sink into haze
   vCol = col;
   float zf = pow(20.0 / max(clip.w, 0.5), 0.35);          // points grow slowly as the camera comes closer
-  float size = uSize * (1.0 + hiAmt * 1.1 + near * 0.9 + lens * 0.9 + wave * 1.4 + ping * 1.4 + rain * 0.9 + spore * 0.6 + sel * 2.4 + tr * 1.3 + wake * 0.8 + lensRing * 1.4 + hov * 0.4 + emIn * 0.6 + tag.x * 0.5 * (onSea + onFab) + blink * 1.2) * zf * mix(1.0, 0.75 + 0.45 * fract(r.y * 41.0), onFab);
+  float size = uSize * (1.0 + hiAmt * 1.1 + near * 0.9 + lens * 0.9 + wave * 1.4 + (ping + pingA) * 1.4 + rain * 0.9 + spore * 0.6 + sel * 2.4 + tr * 1.3 + wake * 0.8 + lensRing * 1.4 + hov * 0.4 + emIn * 0.6 + tag.x * 0.5 * (onSea + onFab) + blink * 1.2) * zf * mix(1.0, 0.75 + 0.45 * fract(r.y * 41.0), onFab);
   gl_PointSize = clamp(size * uDpr, 1.0, 9.0 * uDpr);
 }`;
 
@@ -397,7 +400,7 @@ export class Field extends EventTarget {
     this.alarm = 0;
     this.mouse = { x: 0, y: 0, on: false, wx: 0, wy: 0, vx: 0, vy: 0, sx: 0, sy: 0, svx: 0, svy: 0, str: 0, ez: 0 };
     this.scene = null;
-    this.amb = [0, 0, 0, 0]; this.drops = []; this.dropAt = 0; this.dropBuf = new Float32Array(24);
+    this.amb = [0, 0, 0, 0]; this.drops = []; this.dropAt = 0; this.dropBuf = new Float32Array(48); this.noise = 0;
     this.sel = -1; this.selShown = -1; this.selStr = 0;
     this.tilt = { x: 0, y: 0, tx: 0, ty: 0 }; this.touchFx = null;
     this.fullDist = 0; this.lensScale = 1;
@@ -428,7 +431,7 @@ export class Field extends EventTarget {
     this.prog = prog;
     this.u = {};
     for (const n of ["uPV", "uOff", "uTime", "uMotion", "uProg", "uStagger", "uSize", "uDpr", "uGain", "uHiOn", "uPulse", "uAlarm", "uIntro",
-      "uFrom", "uTo", "uMouse", "uCursor", "uFog", "uTrail", "uTrailN", "uLens", "uFocus", "uHi", "uAmb", "uDrops", "uSel", "uTouch", "uHov", "uEmph"]) this.u[n] = gl.getUniformLocation(prog, n);
+      "uFrom", "uTo", "uMouse", "uCursor", "uFog", "uNoise", "uTrail", "uTrailN", "uLens", "uFocus", "uHi", "uAmb", "uDrops", "uSel", "uTouch", "uHov", "uEmph"]) this.u[n] = gl.getUniformLocation(prog, n);
     this.vao = gl.createVertexArray();
     this.hiTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.hiTex);
@@ -555,12 +558,13 @@ export class Field extends EventTarget {
   }
 
   beginIntro() {
-    this.form = { from: FORM.NEBULA, to: FORM.NEBULA, prog: 1, start: 0, dur: 1, stagger: 0.6, next: null };
-    if (!this.motion) { this.form.from = this.form.to = FORM.MAP; this.introDone = true; return; }
-    this.introStart = this.time;
-    this.introDone = false;
-    setTimeout(() => this.setForm(this.scene?.form ?? FORM.MAP, { dur: 3.4, stagger: 0.85 }), 700);
+    const to = this.scene?.form ?? FORM.MAP;
+    this.form = { from: to, to, prog: 1, start: 0, dur: 1, stagger: 0.6, next: null };
+    this.introDone = true;
+    this.settle(1.8);
   }
+  // the towns are scattered a little and settle exactly where they lie, as an address does when it is cleaned
+  settle(sec = 2.2) { if (this.motion) { this.noise = 1; this.noiseDur = sec; } }
 
   // window: a DOM element whose visible part frames the map; fit: half-extents of the content in world units
   setScene(scene) {
@@ -574,6 +578,7 @@ export class Field extends EventTarget {
     const vw = innerWidth, vh = innerHeight;
     if (!el) return { x: 0, y: 0, w: vw, h: vh };
     const r = el.getBoundingClientRect();
+    if (this.scene.fullWindow && r.width > 0 && r.height > 0) return { x: r.left, y: r.top, w: r.width, h: r.height };
     const x0 = Math.max(0, r.left), y0 = Math.max(0, r.top), x1 = Math.min(vw, r.right), y1 = Math.min(vh, r.bottom);
     if (x1 - x0 < 120 || y1 - y0 < 120) return { x: 0, y: 0, w: vw, h: vh };
     const inset = typeof this.scene.inset === "function" ? this.scene.inset() : 0;   // e.g. the map key
@@ -842,9 +847,10 @@ export class Field extends EventTarget {
     if (this.ready && this.motion && f.prog >= (want === "rain" ? 0.5 : 1) && this.time > this.dropAt &&
         ((want === "pings" && f.to === FORM.MAP) || (want === "rain" && f.to === FORM.SEA))) {
       if (want === "pings") {
-        const i = Math.floor(Math.random() * (this.drawCount || this.count));
-        this.drops.push({ x: this.geo[2 * i], y: this.geo[2 * i + 1], t0: this.time, life: 2.6 });
-        this.dropAt = this.time + 0.6 + Math.random() * 1.3;
+        const i = Math.floor(Math.random() * (this.drawCount || this.count)), tests = this.scene?.tests;
+        // the evidence: test addresses landing all over Japan, most answered, some declined, none wrong
+        this.drops.push({ x: this.geo[2 * i], y: this.geo[2 * i + 1], t0: this.time, life: tests ? 1.8 : 2.6, w: tests && Math.random() < 0.15 ? 2 : 1 });
+        this.dropAt = this.time + (tests ? 0.1 + Math.random() * 0.22 : 0.6 + Math.random() * 1.3);
       } else {
         // an address found: a ring of light from a crossing of the streets in view
         const kx = 8 + Math.floor(Math.random() * 28), ky = 4 + Math.floor(Math.random() * 18);
@@ -852,7 +858,8 @@ export class Field extends EventTarget {
         this.dropAt = this.time + 0.35 + Math.random() * 1.0;
       }
     }
-    this.drops = this.drops.filter((d) => this.time - d.t0 < d.life).slice(-6);
+    this.drops = this.drops.filter((d) => this.time - d.t0 < d.life).slice(-12);
+    this.noise = Math.max(0, this.noise - dt / (this.noiseDur || 2.2));
     this.selStr = damp(this.selStr, this.sel >= 0 ? 1 : 0, 9, dt);
     if (this.sel >= 0) this.selShown = this.sel;
     if (this.touchFx && this.time - this.touchFx.t0 > 2.4) this.touchFx = null;
@@ -870,7 +877,7 @@ export class Field extends EventTarget {
     hv.as = damp(hv.as, hv.a >= 0 ? 1 : 0, 3.2, dt); hv.bs = damp(hv.bs, 0, 2.2, dt);
     for (let k = 0; k < 3; k++) this.emph[k] = damp(this.emph[k], this.emphTgt[k], this.emphTgt[k] > this.emph[k] ? 3.4 : 2.2, dt);
     this.dropBuf.fill(0);
-    this.drops.forEach((d, k) => this.dropBuf.set([d.x, d.y, this.time - d.t0, 1], k * 4));
+    this.drops.forEach((d, k) => this.dropBuf.set([d.x, d.y, this.time - d.t0, d.w || 1], k * 4));
 
     const P = this.ready ? this.ensurePost() : null;
     gl.bindFramebuffer(gl.FRAMEBUFFER, P ? P.scene.f : null);
@@ -893,6 +900,7 @@ export class Field extends EventTarget {
       gl.uniform1f(u.uHiOn, this.hiOn);
       gl.uniform1f(u.uAlarm, this.alarm);
       gl.uniform1f(u.uIntro, this.intro);
+      gl.uniform1f(u.uNoise, this.noise * this.noise * (this.motion ? 1 : 0));
       gl.uniform1i(u.uFrom, f.from); gl.uniform1i(u.uTo, f.to);
       const ez = (m.ez || 0) * (this.motion ? 1 : 0);
       gl.uniform3f(u.uMouse, m.wx, m.wy, ez);
