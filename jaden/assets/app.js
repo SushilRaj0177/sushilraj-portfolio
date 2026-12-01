@@ -1,6 +1,6 @@
 // sushilraj.dev/jaden — the page around the engine.
-import { STRINGS, format } from "./i18n.js?v=c20";
-import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c25";
+import { STRINGS, format } from "./i18n.js?v=c21";
+import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c26";
 import { Engine } from "./engine.js?v=c7";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -50,6 +50,7 @@ function applyLang() {
   if (fm) fm.textContent = ["f4.t", "f5.t", "f7.t", "f8.t", "f9.t", "f10.t", "f11.t", "f14.t"].map((k) => t(k)).join(" · ");
   for (const em of $$("#hero-title em")) em.dataset.dust = em.textContent;   // its dust is drawn from a copy of the word
   renderChips();
+  tabEdges();
   renderStage();
   renderChart();
   updateEngineUI();
@@ -138,7 +139,8 @@ const SCENES = {
   // the evidence: Kyoto's grid of streets, where addresses are written by street and direction
   // (where the words fill the width, a phone or a tablet, the city and its avenues run quiet instead of as bright seams
   // through them)
-  sea: { form: FORM.SEA, window: null, pitch: 1.0, yaw: 0, dist: 15, fit: { cx: 0, cy: -5 }, get gain() { return innerWidth <= 1020 ? 0.62 : 1.4; }, get streets() { return innerWidth <= 1020 ? 0.3 : 1; }, amb: "rain", fog: [1.8, 3.6] },
+  // (on a wide screen too the avenues keep their light low enough that the chart and its words read over them)
+  sea: { form: FORM.SEA, window: null, pitch: 1.0, yaw: 0, dist: 15, fit: { cx: 0, cy: -5 }, get gain() { return innerWidth <= 1020 ? 0.62 : 1.3; }, get streets() { return innerWidth <= 1020 ? 0.3 : 0.55; }, amb: "rain", fog: [1.8, 3.6] },
   quiet: { form: FORM.MAP, window: null, pitch: 0, yaw: 0, fit: "japan", gain: 0.5, margin: 1.02 },
   // the quiet parts each have their own life
   // The features: Japan, low and turning, its towns lighting up now and then as if addresses were being checked; with
@@ -160,8 +162,10 @@ const SCENES = {
     get pitch() { return narrow() ? 1.24 : 1.12; }, get dist() { return narrow() ? 12.5 : undefined; },
     yaw: () => (narrow() ? skyPan().yaw : 0.8),
   },
-  use: { form: FORM.MAP, window: null, pitch: 0.75, yaw: () => performance.now() * 0.00004, fit: "japan", gain: 0.6, margin: 1.06 },
-  paper: { form: FORM.MAP, window: null, pitch: 0.6, yaw: 0.35, fit: "japan", gain: 0.6, margin: 1.04, amb: "spores" },
+  // the code and the paper: Japan turning slowly behind them, low, so long paragraphs read over it (on a phone the words
+  // fill the width, so lower still)
+  use: { form: FORM.MAP, window: null, pitch: 0.75, yaw: () => performance.now() * 0.00004, fit: "japan", get gain() { return narrow() ? 0.34 : 0.6; }, margin: 1.06 },
+  paper: { form: FORM.MAP, window: null, pitch: 0.6, yaw: () => 0.35 + performance.now() * 0.00002, fit: "japan", get gain() { return narrow() ? 0.3 : 0.5; }, margin: 1.1, drop: 0.34, amb: "spores" },   // Japan low, under the paper
 };
 const mapScene = () => sceneName === "hero" || sceneName === "console";
 const currentState = () => (sceneName === "hero" ? heroState : sceneName === "console" ? consoleState : sceneName === "feat" ? featState : null);
@@ -470,8 +474,12 @@ const TOOLS = {
   history: { path: "/x/history", read: (f) => ({ q: f.elements.q.value.trim() }), fill: (f, p) => { f.elements.q.value = p.q; }, ok: (p) => p.q },
   audit: { path: "/x/audit", read: (f) => ({ address: f.elements.address.value.trim(), code: f.elements.code.value.trim() }), fill: (f, p) => { f.elements.address.value = p.address; f.elements.code.value = p.code; }, ok: (p) => p.address && p.code },
 };
+// The first few of a tool's examples show at once; the rest wait behind "n more" (Check has twelve, which otherwise stand
+// as a wall between the field and its answer).
+const CHIPS_SHOWN = 6;
+const chipsOpen = new Set();
 const CHIPS = {
-  normalize: ["shiba", "nishiki", "kyoto", "fullwidth", "fuchu", "merged", "kana", "typo", "sapporo", "kanji", "rural", "notaddr"],
+  normalize: ["shiba", "nishiki", "kyoto", "fullwidth", "typo", "notaddr", "fuchu", "merged", "kana", "sapporo", "kanji", "rural"],
   resolve: ["nishiki", "sapporo", "sakae", "shiba"],
   compare: ["same", "variant", "diff"],
   extract: ["email", "label"],
@@ -492,17 +500,29 @@ function chipText(tool, p) {
 }
 function renderChips() {
   for (const box of $$("[data-chips]")) {
-    const tool = box.dataset.chips;
-    box.innerHTML = (CHIPS[tool] || []).map((id) => {
-      const e = ex(`${tool}:${id}`);
-      if (!e) return "";
-      const key = `${tool}:${id}`;
-      return `<button type="button" class="chip${key === activeChip ? " on" : ""}" data-ex="${key}"><b lang="ja">${esc(chipText(tool, e.params))}</b><small>${esc(t(`ex.${tool}.${id}`))}</small></button>`;
-    }).join("");
+    const tool = box.dataset.chips, ids = (CHIPS[tool] || []).filter((id) => ex(`${tool}:${id}`));
+    const open = chipsOpen.has(tool), extra = ids.length - CHIPS_SHOWN;
+    box.classList.toggle("open", open);
+    box.innerHTML = ids.map((id, i) => {
+      const e = ex(`${tool}:${id}`), key = `${tool}:${id}`;
+      return `<button type="button" class="chip${key === activeChip ? " on" : ""}${i >= CHIPS_SHOWN ? " extra" : ""}" data-ex="${key}"><b lang="ja">${esc(chipText(tool, e.params))}</b><small>${esc(t(`ex.${tool}.${id}`))}</small></button>`;
+    }).join("") + (extra > 0 ? `<button type="button" class="chip chip-more" aria-expanded="${open}">${esc(open ? t("examples.less") : t("examples.more", { n: extra }))}</button>` : "");
   }
 }
+document.addEventListener("click", (e) => {
+  const more = e.target.closest?.(".chip-more");
+  if (!more) return;
+  const tool = more.closest("[data-chips]").dataset.chips;
+  if (chipsOpen.has(tool)) chipsOpen.delete(tool); else chipsOpen.add(tool);
+  renderChips();
+  const box = $(`[data-chips="${tool}"]`);
+  if (chipsOpen.has(tool)) box.querySelector(".chip.extra")?.focus({ preventScroll: true });
+  else box.querySelector(".chip-more")?.focus({ preventScroll: true });
+});
 function markChip(key) {
   activeChip = key;
+  const [tool, id] = String(key).split(":");
+  if (key && (CHIPS[tool] || []).indexOf(id) >= CHIPS_SHOWN && !chipsOpen.has(tool)) { chipsOpen.add(tool); renderChips(); }   // the one in use stays in view
   for (const c of $$(".chip")) c.classList.toggle("on", c.dataset.ex === key);
 }
 
@@ -514,7 +534,20 @@ function selectTool(tool, focus = false) {
   }
   for (const f of $$(".tool")) f.hidden = f.dataset.tool !== tool;
   if (focus) form(tool).querySelector("input, textarea")?.focus();
+  // on a phone the row scrolls: the chosen tool comes to its middle, so the ones either side show
+  const row = $("#toolTabs"), b = $(`#tab-${tool}`);
+  if (row && b && row.scrollWidth > row.clientWidth + 4) row.scrollTo({ left: b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2, behavior: reduced ? "auto" : "smooth" });
 }
+// where the tools' row scrolls, its edges fade on the side that has more
+function tabEdges() {
+  const row = $("#toolTabs");
+  if (!row) return;
+  const max = row.scrollWidth - row.clientWidth;
+  row.classList.toggle("more-l", max > 4 && row.scrollLeft > 4);
+  row.classList.toggle("more-r", max > 4 && row.scrollLeft < max - 4);
+}
+$("#toolTabs")?.addEventListener("scroll", tabEdges, { passive: true });
+addEventListener("resize", tabEdges);
 
 $("#toolTabs").addEventListener("click", (e) => {
   const b = e.target.closest(".tab");
@@ -1598,23 +1631,38 @@ function placeAddress(d) {
   el.innerHTML = cityTag.html;
 }
 const STREET_NAMES = [["ew", 21], ["ew", 16], ["ew", 10], ["ew", 4], ["ns", 12], ["ns", 22], ["ns", 33]];
+// the words on screen in the evidence and around it, which the city's labels must not sit on
+let evEls = null;
+function evWords() {
+  evEls ??= $$("#evidence .kicker, #ev-title, #evidence .sub, .stat, .chart-wrap .chart, .chart-wrap h3, .chart-wrap .cap, .chart-wrap .honest, #features .kicker, #ft-title");
+  return evEls.map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.bottom > 0 && r.top < innerHeight)
+    .map((r) => ({ x0: r.left, x1: r.right, y0: r.top, y1: r.bottom }));
+}
+// a label shows only wholly on the screen, beside the words and never on them
+function clearOfWords(el, words) {
+  const r = el.getBoundingClientRect();
+  if (!r.width || r.left < innerWidth * 0.5 || r.right > innerWidth - 16 || r.top < 84 || r.bottom > innerHeight - 24) return false;
+  const box = { x0: r.left, x1: r.right, y0: r.top, y1: r.bottom };
+  return !words.some((q) => overlaps(box, q, 14));
+}
 function updateCity() {
   if (sceneName !== "sea" || !settled(FORM.SEA)) { cityTags.hide(); streetTags.hide(); return; }
-  const t = field.time * field.motion, W = innerWidth, H = innerHeight;
+  const t = field.time * field.motion;
   if (narrow()) { cityTags.hide(); streetTags.hide(); return; }
+  const words = evWords();
   const el = cityTags.get(0);
   const live = cityTag && performance.now() - cityTag.at < 3000;
   const p = live && field.toScreen(cityTag.x, cityTag.y, cityZ(cityTag.x, cityTag.y, t));
-  el.classList.toggle("on", !!(p && p.x > W * 0.52 && p.x < W - 40 && p.y > 90 && p.y < H - 60));
   if (p) place(el, p);
+  el.classList.toggle("on", !!(p && clearOfWords(el, words)));
   // the great streets, named quietly where they run off the edge of the city in view
   STREET_NAMES.forEach(([kind, i], k) => {
     const tag = streetTags.get(k);
     if (!tag.textContent) tag.textContent = `${kind === "ew" ? ewAt(i) : nsAt(i)}通`;
     const x = kind === "ew" ? 11 : gx(i), y = kind === "ew" ? gy(i) : 6.5;
     const q = field.toScreen(x, y, cityZ(x, y, t));
-    tag.classList.toggle("on", !!(q && q.x > W * 0.5 && q.x < W - 30 && q.y > 90 && q.y < H - 40));
     if (q) place(tag, q);
+    tag.classList.toggle("on", !!(q && clearOfWords(tag, words)));
   });
 }
 
@@ -1724,7 +1772,7 @@ async function copyText(text, btn) {
     ta.remove();
   }
   btn.textContent = t("use.copied"); btn.classList.add("done");
-  setTimeout(() => { btn.textContent = t("use.copy"); btn.classList.remove("done"); }, 1600);
+  setTimeout(() => { btn.textContent = t(btn.dataset.i18n || "use.copy"); btn.classList.remove("done"); }, 1600);   // back to its own label
 }
 for (const b of $$("[data-copy]")) b.addEventListener("click", () => copyText($(b.dataset.copy).textContent, b));
 $("#codeCopy").addEventListener("click", (e) => {

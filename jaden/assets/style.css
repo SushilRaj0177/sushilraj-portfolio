@@ -1369,3 +1369,93 @@ html[lang="ja"] .hud-geo { font-family: var(--font-jp); }
   .field-row .suggest { background: rgb(3, 14, 11); }
   .field-row:has(.suggest:not([hidden])) .go { visibility: hidden; }
 }
+
+/* =============================================================================================================
+   Finished and in order: every section numbered and named as the bar names it, the tools' row whole, the examples a
+   short list, the numbers on shared lines, the paper a section of its own, the footer in four labelled columns.
+   ============================================================================================================= */
+
+/* the tools: all seven on one row where there is room, sharing it evenly; on a phone the row scrolls and fades at the
+   edge that has more */
+@media (min-width: 721px) {
+  #toolTabs .tab { flex: 1 1 auto; padding: 0 12px; }
+}
+@media (max-width: 720px) {
+  #toolTabs.more-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); }
+  #toolTabs.more-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 44px); mask-image: linear-gradient(90deg, transparent, #000 44px); }
+  #toolTabs.more-l.more-r {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 56px), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 56px), transparent);
+  }
+}
+
+/* the examples: six, then the rest on request */
+.chips .chip.extra { display: none; }
+.chips.open .chip.extra { display: inline-flex; animation: chipIn .6s var(--ease-out) both; }
+.chip.chip-more { background: none; color: var(--jade-300); font: 500 13px var(--font-sans); padding-left: 8px; padding-right: 8px; }
+html[lang="ja"] .chip.chip-more { font-family: var(--font-jp); }
+.chip.chip-more:hover { background: none; color: var(--jade-100); transform: none; }
+.chips.open .chip.chip-more { color: var(--fg-3); }
+@keyframes chipIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .chips.open .chip.extra { animation: none; } }
+
+/* the evidence: the four numbers share their lines, so each figure, its sentence and its source start level */
+@supports (grid-template-rows: subgrid) {
+  .stats { row-gap: 0; }
+  .stat.glass { display: grid; grid-row: span 3; grid-template-rows: subgrid; align-content: start; row-gap: 0; padding-bottom: 44px; }
+  .stats + .chart-wrap.glass { margin-top: 44px; }
+}
+/* the chart and the numbers sit in clearings: the city's light thins behind them instead of running through the words */
+@media (min-width: 1021px) {
+  .chart-wrap, .stats { position: relative; isolation: isolate; }
+  .chart-wrap::before, .stats::before {
+    content: ""; position: absolute; inset: -14% -6% -18%; z-index: -1; pointer-events: none;
+    background: radial-gradient(closest-side, rgba(2, 8, 7, .72), rgba(2, 8, 7, .46) 62%, rgba(2, 8, 7, 0));
+  }
+  .stats::before { inset: -30% -4% -24%; background: radial-gradient(closest-side, rgba(2, 8, 7, .6), rgba(2, 8, 7, .36) 64%, rgba(2, 8, 7, 0)); }
+}
+
+/* the docs, after the install line */
+.doc-link { margin-top: 20px; margin-left: -10px; }
+
+/* the paper: its own section, 06 */
+.paper .kicker { margin-bottom: 26px; }
+.paper-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .95fr); gap: clamp(40px, 6.5vw, 120px); align-items: start; }
+.paper-title { margin: 0; font: 500 clamp(26px, 2.6vw, 38px)/1.14 var(--font-display); letter-spacing: -.012em; color: var(--fg); text-wrap: balance; }
+.paper .meta { margin: 16px 0 0; font: 13px var(--font-sans); color: var(--fg-3); }
+.paper .abs { margin: 20px 0 0; max-width: 40em; font-size: 16px; color: var(--fg-2); text-wrap: pretty; }
+.paper .links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 30px; }
+.paper-side { padding-top: 4px; }
+.paper-side .sec-label { margin: 0; }
+.paper-figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 34px; margin: 16px 0 0; }
+.paper-figs div { min-width: 0; }
+.paper-figs dt { font: 500 clamp(22px, 2vw, 28px)/1.1 var(--font-display); letter-spacing: -.012em; color: var(--jade-100); white-space: nowrap; }
+html[lang="ja"] .paper-figs dt { font-family: var(--font-jp-display, var(--font-jp)); letter-spacing: 0; }
+.paper-figs dd { margin: 8px 0 0; font-size: 14px; line-height: 1.55; color: var(--fg-2); text-wrap: pretty; }
+.paper-side .sec-label + .cite { margin-top: 10px; }
+.paper-side .paper-figs + .sec-label { margin-top: 44px; }
+.paper .cite { margin: 0; max-width: 34em; font-size: 14px; line-height: 1.65; color: var(--fg-2); text-wrap: pretty; }
+.paper .cite-copy { height: auto; margin-top: 12px; padding: 4px 0; color: var(--jade-300); font: 500 13px var(--font-sans); }
+html[lang="ja"] .paper .cite-copy { font-family: var(--font-jp); }
+.paper .cite-copy:hover { color: var(--jade-100); }
+.paper-main, .paper-side { text-shadow: 0 0 16px rgba(1, 7, 5, .95), 0 0 3px rgba(1, 7, 5, .9); }
+@media (max-width: 1020px) {
+  .paper-grid { grid-template-columns: minmax(0, 1fr); gap: 56px; }
+}
+@media (max-width: 720px) {
+  .paper-figs { gap: 22px 22px; }
+  .paper-figs dt { font-size: 22px; }
+  .paper-figs dd { font-size: 13.5px; }
+}
+
+/* the phone's hint in the page's own small words, not in instrument type */
+.touch-hint { font: 500 13.5px var(--font-sans); letter-spacing: .005em; text-transform: none; }
+html[lang="ja"] .touch-hint { font-family: var(--font-jp); }
+
+/* the footer: four columns, each under its own label, level with one another */
+.foot-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.05fr); gap: 40px clamp(28px, 4vw, 64px); }
+.foot-grid h4 { margin: 0 0 14px; }
+.foot-grid .foot-about h4 + p { font-size: 19px; color: var(--fg); }
+.foot-grid li { margin: 0 0 10px; }
+@media (max-width: 1020px) { .foot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 44px 40px; } }
+@media (max-width: 720px) { .foot-grid { grid-template-columns: minmax(0, 1fr); gap: 36px; } }

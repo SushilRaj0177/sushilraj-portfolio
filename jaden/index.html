@@ -26,8 +26,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+JP:wght@400;500;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=M+PLUS+1:wght@100..900&display=swap">
-<link rel="stylesheet" href="assets/style.css?v=c28">
-<link rel="modulepreload" href="assets/app.js?v=c27">
+<link rel="stylesheet" href="assets/style.css?v=c29">
+<link rel="modulepreload" href="assets/app.js?v=c28">
 <link rel="preload" href="data/field.json" as="fetch" crossorigin>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "JADEN",
@@ -151,7 +151,7 @@
             <button class="tab" type="button" role="tab" id="tab-extract" aria-controls="tool-extract" aria-selected="false" tabindex="-1" data-tool="extract" data-i18n="tab.extract">Find in text</button>
             <button class="tab" type="button" role="tab" id="tab-postal" aria-controls="tool-postal" aria-selected="false" tabindex="-1" data-tool="postal" data-i18n="tab.postal">Postal code</button>
             <button class="tab" type="button" role="tab" id="tab-history" aria-controls="tool-history" aria-selected="false" tabindex="-1" data-tool="history" data-i18n="tab.history">History</button>
-            <button class="tab" type="button" role="tab" id="tab-audit" aria-controls="tool-audit" aria-selected="false" tabindex="-1" data-tool="audit" data-i18n="tab.audit">Audit a record</button>
+            <button class="tab" type="button" role="tab" id="tab-audit" aria-controls="tool-audit" aria-selected="false" tabindex="-1" data-tool="audit" data-i18n="tab.audit">Audit</button>
           </div>
 
           <form class="tool" id="tool-normalize" role="tabpanel" aria-labelledby="tab-normalize" data-tool="normalize" autocomplete="off">
@@ -275,7 +275,7 @@
 
   <!-- ======================================================================== features -->
   <section class="features" id="features" data-scene="feat" aria-labelledby="ft-title">
-    <p class="kicker" data-i18n="ft.kicker">04 — Everything it does</p>
+    <p class="kicker" data-i18n="ft.kicker">04 — Features</p>
     <h2 id="ft-title" class="title" data-i18n-html="ft.title">One engine for every <em>address job.</em></h2>
     <div class="feat-grid" id="featGrid">
       <article class="feat glass rv"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 27s9-8.2 9-15a9 9 0 10-18 0c0 6.8 9 15 9 15z"/><path d="M11 12l3 3 5-6"/></svg><h3 data-i18n="f1.t">Verify to the 丁目</h3><p data-i18n="f1.p">Municipality, town and 丁目 checked against official data, offline.</p><code lang="ja">港区芝公園4-2-8 <span class="k">→</span> 東京都港区芝公園4丁目2番8号</code></article>
@@ -301,6 +301,7 @@
           <span class="lbl2" data-i18n="use.install">Install</span>
           <div class="copy-line"><code id="pipLine">pip install git+<wbr>https://<wbr>github.com/<wbr>SushilRaj0177/<wbr>JADEN</code><button class="copy" type="button" data-copy="#pipLine" data-i18n="use.copy">Copy</button></div>
         </div>
+        <a class="btn btn-ghost doc-link" href="https://github.com/SushilRaj0177/JADEN#6-installation--usage" data-i18n-attr="href:use.docs.href" target="_blank" rel="noopener"><span data-i18n="use.docs">The full documentation</span><span class="arrow" aria-hidden="true">↗</span></a>
       </div>
       <div class="code-card glass">
         <div class="tabs" role="tablist" aria-label="Examples" id="codeTabs">
@@ -361,15 +362,40 @@ compare_addresses   suggest_addresses
         <button class="copy" type="button" id="codeCopy" data-i18n="use.copy">Copy</button>
       </div>
     </div>
-    <div class="paper-note rv" id="paper">
-      <p class="kicker" data-i18n="paper.kicker">The research</p>
-      <h3 id="paper-title" lang="en">Knowing When You Do Not Know Where: Selective, Registry-Verified Municipality Resolution for Japanese Addresses</h3>
-      <p class="meta" data-i18n="paper.meta">Sushil Raj · November 2026 · preprint, not yet peer-reviewed</p>
-      <p class="abs" data-i18n="paper.abs">About one in twenty hand-typed Japanese addresses leaves out its municipality, and the district that remains often exists in many places. The paper treats municipality resolution as selective prediction — answer only when the evidence settles it — and tests JADEN in two pre-registered blind tests and two further pre-registered studies.</p>
-      <div class="links">
+  </section>
+
+  <!-- ======================================================================== paper -->
+  <section class="paper" id="paper" data-scene="paper" aria-labelledby="paper-title">
+    <p class="kicker" data-i18n="paper.kicker">06 — Paper</p>
+    <div class="paper-grid">
+      <div class="paper-main rv">
+        <h2 id="paper-title" class="paper-title" lang="en">Knowing When You Do Not Know Where: Selective, Registry-Verified Municipality Resolution for Japanese Addresses</h2>
+        <p class="meta" data-i18n="paper.meta">Sushil Raj · November 2026 · preprint, not yet peer-reviewed</p>
+        <p class="abs" data-i18n="paper.abs">About one in twenty hand-typed Japanese addresses leaves out its municipality, and the district that remains often exists in many places. The paper treats municipality resolution as selective prediction — answer only when the evidence settles it — and tests JADEN in two pre-registered blind tests and two further pre-registered studies.</p>
+        <div class="links">
           <a class="btn btn-jade" href="https://github.com/SushilRaj0177/JADEN/blob/main/paper/arxiv/jaden.pdf" target="_blank" rel="noopener"><span data-i18n="paper.read">Read the paper (PDF)</span><span class="arrow" aria-hidden="true">↗</span></a>
           <a class="btn btn-ghost" href="https://github.com/SushilRaj0177/JADEN/tree/main/benchmarks" target="_blank" rel="noopener"><span data-i18n="paper.data">Protocols and results</span><span class="arrow" aria-hidden="true">↗</span></a>
         </div>
+      </div>
+      <div class="paper-side rv" style="--d:120">
+        <p class="sec-label" data-i18n="paper.in">In the paper</p>
+        <dl class="paper-figs">
+          <div><dt data-i18n="paper.f3.n">527,900</dt><dd data-i18n="paper.f3">facility addresses in two blind tests, none of them seen while JADEN was built</dd></div>
+          <div><dt data-i18n="paper.f1.n">10 of 22</dt><dd data-i18n="paper.f1">pre-registered hypotheses held, and every one is reported</dd></div>
+          <div><dt data-i18n="paper.f2.n">5.8 million</dt><dd data-i18n="paper.f2">records in four public registers, checked for codes that contradict their own address</dd></div>
+          <div><dt data-i18n="paper.f4.n">9,878</dt><dd data-i18n="paper.f4">addresses written with municipalities that no longer exist</dd></div>
+        </dl>
+        <p class="sec-label" data-i18n="paper.cite">Cite</p>
+        <p class="cite" lang="en">Raj, S. (2026). Knowing When You Do Not Know Where: Selective, Registry-Verified Municipality Resolution for Japanese Addresses. Preprint.</p>
+        <button class="copy cite-copy" type="button" data-copy="#bibtex" data-i18n="paper.bib">Copy BibTeX</button>
+<pre id="bibtex" hidden>@misc{raj2026jaden,
+  author = {Raj, Sushil},
+  title  = {Knowing When You Do Not Know Where: Selective, Registry-Verified Municipality Resolution for Japanese Addresses},
+  year   = {2026},
+  note   = {Preprint},
+  url    = {https://github.com/SushilRaj0177/JADEN/blob/main/paper/arxiv/jaden.pdf}
+}</pre>
+      </div>
     </div>
   </section>
 
@@ -383,7 +409,8 @@ compare_addresses   suggest_addresses
 <footer data-scene="fabric" id="footer">
   <div class="fabric-stage"><p class="sky-cap" data-i18n="sky.cap">Every registered town in Japan, standing as tall as its neighbourhood is crowded.</p></div>
   <div class="foot-grid">
-    <div>
+    <div class="foot-about">
+      <h4 data-i18n="foot.about">About</h4>
       <p data-i18n-html="foot.made">JADEN is made by <a href="https://sushilraj.dev">Sushil Raj</a>.</p>
       <p data-i18n="foot.oss">Open source under the MIT licence.</p>
       <p data-i18n="foot.jade">Why jade? It’s in the name — and jadeite (ヒスイ) is Japan’s national stone.</p>
@@ -392,10 +419,14 @@ compare_addresses   suggest_addresses
       <h4 data-i18n="foot.links">Links</h4>
       <ul>
         <li><a href="https://github.com/SushilRaj0177/JADEN" target="_blank" rel="noopener">GitHub</a></li>
-        <li><a href="https://github.com/SushilRaj0177/JADEN/blob/main/paper/arxiv/jaden.pdf" target="_blank" rel="noopener" data-i18n="nav.paper">Paper</a></li>
+        <li><a href="https://github.com/SushilRaj0177/JADEN#6-installation--usage" target="_blank" rel="noopener" data-i18n="foot.docs" data-i18n-attr="href:use.docs.href">Documentation</a></li>
+        <li><a href="https://github.com/SushilRaj0177/JADEN/blob/main/paper/arxiv/jaden.pdf" target="_blank" rel="noopener" data-i18n="foot.paper">The paper (PDF)</a></li>
+        <li><a href="https://github.com/SushilRaj0177/JADEN/issues" target="_blank" rel="noopener" data-i18n="foot.issue">Report a problem</a></li>
         <li><a href="https://sushilraj.dev/">sushilraj.dev</a></li>
       </ul>
-      <h4 data-i18n="foot.tech" style="margin-top:24px">How this page works</h4>
+    </div>
+    <div>
+      <h4 data-i18n="foot.tech">How this page works</h4>
       <p data-i18n="foot.tech.p">JADEN runs in your browser with Pyodide (Python on WebAssembly). No cookies, no analytics, and nothing you type leaves your device.</p>
     </div>
     <div>
@@ -406,6 +437,6 @@ compare_addresses   suggest_addresses
   <div class="foot-bottom"><span id="buildInfo">JADEN</span><a href="#top" data-i18n="foot.top">Back to top</a></div>
 </footer>
 
-<script type="module" src="assets/app.js?v=c27"></script>
+<script type="module" src="assets/app.js?v=c28"></script>
 </body>
 </html>
