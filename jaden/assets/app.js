@@ -1,5 +1,5 @@
 // sushilraj.dev/jaden — the page around the engine.
-import { STRINGS, format } from "./i18n.js?v=c21";
+import { STRINGS, format } from "./i18n.js?v=c22";
 import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c26";
 import { Engine } from "./engine.js?v=c7";
 
