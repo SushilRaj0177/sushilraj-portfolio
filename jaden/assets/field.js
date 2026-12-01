@@ -425,8 +425,9 @@ void main() {
   vec4 p = mix(a, b, aCorner.x);
   p.xy += vec2(-dir.y, dir.x) * aCorner.y * w * 2.0 / uView * p.w;
   gl_Position = p;
+  // (the candidates' outlines keep their line when many share the light, so the places still read)
   vec3 col = uTint * uAlpha + vec3(0.32, 1.00, 0.74) * (lit * 2.0 + hov * 0.8 + ctx * 0.6)
-           + vec3(1.00, 0.62, 0.18) * edge.g * 1.1 + vec3(1.00, 0.30, 0.22) * edge.b * 1.1;
+           + vec3(1.00, 0.62, 0.18) * sqrt(edge.g) * 1.1 + vec3(1.00, 0.30, 0.22) * sqrt(edge.b) * 1.1;
   col = mix(col, vec3(dot(col, vec3(0.33)) * 1.6, col.g * 0.25, col.b * 0.2), uAlarm * 0.85);
   vCol = col * uFade * (1.0 - smoothstep(uFog.x, uFog.y, p.w) * 0.6);
 }`;
@@ -882,13 +883,21 @@ export class Field extends EventTarget {
     return [m.i];
   }
 
-  // items: [{code, color: 'jade'|'amber'|'cinnabar', w}], and {pref} for the prefecture a place found lies in
+  // items: [{code, color: 'jade'|'amber'|'cinnabar', w}], and {pref} for the prefecture a place found lies in.
+  // Many places lit at once share the light: each is dimmer, so together they read as so many places and not as one
+  // glare (錦町 lights 93 municipalities, and at full strength their towns' light piled into a blown-out smear,
+  // worst on a phone, where the same towns sit closer together).
   highlight(items) {
     this.hiTgt.fill(0);
+    const chOf = (it) => (it.color === "amber" ? 1 : it.color === "cinnabar" ? 2 : 0);
+    const n = [0, 0, 0];
+    for (const it of items || []) if (!it.pref) n[chOf(it)]++;
+    const close = this.W && this.W < 760 ? 0.8 : 1;
+    const share = n.map((c) => (c > 2 ? Math.max(0.26, Math.sqrt(2.5 / c)) * close : 1));
     for (const it of items || []) {
       if (it.pref) { for (const idx of this.prefMunis(it.pref)) this.hiTgt[idx * 4 + 3] = Math.max(this.hiTgt[idx * 4 + 3], it.w ?? 1); continue; }
-      const ch = it.color === "amber" ? 1 : it.color === "cinnabar" ? 2 : 0;
-      for (const idx of this.muniIndexes(it.code)) this.hiTgt[idx * 4 + ch] = Math.max(this.hiTgt[idx * 4 + ch], it.w ?? 1);
+      const ch = chOf(it), w = (it.w ?? 1) * share[ch];
+      for (const idx of this.muniIndexes(it.code)) this.hiTgt[idx * 4 + ch] = Math.max(this.hiTgt[idx * 4 + ch], w);
     }
     this.hiOnTgt = (items || []).some((it) => !it.pref) ? 1 : 0;
     this.hiDirty = true;
