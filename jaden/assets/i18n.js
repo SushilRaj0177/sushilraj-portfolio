@@ -153,7 +153,7 @@ export const STRINGS = {
 
     "foot.made": "JADEN is made by <a href=\"https://sushilraj.dev\">Sushil Raj</a>.",
     "foot.oss": "Open source under the MIT licence.",
-    "foot.jade": "Why jade? It’s in the name — and jadeite (ヒスイ) is Japan’s national stone. The mark is 玉, jade: 王 and one dot, the place found.",
+    "foot.jade": "Why jade? It’s in the name — and jadeite (ヒスイ) is Japan’s national stone. The mark is a kingfisher: 翡翠 is both jade and the kingfisher, a bird that waits and watches, and dives only when it is sure.",
     "foot.about": "About", "foot.links": "Links", "foot.data": "Data", "foot.tech": "How this page works",
     "foot.docs": "Documentation", "foot.paper": "The paper (PDF)", "foot.issue": "Report a problem",
     "foot.tech.p": "JADEN runs in your browser with Pyodide (Python on WebAssembly). No cookies, no analytics, and nothing you type leaves your device.",
@@ -347,7 +347,7 @@ export const STRINGS = {
 
     "foot.made": "JADEN は <a href=\"https://sushilraj.dev\">Sushil Raj</a> が開発しています。",
     "foot.oss": "MIT ライセンスのオープンソースです。",
-    "foot.jade": "なぜ翡翠色なのか。名前に入っているから。そしてヒスイは日本の国石だから。マークは「玉」。王の字に、見つけた場所の点をひとつ。",
+    "foot.jade": "なぜ翡翠色なのか。名前に入っているから。そしてヒスイは日本の国石だから。マークはカワセミ。翡翠は宝石であり、この鳥の名でもある。じっと見つめて待ち、確かなときにだけ飛び込む鳥。",
     "foot.about": "概要", "foot.links": "リンク", "foot.data": "データ", "foot.tech": "このページの仕組み",
     "foot.docs": "ドキュメント", "foot.paper": "論文（PDF）", "foot.issue": "問題を報告",
     "foot.tech.p": "JADEN は Pyodide（WebAssembly 上の Python）でブラウザの中で動いています。Cookie もアクセス解析もなく、入力した内容が端末の外に出ることはありません。",

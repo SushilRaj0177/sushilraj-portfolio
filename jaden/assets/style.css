@@ -1460,13 +1460,9 @@ html[lang="ja"] .touch-hint { font-family: var(--font-jp); }
 @media (max-width: 1020px) { .foot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 44px 40px; } }
 @media (max-width: 720px) { .foot-grid { grid-template-columns: minmax(0, 1fr); gap: 36px; } }
 
-/* ---------------------------------------------------------------- the mark: 玉, jade
-   Flat: 王 in the page's ink, and one dot in jade, like the place JADEN finds on the map. The strokes stand still; on
-   arrival only the dot lands, once. */
-.brand svg.mark { width: 30px; height: 30px; overflow: visible; }
-.mark .ink rect { fill: var(--fg); }
-.mark .dot { fill: var(--jade-400); transform-box: fill-box; transform-origin: center; transition: fill .9s var(--ease-soft); }
-.brand:hover .mark .dot { fill: var(--jade-300); transition-duration: .45s; }
-.mark.play .dot { animation: markDot .7s cubic-bezier(.2, 1.4, .3, 1) .25s both; }
-@keyframes markDot { from { transform: scale(0); } to { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .mark.play .dot { animation: none; } }
+/* ---------------------------------------------------------------- the mark: a kingfisher, 翡翠
+   翡翠 is both jade and the kingfisher. The bird is cut out of a jade moon, its eye the moon showing through, and its
+   beak runs out past the rim, where it turns from shadow to jade. Flat, one colour. */
+.brand svg.mark { width: 32px; height: 30px; overflow: visible; }
+.mark circle, .mark path { transition: fill .9s var(--ease-soft); }
+.brand:hover .mark > circle, .brand:hover .mark > g { fill: var(--jade-300); transition-duration: .45s; }
