@@ -184,6 +184,7 @@ section { position: relative; padding: clamp(80px, 12vh, 140px) var(--gutter); }
 .kicker { margin: 0 0 18px; font: 500 12px var(--font-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--jade-300); display: flex; align-items: center; gap: 12px; }
 .kicker::before { content: ""; width: 28px; height: 1px; background: currentColor; opacity: .7; }
 h1, h2, h3 { margin: 0; font-weight: 400; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .display {
   font-family: var(--font-display); font-weight: 360; font-size: clamp(46px, 7.6vw, 118px); line-height: .94;
   letter-spacing: -.025em; font-variation-settings: "opsz" 144, "SOFT" 100, "WONK" 1; text-wrap: balance;
@@ -444,9 +445,12 @@ html[lang="ja"] .big-verdict { font-family: var(--font-jp-display); font-weight:
 /* ---------------------------------------------------------------- how it works */
 .how-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(30px, 6vw, 100px); margin-top: 40px; }
 .how-steps { list-style: none; margin: 0; padding: 0; }
-.how-step { min-height: 62vh; padding: 10vh 0; opacity: .32; transition: opacity .6s var(--ease); }
+.how-step { min-height: 62vh; padding: 10vh 0; opacity: .64; transition: opacity .6s var(--ease); }
 .how-step:first-child { padding-top: 6vh; }
 .how-step.on { opacity: 1; }
+/* a step not yet reached is quieter but still readable: its faintest words take the next tone up, which dimmed looks
+   as they do in view, and its red a paler coral, so they hold 4.5:1 either way */
+@media (min-width: 721px) { .how-step:not(.on) { --fg-3: var(--fg-2); --cinnabar: #ffa597; } }
 .how-step .num { font: 500 12px var(--font-mono); letter-spacing: .16em; color: var(--jade-300); }
 .how-step h3 { margin: 10px 0 0; font: 400 clamp(30px, 3.2vw, 46px)/1.05 var(--font-display); letter-spacing: -.015em; font-variation-settings: "opsz" 144, "SOFT" 100, "WONK" 1; }
 html[lang="ja"] .how-step h3 { font: 700 clamp(24px, 2.6vw, 36px)/1.4 var(--font-jp-display); }
@@ -569,7 +573,7 @@ footer { position: relative; z-index: 2; padding: 120px var(--gutter) calc(40px 
   background: linear-gradient(180deg, rgba(116, 240, 194, .18), transparent 80%); -webkit-background-clip: text; background-clip: text;
 }
 .foot-grid { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 40px; padding-top: 30px; border-top: 1px solid var(--line); font-size: 14px; color: var(--fg-2); }
-.foot-grid h4 { margin: 0 0 12px; font: 500 11px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--fg-3); }
+.foot-grid h3 { margin: 0 0 12px; font: 500 11px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--fg-3); }
 .foot-grid p { margin: 0 0 10px; }
 .foot-grid a { color: var(--fg); text-decoration-color: rgba(116, 240, 194, .4); text-underline-offset: 3px; }
 .foot-grid a:hover { text-decoration-color: var(--jade-300); }
@@ -702,7 +706,7 @@ html, body { max-width: 100%; }
 .ticker-tag, .part small, .facts-grid dt, .cand small, .bars .thresh span, .seg span small, .chart .zone-t { font-size: 11px; }
 .hud-sub, .hud-act, .callout .tag small, .scroll-cue, .map-window .map-hint, .chips-label, .suggest li small, .res-head .reason,
 .res-head .lat, .sec-label, .pair div small, .found li small, .found li::before, .timeline .when, .stage-label, .stat .src,
-.chart .axis text, .foot-grid h4, .foot-bottom { font-size: 12px; }
+.chart .axis text, .foot-grid h3, .foot-bottom { font-size: 12px; }
 .kicker, .eyebrow, .how-step .num, .back, .engine-pop dl, .checks .src, details.json summary { font-size: 13px; }
 .nav a { font-size: 15px; }
 .facts li, .opts, .decide .case small { font-size: 14px; }
@@ -1036,16 +1040,16 @@ html[lang="ja"] h2.title, html[lang="ja"] .how-step h3, html[lang="ja"] .chart-w
 :root { --tone: rgba(255, 255, 255, .045); --tone-2: rgba(255, 255, 255, .075); --tone-jade: rgba(47, 211, 154, .13); --tone-amber: rgba(255, 181, 71, .12); }
 
 /* small words say what things are, quietly: no capitals, no tracking, no instrument type */
-.kicker, .eyebrow, .sec-label, .chips-label, .stage-label, .foot-grid h4, .facts-grid dt, .part small, .timeline .when, .install .lbl2,
+.kicker, .eyebrow, .sec-label, .chips-label, .stage-label, .foot-grid h3, .facts-grid dt, .part small, .timeline .when, .install .lbl2,
 .how-step .num, details.json summary, .hud-act, .hud-sub, .res-head .reason, .res-head .lat, .callout .tag small, .map-window .map-hint {
   font-family: var(--font-sans); text-transform: none; letter-spacing: .005em;
 }
-html[lang="ja"] :is(.kicker, .eyebrow, .sec-label, .chips-label, .stage-label, .foot-grid h4, .facts-grid dt, .part small, .timeline .when,
+html[lang="ja"] :is(.kicker, .eyebrow, .sec-label, .chips-label, .stage-label, .foot-grid h3, .facts-grid dt, .part small, .timeline .when,
   .install .lbl2, details.json summary, .hud-act, .hud-sub, .res-head .reason, .res-head .lat, .callout .tag small) { font-family: var(--font-jp); }
 .kicker { font-size: 14px; font-weight: 500; gap: 0; }
 .kicker::before { display: none; }
 .eyebrow { font-size: 13.5px; font-weight: 400; color: var(--fg-2); }
-.sec-label, .chips-label, .stage-label, .foot-grid h4 { font-size: 13px; font-weight: 500; color: var(--fg-3); }
+.sec-label, .chips-label, .stage-label, .foot-grid h3 { font-size: 13px; font-weight: 500; color: var(--fg-3); }
 .facts-grid dt, .part small { font-size: 12px; font-weight: 400; }
 .how-step .num { font-size: 14px; font-weight: 500; }
 .res-head .lat { font-size: 12.5px; }
@@ -1412,8 +1416,8 @@ html[lang="ja"] .touch-hint { font-family: var(--font-jp); }
 
 /* the footer: four columns, each under its own label, level with one another */
 .foot-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.05fr); gap: 40px clamp(28px, 4vw, 64px); }
-.foot-grid h4 { margin: 0 0 14px; }
-.foot-grid .foot-about h4 + p { font-size: 19px; color: var(--fg); }
+.foot-grid h3 { margin: 0 0 14px; }
+.foot-grid .foot-about h3 + p { font-size: 19px; color: var(--fg); }
 .foot-grid li { margin: 0 0 10px; }
 @media (max-width: 1020px) { .foot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 44px 40px; } }
 @media (max-width: 720px) { .foot-grid { grid-template-columns: minmax(0, 1fr); gap: 36px; } }
