@@ -135,7 +135,6 @@ html.no-webgl #field { background: radial-gradient(80% 70% at 65% 45%, #0b3a2b 0
 }
 .bar.scrolled { background: rgba(2, 8, 7, .62); backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3); box-shadow: 0 1px 0 var(--line); }
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font: 600 15px var(--font-sans); letter-spacing: .26em; }
-.brand svg { width: 28px; height: 28px; color: var(--jade-300); overflow: visible; }
 .brand .word { padding-left: .1em; }
 .back { font: 12px var(--font-mono); color: var(--fg-3); text-decoration: none; letter-spacing: .04em; white-space: nowrap; }
 .back:hover { color: var(--fg); }
@@ -579,18 +578,6 @@ footer { position: relative; z-index: 2; padding: 120px var(--gutter) calc(40px 
 .credits { font-size: 12.5px; color: var(--fg-3); line-height: 1.7; }
 .foot-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 40px; font: 11px var(--font-mono); color: var(--fg-3); letter-spacing: .04em; }
 
-/* ---------------------------------------------------------------- brand mark animation */
-.mark .orb { fill: url(#jg); }
-.mark .seed { fill: var(--amber); opacity: 0; }
-.mark.play .seed { animation: seed 1.8s var(--ease-out) both; }
-.mark.play .seed:nth-of-type(2) { animation-delay: .08s; }
-.mark.play .seed:nth-of-type(3) { animation-delay: .16s; }
-.mark.play .orb { animation: orb 1.8s var(--ease-out) both; }
-@keyframes seed { 0% { opacity: 0; transform: translate(var(--sx), var(--sy)); } 25% { opacity: 1; } 70% { opacity: .9; transform: translate(0, 0); } 100% { opacity: 0; transform: translate(0, 0); } }
-@keyframes orb { 0%, 55% { transform: scale(.2); opacity: 0; } 80% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1); } }
-.mark .orb, .mark .seed { transform-box: fill-box; transform-origin: center; }
-@media (prefers-reduced-motion: reduce) { .mark.play .seed, .mark.play .orb { animation: none; } }
-
 /* ---------------------------------------------------------------- responsive */
 @media (max-width: 1180px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -876,6 +863,8 @@ footer { padding-top: 96px; }
 /* ---------------------------------------------------------------- phones: a dock, legible words, a swipe line */
 .dock, .feat-progress { display: none; }
 html[lang="ja"] .display, html[lang="ja"] h2.title { word-break: auto-phrase; }
+/* Japanese subheads break between phrases too, never inside a word (誤りを大きく減 / らす) */
+html[lang="ja"] h3, html[lang="ja"] .big-verdict { word-break: auto-phrase; text-wrap: balance; }
 @keyframes dockIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (max-width: 720px) {
   .dock {
@@ -1046,19 +1035,6 @@ html[lang="ja"] h2.title, html[lang="ja"] .how-step h3, html[lang="ja"] .chart-w
    ============================================================================================================= */
 :root { --tone: rgba(255, 255, 255, .045); --tone-2: rgba(255, 255, 255, .075); --tone-jade: rgba(47, 211, 154, .13); --tone-amber: rgba(255, 181, 71, .12); }
 
-/* the mark: a j of dust under a jade stone; the stone settles in, the loose grains keep drifting off */
-.brand svg { width: 30px; height: 30px; overflow: visible; }
-.mark .j-body, .mark .j-loose, .mark .j-stone, .mark .j-halo { transform-box: fill-box; transform-origin: center; }
-.mark.play .j-body { animation: jBody 1.4s var(--ease-out) both; }
-.mark.play .j-stone { animation: jStone 1.3s cubic-bezier(.2, 1.4, .3, 1) .35s both; }
-.mark .j-loose { animation: jLoose 7s ease-in-out infinite; }
-.mark .j-halo { transition: transform 1s var(--ease-soft); }
-.brand:hover .mark .j-halo { transform: scale(1.35); transition-duration: .6s; }
-@keyframes jBody { from { opacity: 0; transform: translateY(6%); } to { opacity: 1; transform: none; } }
-@keyframes jStone { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: none; } }
-@keyframes jLoose { 0%, 100% { transform: translate(0, 0); opacity: 1; } 50% { transform: translate(-5%, 6%); opacity: .5; } }
-@media (prefers-reduced-motion: reduce) { .mark.play .j-body, .mark.play .j-stone, .mark .j-loose { animation: none; } }
-
 /* small words say what things are, quietly: no capitals, no tracking, no instrument type */
 .kicker, .eyebrow, .sec-label, .chips-label, .stage-label, .foot-grid h4, .facts-grid dt, .part small, .timeline .when, .install .lbl2,
 .how-step .num, details.json summary, .hud-act, .hud-sub, .res-head .reason, .res-head .lat, .callout .tag small, .map-window .map-hint {
@@ -1180,7 +1156,6 @@ html[lang="ja"] .key-toggle, html[lang="ja"] .seemap { font-family: var(--font-j
 .back { font: 13px var(--font-sans); letter-spacing: .005em; }
 .facts-grid dd { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
 .paper-card .meta { font: 13px var(--font-sans); letter-spacing: .005em; }
-.brand svg { width: 34px; height: 34px; }
 
 /* ---------------------------------------------------------------- How it works, drawn as type */
 .cap { display: block; margin-bottom: 6px; font: 500 12.5px var(--font-sans); color: var(--fg-3); letter-spacing: .005em; }
@@ -1250,18 +1225,7 @@ html[lang="ja"] .stat .src { font-family: var(--font-jp); }
 .paper-note .meta { margin-top: 14px; font: 13px var(--font-sans); color: var(--fg-3); }
 .paper-note .abs { margin: 18px 0 0; font-size: 15.5px; color: var(--fg-2); }
 .paper-note .links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 26px; }
-/* the footer: the place found, and the j that grows from its light */
 .fabric-stage { position: relative; }
-.finale { position: absolute; left: 50%; top: 50%; width: clamp(170px, 20vw, 280px); aspect-ratio: 1; transform: translate(-61%, -15%); pointer-events: none; }
-.finale svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.finale .j-stone, .finale .j-halo { transform-box: fill-box; transform-origin: center; transform: scale(.12); opacity: 0; transition: transform 1.5s cubic-bezier(.2, 1.25, .3, 1) .2s, opacity .8s var(--ease-soft) .2s; }
-.finale .j-body { opacity: 0; transform-box: fill-box; transform-origin: top; transform: translateY(-4%); transition: opacity 1.6s var(--ease-soft) .9s, transform 1.8s var(--ease-soft) .9s; }
-.finale .j-loose { opacity: 0; transform-box: fill-box; transition: opacity 1.6s var(--ease-soft) 1.5s; }
-.finale.on .j-stone, .finale.on .j-halo { transform: none; opacity: 1; }
-.finale.on .j-body { opacity: 1; transform: none; }
-.finale.on .j-loose { opacity: 1; animation: jLoose 7s ease-in-out 2.5s infinite; }
-@media (max-width: 720px) { .fabric-stage { height: 56vh; height: 56svh; } .finale { width: 46vw; } }
-@media (prefers-reduced-motion: reduce) { .finale .j-stone, .finale .j-halo, .finale .j-body, .finale .j-loose { transition: none; animation: none; } }
 /* on a phone the story's map lies behind the words: they keep a halo of dark */
 @media (max-width: 1020px) { .how-step h3, .how-step p, .step-visual { text-shadow: 0 0 14px rgba(1, 7, 5, .95), 0 0 4px rgba(1, 7, 5, .9); } }
 
@@ -1303,10 +1267,7 @@ html[lang="ja"] .hud-geo { font-family: var(--font-jp); }
 /* ---------------------------------------------------------------- the read-out on a phone: narrow enough to fit */
 @media (max-width: 720px) { .hud-label { max-width: min(240px, calc(100vw - 40px)); } }
 
-
 /* ---------------------------------------------------------------- phones, as a phone user found them */
-/* the suggestions drop from the field itself (over its button), not from under the button onto the switch below */
-@media (max-width: 720px) { .field-row .suggest { top: 60px; } }
 /* iOS zooms the page into any field set smaller than 16px the moment it is tapped */
 .textarea { font-size: 16px; }
 /* with motion reduced the field answers neither a touch nor a tilt, so it does not invite them */
@@ -1364,11 +1325,8 @@ html[lang="ja"] .hud-geo { font-family: var(--font-jp); }
   html[lang="ja"] .dock-now, html[lang="ja"] .dock-menu a { font-family: var(--font-jp); }
   footer { padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px)); }
 }
-/* while a phone's suggestions are open they stand in for the button below the field: solid, and the button out of sight */
-@media (max-width: 720px) {
-  .field-row .suggest { background: rgb(3, 14, 11); }
-  .field-row:has(.suggest:not([hidden])) .go { visibility: hidden; }
-}
+/* a phone's suggestions are solid: nothing of the page shows through them */
+@media (max-width: 720px) { .field-row .suggest { background: rgb(3, 14, 11); } }
 
 /* =============================================================================================================
    Finished and in order: every section numbered and named as the bar names it, the tools' row whole, the examples a
@@ -1460,9 +1418,160 @@ html[lang="ja"] .touch-hint { font-family: var(--font-jp); }
 @media (max-width: 1020px) { .foot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 44px 40px; } }
 @media (max-width: 720px) { .foot-grid { grid-template-columns: minmax(0, 1fr); gap: 36px; } }
 
-/* ---------------------------------------------------------------- the mark: a kingfisher, 翡翠
-   翡翠 is both jade and the kingfisher. The bird is cut out of a jade moon, its eye the moon showing through, and its
-   beak runs out past the rim, where it turns from shadow to jade. Flat, one colour. */
-.brand svg.mark { width: 32px; height: 30px; overflow: visible; }
-.mark circle, .mark path { transition: fill .9s var(--ease-soft); }
-.brand:hover .mark > circle, .brand:hover .mark > g { fill: var(--jade-300); transition-duration: .45s; }
+/* =============================================================================================================
+   The phone, designed for the phone: not the desktop made narrow. On a phone JADEN is a map app. The living map
+   fills the screen; each chapter is one screen, its picture above and its words in a sheet at the thumb's end;
+   long lists swipe sideways; the address tool is a search bar under the thumb with the map answering above it;
+   and a strip of chapters runs under the bar, the way stories do, instead of a dock.
+   ============================================================================================================= */
+/* the band a phone's chapter shows its picture in (app.js frames the quiet scenes in it); nothing to see itself */
+.pic-window { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none; }
+@media (min-width: 721px) {
+  .sheet-wrap { display: contents; }
+  .chapters, .rail-dots, .res-more, .lede-short { display: none; }
+}
+@media (max-width: 720px) {
+  html { scroll-snap-type: y proximity; }
+  .pic-window { right: 0; width: auto; top: calc(var(--bar-h) + 14px); height: calc(30vh - 6px); height: calc(30svh - 6px); }
+  body { overflow-x: clip; }   /* a stray wide line must never zoom the whole page out */
+  .dock { display: none !important; }
+  footer { padding-bottom: 0; }
+
+  /* each chapter: at least one screen; the picture keeps the top, the words come up from the bottom */
+  main > section, footer {
+    display: flex; flex-direction: column; justify-content: flex-end; min-height: 100vh; min-height: 100svh;
+    padding: 30svh 0 0 !important; scroll-snap-align: start;
+  }
+  .sheet {
+    position: relative; z-index: 2; width: auto; min-width: 0; max-width: none; margin: 0;
+    padding: 34px 20px calc(34px + env(safe-area-inset-bottom, 0px));
+    border-radius: 28px 28px 0 0;
+    background:
+      linear-gradient(rgba(231, 244, 238, .17), rgba(231, 244, 238, .17)) center 12px / 36px 4px no-repeat,
+      linear-gradient(to bottom, rgba(5, 16, 13, .9), rgba(2, 9, 7, .97) 140px);
+    box-shadow: 0 -30px 60px -34px rgba(0, 0, 0, .95);
+    text-shadow: none;
+  }
+  .sheet .kicker { margin-bottom: 10px; }
+  .sheet .title { font-size: clamp(28px, 8.2vw, 34px); line-height: 1.08; }
+  .sheet .sub { margin-top: 12px; font-size: 15px; }
+
+  /* the opening: Japan fills what the sheet leaves, the address being read runs over its lower edge, and the sheet
+     holds the promise and the one action, all on the first screen */
+  .hero { padding-top: var(--bar-h) !important; align-items: stretch; justify-content: flex-start; }
+  .hero::before { display: none; }
+  .hero-window { position: relative; inset: auto; flex: 1 1 auto; height: auto; min-height: 30svh; }
+  .hero-inner.sheet { padding-top: 30px; }
+  .hero .eyebrow { margin-bottom: 14px; }
+  .hero .lede { margin-top: 14px; font-size: 15.5px; line-height: 1.55; }
+  .hero .lede:not(.lede-short) { display: none; }
+  .hero .ticker {
+    position: absolute; left: 20px; right: 20px; bottom: calc(100% + 16px); margin: 0; max-width: none; pointer-events: none;
+    text-shadow: 0 1px 14px rgba(1, 6, 5, .95), 0 0 2px rgba(1, 6, 5, .9);
+  }
+  .hero .ticker-note { display: none; }
+  .hero .ticker-row { display: block; }
+  .hero .ticker-in { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; }
+  .hero .ticker-out { display: inline; min-height: 0; margin: 0; font-size: 17px; line-height: 1.45; }
+  .hero .ticker-row .pill { display: inline-flex; margin-left: 8px; vertical-align: 2px; text-shadow: none; }
+  .hero .cta { display: flex; gap: 10px; margin-top: 22px; }
+  .hero .cta .btn { justify-content: center; }
+  .hero .cta .btn-jade { flex: 1; }
+  .hero-window .touch-hint { position: absolute; left: 20px; top: 14px; margin: 0; }
+
+  /* Try: a search app. The map on top answers; the field, the tools and the answer sit in the sheet */
+  .console { padding-top: 0 !important; justify-content: flex-start; }
+  .console-grid { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+  .console .map-window { order: -1; position: relative; top: auto; height: 44vh; height: 44svh; min-height: 0; margin: 0; }
+  .console-main.sheet { margin-top: -26px; }
+  .console-head { margin-bottom: 16px; }
+  .console-head .title { max-width: none; font-size: 24px; line-height: 1.12; }
+  /* in Japanese the two sentences of the Try title take a line each on a phone, so the field shows under them */
+  html[lang="ja"] .console-head .title { font-size: 22px; line-height: 1.42; letter-spacing: .02em; }
+  .console-head .sub { display: none; }
+  /* the search bar first, what it does under it, then the examples */
+  .console .tool:not([hidden]) { display: flex; flex-direction: column; }
+  .console .tool > * { order: 2; }
+  .console .tool > .field-row { order: 0; }
+  .console .tool > .tool-desc { order: 1; margin: 10px 4px 2px; }
+  .console .panel.glass { padding: 0; background: none; box-shadow: none; border-radius: 0; }
+  #toolTabs { gap: 8px; margin: 0 -20px; padding: 2px 20px; background: none; border-radius: 0; }
+  #toolTabs .tab { height: 36px; padding: 0 15px; border-radius: 999px; background: rgba(231, 244, 238, .06); color: var(--fg-2); box-shadow: none; }
+  #toolTabs .tab[aria-selected="true"] { background: var(--jade-400); color: #03160f; }
+  .tool-desc { font-size: 14px; color: var(--fg-3); }
+  #toolTabs { margin-bottom: 16px; }
+  .field-row:has(> .input) {
+    display: flex; align-items: center; gap: 6px; padding: 5px 5px 5px 16px; border-radius: 18px;
+    background: rgba(231, 244, 238, .07);
+  }
+  .field-row:has(> .input) .input { flex: 1; min-width: 0; height: 46px; padding: 0; border: 0; background: none; box-shadow: none; font-size: 17px; }
+  .field-row:has(> .input) .input.code { flex: 0 0 34%; padding-left: 10px; border-left: 1px solid rgba(231, 244, 238, .08); }
+  .field-row:has(> .input) .go { flex: none; width: auto; height: 46px; margin: 0; padding: 0 18px; border-radius: 14px; }
+  .field-row + .field-row { margin-top: 8px; }
+  .opts { margin-top: 12px; }
+  /* the examples: one row to swipe, each an address over what it shows */
+  .chips { flex-wrap: nowrap; gap: 8px; margin: 0 -20px; padding: 0 20px 4px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips .chip, .chips .chip.extra { display: flex; flex: none; flex-direction: column; align-items: flex-start; gap: 3px; max-width: 74vw; padding: 10px 14px 11px; border-radius: 16px; scroll-snap-align: start; animation: none; }
+  .chips .chip b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .chips .chip-more { display: none; }
+  .result { margin-top: 18px; border-radius: 20px; }
+
+  /* How it works: five cards to swipe, the river running above */
+  .how { padding-top: 30svh !important; }
+  .how-grid { display: block; margin-top: 20px; }
+  .how-visual { display: none; }
+  .how-steps { display: flex; gap: 12px; margin: 0 -20px; padding: 0 20px 4px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 20px; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .how-steps::-webkit-scrollbar { display: none; }
+  .how-step, .how-step:first-child { flex: 0 0 86%; min-height: 0; padding: 22px 18px 24px; border-radius: 22px; background: rgba(231, 244, 238, .045); opacity: 1; scroll-snap-align: start; }
+  .how-step h3 { font-size: 28px; }
+
+  /* the evidence: the four numbers to swipe, then the chart */
+  .evidence { padding-top: 26svh !important; }
+  .stats, .stats { display: flex; gap: 12px; margin: 26px -20px 0; padding: 0 20px 4px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 20px; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .stats::-webkit-scrollbar { display: none; }
+  .stat.glass, .stats .stat.glass { display: block; flex: 0 0 74%; padding: 22px 18px 20px; border-radius: 22px; background: rgba(231, 244, 238, .045); scroll-snap-align: start; }
+  .stats + .chart-wrap.glass { margin-top: 34px; }
+
+  /* the features: cards to swipe */
+  .features { padding-top: 34svh !important; }
+  .feat-grid { margin-top: 24px; }
+  .feat.glass { padding: 24px 18px 22px; border-radius: 22px; background: rgba(231, 244, 238, .045); }
+  .feat-progress { display: none; }
+
+  /* use it and the paper: one sheet each over Japan turning */
+  .use { padding-top: 30svh !important; }
+  .use-grid.sheet { display: block; }
+  .use-grid .code-card { margin-top: 26px; }
+  .paper { padding-top: 30svh !important; }
+  .paper .kicker { margin-bottom: 14px; }
+  .paper-title { font-size: 20px; line-height: 1.22; }
+
+  /* the footer: the skyline is the picture, the credits its sheet */
+  footer { padding-top: 0 !important; justify-content: flex-start; }
+  .fabric-stage { height: 58vh; height: 58svh; margin: 0; }
+  footer .sheet { margin-top: 0; }
+  .foot-bottom { margin-top: 30px; }
+
+  /* the chapters, under the bar: one segment each, filling as you read */
+  .chapters {
+    position: fixed; top: var(--bar-h); left: 0; right: 0; z-index: 9; display: flex; gap: 4px; padding: 0 16px;
+    background: rgba(2, 8, 7, .62); backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3);
+    opacity: 0; pointer-events: none; transition: opacity .5s var(--ease-soft);
+  }
+  .chapters.show { opacity: 1; pointer-events: auto; }
+  .chapters button { flex: 1; height: 16px; padding: 2px 0 11px; border: 0; background: none; cursor: pointer; }
+  .chapters i { position: relative; display: block; height: 3px; border-radius: 2px; background: rgba(231, 244, 238, .14); overflow: hidden; }
+  .chapters i::after { content: ""; position: absolute; inset: 0; background: var(--jade-300); transform-origin: left; transform: scaleX(var(--p, 0)); }
+
+  /* where a row swipes, dots say how far along it is */
+  .rail-dots { display: flex; justify-content: center; gap: 6px; margin-top: 14px; }
+  .rail-dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(231, 244, 238, .2); transition: width .35s var(--ease-soft), background .35s var(--ease-soft); }
+  .rail-dots i.on { width: 18px; background: var(--jade-300); }
+
+  /* the answer first; its working on request */
+  .result:not(.open) .res-fold { display: none; }
+  .res-more { display: block; margin-top: 14px; padding: 6px 0; border: 0; background: none; color: var(--jade-300); font: 500 14px var(--font-sans); cursor: pointer; }
+  html[lang="ja"] .res-more { font-family: var(--font-jp); }
+}
+@media (max-width: 720px) and (prefers-reduced-motion: reduce) { html { scroll-snap-type: none; } }

@@ -15,5 +15,5 @@ node jaden/tools/precompute.mjs node_modules/pyodide  # data/examples.json
   map of Japan.
 - `data/examples.json` holds the examples' real outputs, computed by the same wheel under Pyodide. The page shows
   them before the engine has loaded; after that, every result is computed on the visitor's device.
-- `og.html` renders the link preview: serve the repository, open it at 1200×630 and save a screenshot as
-  `../og.jpg`.
+- `og.html` renders the link preview: serve the repository, open it at 1200×630, wait for `body[data-ready]`
+  (the map is the page's own, with the 93 places of 錦町 lit) and save a screenshot as `../og.jpg`.

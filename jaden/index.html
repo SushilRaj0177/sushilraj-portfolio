@@ -13,21 +13,21 @@
 <meta property="og:url" content="https://sushilraj.dev/jaden/">
 <meta property="og:title" content="JADEN — knowing when you don’t know where">
 <meta property="og:description" content="An open-source engine that verifies Japanese addresses against official registers and refuses to guess. Try it live in your browser.">
-<meta property="og:image" content="https://sushilraj.dev/jaden/og.jpg?v=3">
+<meta property="og:image" content="https://sushilraj.dev/jaden/og.jpg?v=4">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="ja_JP">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="favicon.svg?v=3" type="image/svg+xml">
-<link rel="icon" href="favicon-32.png?v=3" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
+<link rel="icon" href="favicon.svg?v=4" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png?v=4" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+JP:wght@400;500;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=M+PLUS+1:wght@100..900&display=swap">
-<link rel="stylesheet" href="assets/style.css?v=c31">
-<link rel="modulepreload" href="assets/app.js?v=c30">
+<link rel="stylesheet" href="assets/style.css?v=c33">
+<link rel="modulepreload" href="assets/app.js?v=c32">
 <link rel="preload" href="data/field.json" as="fetch" crossorigin>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "JADEN",
@@ -70,7 +70,6 @@
 
 <header class="bar" id="bar">
   <a class="brand" href="#top" aria-label="JADEN">
-    <svg class="mark" id="mark" viewBox="14 14 208 192" aria-hidden="true"><defs><mask id="jmi" maskUnits="userSpaceOnUse" x="0" y="0" width="220" height="220"><rect width="220" height="220" fill="#fff"/><g transform="translate(24 0) scale(0.99)"><path d="M192 86 L134 54 C127 29 97 27 85 52 C74 76 68 128 64 168 L55 193 L66 196 L80 170 C102 170 130 154 134 122 C137 105 135 94 134 88 Z"/><path d="M192 86 L134 54 Q130 71 134 88 Z"/><path d="M134 88 C120 104 98 140 80 170" fill="none" stroke="#fff" stroke-width="3.0" stroke-linecap="round"/><path d="M134 54 Q130 71 134 88" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="123.0" cy="56.0" r="5.4" fill="#fff"/></g></mask><clipPath id="jmo"><path fill-rule="evenodd" d="M0 0H220V220H0Z M204 110A94 94 0 1 0 16 110A94 94 0 1 0 204 110Z"/></clipPath></defs><circle cx="110" cy="110" r="94" fill="#2fd39a" mask="url(#jmi)"/><g clip-path="url(#jmo)" fill="#2fd39a"><path transform="translate(24 0) scale(0.99)" d="M192 86 L134 54 Q130 71 134 88 Z"/></g></svg>
     <span class="word">JADEN</span>
   </a>
   <a class="back" href="https://sushilraj.dev/" data-i18n="back">← sushilraj.dev</a>
@@ -100,7 +99,7 @@
   <!-- ======================================================================== hero -->
   <section class="hero" id="top" data-scene="hero" aria-labelledby="hero-title">
     <div class="hero-window" aria-hidden="true"></div>
-    <div class="hero-inner">
+    <div class="hero-inner sheet">
       <p class="eyebrow rv"><b>JADEN</b><span class="sep"></span><span data-i18n="hero.eyebrow">Japanese address engine</span><span class="sep"></span><span id="heroVersion">v0.3 · MIT</span></p>
       <svg class="fx" width="0" height="0" aria-hidden="true" focusable="false">
         <!-- the emphasised word's lower edge: eaten into grains and scattered, slowly shifting -->
@@ -113,6 +112,7 @@
       </svg>
       <h1 id="hero-title" class="display words" data-i18n-html="hero.title">Knowing when you <em>don’t</em> know where.</h1>
       <p class="lede rv" style="--d:250" data-i18n="hero.lede">JADEN reads messy Japanese addresses and checks every part of them against Japan’s official registers. When the evidence settles the place, it answers. When it doesn’t, it says so — and shows you every place it could be.</p>
+      <p class="lede lede-short rv" style="--d:250" data-i18n="hero.lede.short">JADEN reads messy Japanese addresses and checks every part against Japan’s official registers. It answers only when the evidence settles the place.</p>
       <div class="ticker rv" style="--d:400" id="ticker" aria-hidden="true">
         <div class="ticker-row"><span class="ticker-tag" data-i18n="hero.in">Input</span><span class="ticker-in" id="tickIn">〒105-0011 東京都港区芝公園４－２－８</span></div>
         <div class="ticker-row"><span class="ticker-tag" data-i18n="hero.out">JADEN</span><span class="ticker-out" id="tickOut">東京都港区芝公園4丁目2番8号</span><span class="pill ok" id="tickStatus">Verified</span></div>
@@ -137,7 +137,7 @@
   <!-- ======================================================================== console -->
   <section class="console" id="try" data-scene="console" aria-labelledby="try-title">
     <div class="console-grid">
-      <div class="console-main">
+      <div class="console-main sheet">
         <div class="console-head">
           <p class="kicker" data-i18n="con.kicker">01 — Try it</p>
           <h2 id="try-title" class="title" data-i18n-html="con.title">Type any Japanese address. It all runs <em>on your device.</em></h2>
@@ -233,6 +233,7 @@
 
   <!-- ======================================================================== how -->
   <section class="how" id="how" data-scene="stream" aria-labelledby="how-title">
+    <div class="sheet sheet-wrap">
     <p class="kicker" data-i18n="how.kicker">02 — How it works</p>
     <h2 id="how-title" class="title" data-i18n-html="how.title">Five steps, and a refusal to <em>guess.</em></h2>
     <div class="how-grid">
@@ -250,10 +251,12 @@
         </div>
       </div>
     </div>
+    </div>
   </section>
 
   <!-- ======================================================================== evidence -->
   <section class="evidence" id="evidence" data-scene="sea" aria-labelledby="ev-title">
+    <div class="sheet sheet-wrap">
     <p class="kicker" data-i18n="ev.kicker">03 — Evidence</p>
     <h2 id="ev-title" class="title" data-i18n-html="ev.title">Tested on millions of real addresses — with the rules <em>written down first.</em></h2>
     <p class="sub" data-i18n="ev.sub">Two blind tests were pre-registered: the data, the measures and the predictions were published before JADEN saw the data. Every result is reported, including the predictions that failed.</p>
@@ -271,10 +274,12 @@
         <p class="honest" data-i18n-html="ev.honest"><b>An honest caveat.</b> When the alternative (jageocoder) is also allowed to decline on ambiguous matches, it beats JADEN at the coverage it reaches. JADEN’s edge is a controllable, calibrated operating point near 1% error — not better ranking. The paper says so.</p>
       </div>
     </div>
+    </div>
   </section>
 
   <!-- ======================================================================== features -->
   <section class="features" id="features" data-scene="feat" aria-labelledby="ft-title">
+    <div class="sheet sheet-wrap">
     <p class="kicker" data-i18n="ft.kicker">04 — Features</p>
     <h2 id="ft-title" class="title" data-i18n-html="ft.title">One engine for every <em>address job.</em></h2>
     <div class="feat-grid" id="featGrid">
@@ -287,11 +292,12 @@
     </div>
     <p class="feat-more rv"><b data-i18n="ft.more">Also</b> <span id="featMore"></span></p>
     <div class="feat-progress" aria-hidden="true"><i id="featProgress"></i></div>
+    </div>
   </section>
 
   <!-- ======================================================================== use -->
   <section class="use" id="use" data-scene="use" aria-labelledby="use-title">
-    <div class="use-grid">
+    <div class="use-grid sheet">
       <div>
         <p class="kicker" data-i18n="use.kicker">05 — Use it</p>
         <h2 id="use-title" class="title" data-i18n-html="use.title">Python 3.10+. No dependencies. <em>Works offline.</em></h2>
@@ -366,6 +372,7 @@ compare_addresses   suggest_addresses
 
   <!-- ======================================================================== paper -->
   <section class="paper" id="paper" data-scene="paper" aria-labelledby="paper-title">
+    <div class="sheet sheet-wrap">
     <p class="kicker" data-i18n="paper.kicker">06 — Paper</p>
     <div class="paper-grid">
       <div class="paper-main rv">
@@ -397,6 +404,7 @@ compare_addresses   suggest_addresses
 }</pre>
       </div>
     </div>
+    </div>
   </section>
 
 </main>
@@ -408,12 +416,13 @@ compare_addresses   suggest_addresses
 
 <footer data-scene="fabric" id="footer">
   <div class="fabric-stage"><p class="sky-cap" data-i18n="sky.cap">Every registered town in Japan, standing as tall as its neighbourhood is crowded.</p></div>
+  <div class="sheet sheet-wrap">
   <div class="foot-grid">
     <div class="foot-about">
       <h4 data-i18n="foot.about">About</h4>
       <p data-i18n-html="foot.made">JADEN is made by <a href="https://sushilraj.dev">Sushil Raj</a>.</p>
       <p data-i18n="foot.oss">Open source under the MIT licence.</p>
-      <p data-i18n="foot.jade">Why jade? It’s in the name — and jadeite (ヒスイ) is Japan’s national stone. The mark is a kingfisher: 翡翠 is both jade and the kingfisher, a bird that waits and watches, and dives only when it is sure.</p>
+      <p data-i18n="foot.jade">Why jade? It’s in the name — and jadeite (ヒスイ) is Japan’s national stone.</p>
     </div>
     <div>
       <h4 data-i18n="foot.links">Links</h4>
@@ -435,8 +444,9 @@ compare_addresses   suggest_addresses
     </div>
   </div>
   <div class="foot-bottom"><span id="buildInfo">JADEN</span><a href="#top" data-i18n="foot.top">Back to top</a></div>
+  </div>
 </footer>
 
-<script type="module" src="assets/app.js?v=c30"></script>
+<script type="module" src="assets/app.js?v=c32"></script>
 </body>
 </html>

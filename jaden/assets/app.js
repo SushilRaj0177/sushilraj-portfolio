@@ -1,5 +1,5 @@
 // sushilraj.dev/jaden — the page around the engine.
-import { STRINGS, format } from "./i18n.js?v=c23";
+import { STRINGS, format } from "./i18n.js?v=c25";
 import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c26";
 import { Engine } from "./engine.js?v=c7";
 
@@ -131,26 +131,36 @@ function skyPan() {
   return { cx: p[0], cy: p[1], yaw: Math.atan2(-fx, fy) };
 }
 let heroState = null, consoleState = null, featState = null, sceneName = "hero", activeSection = "top";
+// On a phone each chapter's picture is the band between the bar and the top of its sheet (style.css: "The phone,
+// designed for the phone"), so the scenes that would otherwise fill the screen are framed in that band.
+const picWin = document.createElement("div");
+picWin.className = "pic-window";
+picWin.setAttribute("aria-hidden", "true");
+document.body.appendChild(picWin);
+const band = () => (narrow() ? picWin : null);
+// on a phone the hero's address runs over the map's lower edge; the map keeps above it
+const tickerEl = $("#ticker");
+const tickerInset = () => (narrow() && tickerEl ? tickerEl.offsetHeight + 28 : 0);
 const SCENES = {
-  hero: { form: FORM.MAP, window: $(".hero-window"), pitch: 0.6, yaw: (a) => yawFor(a) + 0.05 * Math.sin(performance.now() / 11000), fit: () => heroState?.fit || "japan", gain: 1, inset: () => keyInset(), borders: true },
+  hero: { form: FORM.MAP, window: $(".hero-window"), pitch: 0.6, yaw: (a) => yawFor(a) + 0.05 * Math.sin(performance.now() / 11000), fit: () => heroState?.fit || "japan", gain: 1, inset: () => keyInset() + tickerInset(), borders: true },
   console: { form: FORM.MAP, window: $(".map-window"), pitch: 0.5, yaw: () => 0.06 * Math.sin(performance.now() / 9000), fit: () => consoleState?.fit || "japan", gain: 1, minDist: 0.9, inset: () => keyInset(), borders: true },
   // How it works: a river of dust carrying real messy addresses, cleaned as they cross
-  stream: { form: FORM.STREAM, window: null, pitch: 0.32, yaw: 0, dist: 30, fit: { cx: 0, cy: 0 }, get gain() { return narrow() ? 0.9 : 1.45; } },
+  // (on a phone the river is seen from further off, so it runs right across its band as a river and not as a slab of dust)
+  stream: { form: FORM.STREAM, get window() { return band(); }, pitch: 0.32, yaw: 0, get dist() { return narrow() ? 64 : 30; }, fit: { cx: 0, cy: 0 }, get gain() { return narrow() ? 1.5 : 1.45; } },
   // the evidence: Kyoto's grid of streets, where addresses are written by street and direction
   // (where the words fill the width, a phone or a tablet, the city and its avenues run quiet instead of as bright seams
   // through them)
   // (on a wide screen too the avenues keep their light low enough that the chart and its words read over them)
-  sea: { form: FORM.SEA, window: null, pitch: 1.0, yaw: 0, dist: 15, fit: { cx: 0, cy: -5 }, get gain() { return innerWidth <= 1020 ? 0.62 : 1.3; }, get streets() { return innerWidth <= 1020 ? 0.3 : 0.55; }, amb: "rain", fog: [1.8, 3.6] },
+  sea: { form: FORM.SEA, get window() { return band(); }, pitch: 1.0, yaw: 0, get dist() { return narrow() ? 21 : 15; }, fit: { cx: 0, cy: -5 }, get gain() { return narrow() ? 1.15 : innerWidth <= 1020 ? 0.62 : 1.3; }, get streets() { return narrow() ? 0.6 : innerWidth <= 1020 ? 0.3 : 0.55; }, amb: "rain", fog: [1.8, 3.6] },
   quiet: { form: FORM.MAP, window: null, pitch: 0, yaw: 0, fit: "japan", gain: 0.5, margin: 1.02 },
   // the quiet parts each have their own life
   // The features: Japan, low and turning, its towns lighting up now and then as if addresses were being checked; with
   // the pointer on an entry, the map flies to that entry's own example, worked out by JADEN, and shows what it found.
   feat: {
-    form: FORM.MAP, window: null, fit: () => featState?.fit || "japan", gain: 0.85, margin: 1.02, minDist: 0.9, borders: true,
+    form: FORM.MAP, get window() { return band(); }, fit: () => featState?.fit || "japan", gain: 0.85, margin: 1.02, minDist: 0.9, borders: true,
     get pitch() { return featState?.fit ? 0.62 : 0.92; },
     yaw: () => (featState?.fit ? 0.2 : 0.35 + performance.now() * 0.000035),
     get amb() { return featState ? featState.amb : "pings"; },
-    get drop() { return narrow() ? 0.24 : 0; },                    // on a phone, below the entry being read
   },
   // the footer: Japan standing up, every town as tall as its neighbourhood is crowded, its cities named
   fabric: {
@@ -164,8 +174,8 @@ const SCENES = {
   },
   // the code and the paper: Japan turning slowly behind them, low, so long paragraphs read over it (on a phone the words
   // fill the width, so lower still)
-  use: { form: FORM.MAP, window: null, pitch: 0.75, yaw: () => performance.now() * 0.00004, fit: "japan", get gain() { return narrow() ? 0.34 : 0.6; }, margin: 1.06 },
-  paper: { form: FORM.MAP, window: null, pitch: 0.6, yaw: () => 0.35 + performance.now() * 0.00002, fit: "japan", get gain() { return narrow() ? 0.3 : 0.5; }, margin: 1.1, drop: 0.34, amb: "spores" },   // Japan low, under the paper
+  use: { form: FORM.MAP, get window() { return band(); }, pitch: 0.75, yaw: () => performance.now() * 0.00004, fit: "japan", get gain() { return narrow() ? 0.8 : 0.6; }, margin: 1.06 },
+  paper: { form: FORM.MAP, get window() { return band(); }, pitch: 0.6, yaw: () => 0.35 + performance.now() * 0.00002, fit: "japan", get gain() { return narrow() ? 0.75 : 0.5; }, margin: 1.1, get drop() { return narrow() ? 0 : 0.34; }, amb: "spores" },   // Japan low, under the paper
 };
 const mapScene = () => sceneName === "hero" || sceneName === "console";
 const currentState = () => (sceneName === "hero" ? heroState : sceneName === "console" ? consoleState : sceneName === "feat" ? featState : null);
@@ -1200,7 +1210,13 @@ function updateKeyNow() {
 }
 const KEY_GAP = 14;
 const keyWanted = () => mapScene() && !(sceneName === "hero" && narrow());
-const keyInset = () => (keyWanted() ? keySize.h + KEY_GAP + 8 : 0);
+// on a phone the Try sheet comes up over the foot of its map: the key stands above the sheet, not under it
+const mapWinEl = $(".map-window"), consoleSheet = $(".console-main");
+const sheetOverlap = () => {
+  if (!narrow() || sceneName !== "console" || !mapWinEl || !consoleSheet) return 0;
+  return Math.max(0, mapWinEl.getBoundingClientRect().bottom - consoleSheet.getBoundingClientRect().top);
+};
+const keyInset = () => (keyWanted() ? keySize.h + KEY_GAP + 8 + sheetOverlap() : 0);
 let keyW = 0;
 function updateKey() {
   const r = visibleWindow();
@@ -1212,7 +1228,7 @@ function updateKey() {
   const x = r.x0 + (r.x1 - r.x0 - keyW) / 2;
   // on a phone it stands clear of the dock (whose top is the screen's floor while it shows)
   const floor = dockShown() ? dockEl.getBoundingClientRect().top - 6 : innerHeight;
-  const y = Math.max(r.y0 + 70, Math.min(r.y1, floor) - keySize.h - KEY_GAP);
+  const y = Math.max(r.y0 + 70, Math.min(r.y1 - sheetOverlap(), floor) - keySize.h - KEY_GAP);
   keyEl.style.transform = `translate3d(${x.toFixed(0)}px, ${y.toFixed(0)}px, 0)`;
 }
 
@@ -1349,6 +1365,12 @@ function placeLabels() {
   }
   const kr = keyEl.classList.contains("on") ? keyEl.getBoundingClientRect() : null;
   if (kr) taken.push({ x0: kr.left, x1: kr.right, y0: kr.top, y1: kr.bottom });
+  if (sceneName === "hero" && narrow()) {
+    for (const el of [tickerEl, $(".hero-window .touch-hint")]) {
+      const q = el?.getBoundingClientRect();
+      if (q?.width) taken.push({ x0: q.left, x1: q.right, y0: q.top, y1: q.bottom });
+    }
+  }
   const r = visibleWindow();
   for (const L of labels) {
     const p = field.project(L.lat, L.lon);
@@ -1372,7 +1394,8 @@ addEventListener("pointerdown", (e) => {
 const dockEl = document.getElementById("dock"), dockNow = document.getElementById("dockNow"), dockMenu = document.getElementById("dockMenu");
 // the dock is in view (a phone or a tablet, scrolled into the page, nothing being typed)
 const dockMQ = matchMedia("(max-width: 1180px)");
-const dockShown = () => !!dockEl && dockMQ.matches && dockEl.classList.contains("show") && !dockEl.classList.contains("typing");
+const phoneMQ = matchMedia("(max-width: 720px)");                 // on a phone the chapters strip stands in for the dock
+const dockShown = () => !!dockEl && dockMQ.matches && !phoneMQ.matches && dockEl.classList.contains("show") && !dockEl.classList.contains("typing");
 function refreshDock() {
   if (!dockEl) return;
   const items = [...document.querySelectorAll(".nav a")];
@@ -1831,7 +1854,7 @@ async function boot() {
   $("#heroVersion").textContent = `v${m.jaden_version || "0.3"} · MIT`;
   $("#buildInfo").textContent = `JADEN ${m.jaden_version || ""} · ${m.jaden_commit || ""} · Pyodide ${m.pyodide || ""}`;
   applyLang();
-  requestAnimationFrame(() => { $("#hero-title").classList.add("in"); $("#mark").classList.add("play"); });
+  requestAnimationFrame(() => $("#hero-title").classList.add("in"));
   for (const el of $$(".hero .rv")) el.classList.add("in");
   runExample("normalize:shiba");
   // The engine (Python and the registers, some 14 MB) waits for the map to be in: on a phone's connection the two
@@ -1863,3 +1886,106 @@ async function boot() {
 }
 boot();
 if (new URLSearchParams(location.search).has("debug")) window.__jaden = { field, engine };
+
+// ------------------------------------------------------------------------------------------------ the phone's own parts
+// On a phone the page is a map app (style.css: "The phone, designed for the phone"). These are the parts it needs
+// that the desktop does not have: a strip of chapters under the bar, dots under the rows that swipe, and an answer
+// that shows its working on request.
+{
+  // the chapters: one segment per chapter, filled as far as it has been read; a tap goes there
+  const chapters = $$("main > section[id]");
+  const strip = document.createElement("nav");
+  strip.className = "chapters";
+  strip.setAttribute("aria-label", "Chapters");
+  strip.innerHTML = chapters.map((sec) => `<button type="button" data-to="${sec.id}" aria-label="${esc(sec.querySelector("h1, h2")?.textContent || sec.id)}"><i></i></button>`).join("");
+  document.body.appendChild(strip);
+  const fills = [...strip.querySelectorAll("i")];
+  let queued = false;
+  const paint = () => {
+    queued = false;
+    if (!phoneMQ.matches) return;
+    const mid = scrollY + innerHeight * 0.5;
+    chapters.forEach((sec, k) => {
+      const top = sec.offsetTop, h = sec.offsetHeight || 1;
+      fills[k].style.setProperty("--p", Math.max(0, Math.min(1, (mid - top) / h)).toFixed(3));
+    });
+    // (it steps aside while something is being typed, when the field rises under the bar)
+    const typing = !!document.activeElement?.matches?.("input, textarea");
+    strip.classList.toggle("show", scrollY > innerHeight * 0.35 && !typing);
+  };
+  const ask = () => { if (!queued) { queued = true; requestAnimationFrame(paint); } };
+  addEventListener("scroll", ask, { passive: true });
+  addEventListener("resize", ask);
+  addEventListener("focusin", ask);
+  addEventListener("focusout", ask);
+  phoneMQ.addEventListener?.("change", ask);
+  paint();
+  strip.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-to]");
+    if (!b) return;
+    const sec = document.getElementById(b.dataset.to);
+    if (sec) scrollTo({ top: sec.offsetTop, behavior: reduced ? "auto" : "smooth" });
+  });
+
+  // the hint to touch the map sits on the map itself
+  const hint = $(".hero .touch-hint"), heroWin = $(".hero-window"), hintHome = $(".hero .cta");
+  const placeHint = () => {
+    if (!hint || !heroWin || !hintHome) return;
+    if (phoneMQ.matches && hint.parentElement !== heroWin) heroWin.appendChild(hint);
+    else if (!phoneMQ.matches && hint.parentElement === heroWin) hintHome.after(hint);
+  };
+  phoneMQ.addEventListener?.("change", placeHint);
+  placeHint();
+
+  // the rows that swipe: a dot per card, the one in view lit
+  for (const rail of $$(".how-steps, .stats, #featGrid")) {
+    const dots = document.createElement("div");
+    dots.className = "rail-dots";
+    dots.setAttribute("aria-hidden", "true");
+    rail.after(dots);
+    const sync = () => {
+      const cards = [...rail.children].filter((c) => c.offsetParent !== null);
+      if (dots.childElementCount !== cards.length) dots.innerHTML = cards.map(() => "<i></i>").join("");
+      const left = rail.scrollLeft + rail.clientWidth * 0.35;
+      let on = 0;
+      cards.forEach((c, k) => { if (c.offsetLeft - rail.offsetLeft <= left) on = k; });
+      if (rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 4) on = cards.length - 1;
+      [...dots.children].forEach((d, k) => d.classList.toggle("on", k === on));
+    };
+    rail.addEventListener("scroll", sync, { passive: true });
+    addEventListener("resize", sync);
+    sync();
+  }
+
+  // the answer first: on a phone, how JADEN decided and the rest of its working fold under one control
+  const foldable = ".parts-hint, .facts-grid, .sec-label, .why, details.json";
+  let folding = false;
+  const fold = () => {
+    if (folding || !phoneMQ.matches || resultEl.querySelector(".res-fold")) return;
+    const parts = [...resultEl.children].filter((el) => el.matches(foldable));
+    if (parts.length < 2) return;
+    folding = true;
+    const box = document.createElement("div");
+    box.className = "res-fold";
+    box.id = "resFold";
+    parts.forEach((el) => box.appendChild(el));
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "res-more";
+    more.setAttribute("aria-expanded", "false");
+    more.setAttribute("aria-controls", "resFold");
+    more.dataset.i18n = "r.more";
+    more.textContent = t("r.more");
+    resultEl.append(more, box);
+    more.addEventListener("click", () => {
+      const open = resultEl.classList.toggle("open");
+      more.setAttribute("aria-expanded", String(open));
+      more.dataset.i18n = open ? "r.less" : "r.more";
+      more.textContent = t(more.dataset.i18n);
+    });
+    resultEl.classList.remove("open");
+    folding = false;
+  };
+  new MutationObserver(fold).observe(resultEl, { childList: true });
+  fold();
+}

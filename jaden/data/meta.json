@@ -1,10 +1,10 @@
 {
  "wheel": "jaden-0.3.0-py3-none-any.whl",
- "wheel_bytes": 8540809,
+ "wheel_bytes": 8549768,
  "jaden_version": "0.3.0",
- "jaden_commit": "84b9bc4",
+ "jaden_commit": "f67d6f8",
  "pyodide": "0.29.5",
- "built": "2026-11-29",
+ "built": "2026-12-11",
  "municipalities": 1918,
  "towns": 191100
 }

@@ -22,6 +22,7 @@ export const STRINGS = {
     "hero.eyebrow": "Japanese address engine",
     "hero.title": "Knowing when you <em>don’t</em> know where.",
     "hero.lede": "JADEN reads messy Japanese addresses and checks every part of them against Japan’s official registers. When the evidence settles the place, it answers. When it doesn’t, it says so — and shows you every place it could be.",
+    "hero.lede.short": "JADEN reads messy Japanese addresses and checks every part against Japan’s official registers. It answers only when the evidence settles the place.",
     "hero.try": "Try it live", "hero.code": "Source on GitHub",
     "hero.in": "Input", "hero.out": "JADEN",
     "fact.towns": "registered towns", "fact.munis": "municipalities", "fact.postal": "postal records", "fact.sent": "addresses sent to a server",
@@ -76,7 +77,7 @@ export const STRINGS = {
     "ex.audit.retired": "Retired code", "ex.audit.ok": "Matching code", "ex.audit.conflict": "Wrong code",
 
     "r.canonical": "Canonical", "r.english": "English", "r.parts": "Parts", "r.lg": "Municipality code", "r.postal": "Postal code", "r.verified": "Verified",
-    "r.precision": "Pinpoints", "r.location": "Location", "r.why": "How JADEN decided", "r.json": "Show the JSON — the same as the API returns",
+    "r.precision": "Pinpoints", "r.location": "Location", "r.why": "How JADEN decided", "r.more": "Details", "r.less": "Hide the details", "r.json": "Show the JSON — the same as the API returns",
     "r.cands": "{n} candidate municipalities", "r.ms": "<b>{ms} ms</b> on this device", "r.pre": "precomputed · engine loading",
     "r.didyoumean": "Did you mean {x}?", "r.fixit": "Fix it", "r.seeprob": "See the probabilities", "r.notplace": "This isn’t something JADEN can place on the map.",
     "r.wait": "Waiting for the engine ({p}%) — your input runs the moment it’s ready.", "r.error": "Something went wrong: {e}",
@@ -153,7 +154,7 @@ export const STRINGS = {
 
     "foot.made": "JADEN is made by <a href=\"https://sushilraj.dev\">Sushil Raj</a>.",
     "foot.oss": "Open source under the MIT licence.",
-    "foot.jade": "Why jade? It’s in the name — and jadeite (ヒスイ) is Japan’s national stone. The mark is a kingfisher: 翡翠 is both jade and the kingfisher, a bird that waits and watches, and dives only when it is sure.",
+    "foot.jade": "Why jade? It’s in the name — and jadeite (ヒスイ) is Japan’s national stone.",
     "foot.about": "About", "foot.links": "Links", "foot.data": "Data", "foot.tech": "How this page works",
     "foot.docs": "Documentation", "foot.paper": "The paper (PDF)", "foot.issue": "Report a problem",
     "foot.tech.p": "JADEN runs in your browser with Pyodide (Python on WebAssembly). No cookies, no analytics, and nothing you type leaves your device.",
@@ -216,6 +217,7 @@ export const STRINGS = {
     "hero.eyebrow": "日本の住所エンジン",
     "hero.title": "どこか<em>分からない</em>とき、<br>分からないと言える。",
     "hero.lede": "JADEN は、表記ゆれのある日本の住所を読み取り、その一つひとつを国の公的データと照らし合わせます。場所が確定できれば答え、確定できなければ推測せずにそう伝え、考えられる場所をすべて示します。",
+    "hero.lede.short": "表記ゆれのある日本の住所を読み取り、その一つひとつを国の公的データと照らし合わせます。答えるのは、場所が確定できたときだけです。",
     "hero.try": "いま試す", "hero.code": "GitHub でソースを見る",
     "hero.in": "入力", "hero.out": "JADEN",
     "fact.towns": "の登録町字", "fact.munis": "の市区町村", "fact.postal": "件の郵便番号データ", "fact.sent": "件：サーバーに送られる住所",
@@ -270,7 +272,7 @@ export const STRINGS = {
     "ex.audit.retired": "廃止コード", "ex.audit.ok": "一致するコード", "ex.audit.conflict": "誤ったコード",
 
     "r.canonical": "正規化表記", "r.english": "英語表記", "r.parts": "構成要素", "r.lg": "市区町村コード", "r.postal": "郵便番号", "r.verified": "確認範囲",
-    "r.precision": "特定の細かさ", "r.location": "位置", "r.why": "判断の根拠", "r.json": "JSON を表示（API と同じ形式）",
+    "r.precision": "特定の細かさ", "r.location": "位置", "r.why": "判断の根拠", "r.more": "詳しく", "r.less": "閉じる", "r.json": "JSON を表示（API と同じ形式）",
     "r.cands": "候補の市区町村：{n} か所", "r.ms": "この端末で <b>{ms} ms</b>", "r.pre": "事前計算の結果・エンジン読み込み中",
     "r.didyoumean": "「{x}」の誤りではありませんか？", "r.fixit": "修正する", "r.seeprob": "確率を見る", "r.notplace": "JADEN が地図上に特定できる住所ではありません。",
     "r.wait": "エンジンを待っています（{p}%）。準備ができ次第、入力を処理します。", "r.error": "エラーが発生しました：{e}",
@@ -329,7 +331,7 @@ export const STRINGS = {
     "f14.t": "台帳の照合", "f14.p": "市区町村コードが自らの住所と食い違う記録を見つけます。",
 
     "use.kicker": "05 — 使い方",
-    "use.title": "Python 3.10 以上。依存なし。<em>オフラインで動作。</em>",
+    "use.title": "Python&nbsp;3.10&nbsp;以上。依存なし。<em>オフラインで動作。</em>",
     "use.sub": "このページの機能はすべてパッケージに入っています。ライブラリ、コマンドライン、JSON API サーバー、AI アシスタント向けの MCP サーバー。データも同梱です。",
     "use.install": "インストール", "use.copy": "コピー", "use.copied": "コピーしました",
     "use.docs": "詳しいドキュメント", "use.docs.href": "https://github.com/SushilRaj0177/JADEN/blob/main/README_JP.md#6-インストールと利用方法",
@@ -347,7 +349,7 @@ export const STRINGS = {
 
     "foot.made": "JADEN は <a href=\"https://sushilraj.dev\">Sushil Raj</a> が開発しています。",
     "foot.oss": "MIT ライセンスのオープンソースです。",
-    "foot.jade": "なぜ翡翠色なのか。名前に入っているから。そしてヒスイは日本の国石だから。マークはカワセミ。翡翠は宝石であり、この鳥の名でもある。じっと見つめて待ち、確かなときにだけ飛び込む鳥。",
+    "foot.jade": "なぜ翡翠色なのか。名前に入っているから。そしてヒスイは日本の国石だから。",
     "foot.about": "概要", "foot.links": "リンク", "foot.data": "データ", "foot.tech": "このページの仕組み",
     "foot.docs": "ドキュメント", "foot.paper": "論文（PDF）", "foot.issue": "問題を報告",
     "foot.tech.p": "JADEN は Pyodide（WebAssembly 上の Python）でブラウザの中で動いています。Cookie もアクセス解析もなく、入力した内容が端末の外に出ることはありません。",
