@@ -3,6 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+/* the visitor's language, known before the page is drawn: the opening comes in with the page in English, and waits for
+   app.js to put it in Japanese for a Japanese visitor (app.js reads the same choice) */
+(function () {
+  var l = "en";
+  try {
+    var q = new URLSearchParams(location.search).get("lang"), s = null;
+    try { s = localStorage.getItem("jaden.lang"); } catch (e) {}
+    l = q === "ja" || q === "en" ? q : s === "ja" || s === "en" ? s
+      : (navigator.languages || [navigator.language || "en"]).some(function (x) { return /^ja\b/i.test(x); }) ? "ja" : "en";
+  } catch (e) {}
+  document.documentElement.setAttribute("data-lang", l);
+  if (l !== "en") document.documentElement.className += " l10n";
+  /* the Japanese faces, from Google Fonts, each in its own time (until one comes, Japanese is drawn in the device's
+     own Japanese font). IBM Plex Sans JP, for Japanese in running text, only where there is a pointer: a phone or a
+     tablet has a good Japanese font of its own, and the face comes in some sixty pieces, each of which has the whole
+     page laid out again as it lands. M PLUS 1, for the Japanese headings, only when the page is in Japanese (app.js
+     asks again when the language changes). */
+  var had = {};
+  window.jadenFonts = function (lang) {
+    var want = [];
+    try { if (!matchMedia("(hover: none)").matches) want.push("IBM+Plex+Sans+JP:wght@400;500;700"); } catch (e) {}
+    if (lang === "ja") want.push("M+PLUS+1:wght@100..900");
+    for (var i = 0; i < want.length; i++) {
+      if (had[want[i]]) continue;
+      had[want[i]] = 1;
+      if (!had.pc) {
+        had.pc = 1;
+        var p = document.createElement("link");
+        p.rel = "preconnect"; p.href = "https://fonts.gstatic.com"; p.crossOrigin = "";
+        document.head.appendChild(p);
+      }
+      var k = document.createElement("link");
+      k.rel = "stylesheet"; k.media = "print";
+      k.onload = function () { this.media = "all"; };
+      k.href = "https://fonts.googleapis.com/css2?family=" + want[i] + "&display=swap";
+      document.head.appendChild(k);
+    }
+  };
+  window.jadenFonts(l);
+})();
+</script>
 <title>JADEN — Japanese addresses, verified</title>
 <meta name="description" content="JADEN reads messy Japanese addresses, checks every part against Japan’s official registers, and says so when it can’t tell. Try the real engine, running in your browser.">
 <link rel="canonical" href="https://sushilraj.dev/jaden/">
@@ -22,13 +64,17 @@
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png?v=4" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+JP:wght@400;500;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=M+PLUS+1:wght@100..900&display=swap">
-<link rel="stylesheet" href="assets/style.css?v=c36">
-<link rel="modulepreload" href="assets/app.js?v=c32">
-<link rel="preload" href="data/field.json" as="fetch" crossorigin>
+<link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/plex-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<!-- the Japanese faces are asked for by the script at the top, as the device and the language need them -->
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;700&amp;family=M+PLUS+1:wght@100..900&amp;display=swap"></noscript>
+<link rel="stylesheet" href="assets/style.css?v=c39">
+<noscript><style>.rv, .words, .words .w { opacity: 1 !important; transform: none !important; filter: none !important; }</style></noscript>
+<link rel="modulepreload" href="assets/app.js?v=c34">
+<link rel="modulepreload" href="assets/field.js?v=c28">
+<link rel="modulepreload" href="assets/i18n.js?v=c25">
+<link rel="modulepreload" href="assets/engine.js?v=c7">
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "JADEN",
  "description": "Japanese address normalization and verification that declines to guess when an address is ambiguous.",
@@ -110,12 +156,12 @@
           <feDisplacementMap in="grains" in2="noise" scale="22" xChannelSelector="R" yChannelSelector="G"><animate attributeName="scale" values="16;30;16" dur="7s" repeatCount="indefinite"/></feDisplacementMap>
         </filter>
       </svg>
-      <h1 id="hero-title" class="display words" data-i18n-html="hero.title">Knowing when you <em>don’t</em> know where.</h1>
+      <h1 id="hero-title" class="display words split" data-split="en" data-i18n-html="hero.title"><span class="w" style="--i:0">Knowing</span> <span class="w" style="--i:1">when</span> <span class="w" style="--i:2">you</span> <em data-dust="don’t"><span class="w" style="--i:3">don’t</span></em> <span class="w" style="--i:4">know</span> <span class="w" style="--i:5">where.</span></h1>
       <p class="lede rv" style="--d:250" data-i18n="hero.lede">JADEN reads messy Japanese addresses and checks every part of them against Japan’s official registers. When the evidence settles the place, it answers. When it doesn’t, it says so — and shows you every place it could be.</p>
       <p class="lede lede-short rv" style="--d:250" data-i18n="hero.lede.short">JADEN reads messy Japanese addresses and checks every part against Japan’s official registers. It answers only when the evidence settles the place.</p>
       <div class="ticker rv" style="--d:400" id="ticker" aria-hidden="true">
-        <div class="ticker-row"><span class="ticker-tag" data-i18n="hero.in">Input</span><span class="ticker-in" id="tickIn">〒105-0011 東京都港区芝公園４－２－８</span></div>
-        <div class="ticker-row"><span class="ticker-tag" data-i18n="hero.out">JADEN</span><span class="ticker-out" id="tickOut">東京都港区芝公園4丁目2番8号</span><span class="pill ok" id="tickStatus">Verified</span></div>
+        <div class="ticker-row"><span class="ticker-tag" data-i18n="hero.in">Input</span><span class="ticker-in" id="tickIn" lang="ja">〒105-0011 東京都港区芝公園４－２－８</span></div>
+        <div class="ticker-row"><span class="ticker-tag" data-i18n="hero.out">JADEN</span><span class="ticker-out" id="tickOut" lang="ja">東京都港区芝公園4丁目2番8号</span><span class="pill ok" id="tickStatus">Verified</span></div>
         <p class="ticker-note" id="tickNote">Full-width digits, a postal mark and a stray dash — cleaned, then verified down to the <b>丁目</b>.</p>
         <div class="ticker-bar"><i id="tickBar"></i></div>
       </div>
@@ -145,16 +191,17 @@
         </div>
         <div class="panel glass">
           <div class="tabs" role="tablist" aria-label="Tools" id="toolTabs">
-            <button class="tab" type="button" role="tab" id="tab-normalize" aria-controls="tool-normalize" aria-selected="true" data-tool="normalize" data-i18n="tab.normalize">Check</button>
-            <button class="tab" type="button" role="tab" id="tab-resolve" aria-controls="tool-resolve" aria-selected="false" tabindex="-1" data-tool="resolve" data-i18n="tab.resolve">Probabilities</button>
-            <button class="tab" type="button" role="tab" id="tab-compare" aria-controls="tool-compare" aria-selected="false" tabindex="-1" data-tool="compare" data-i18n="tab.compare">Compare</button>
-            <button class="tab" type="button" role="tab" id="tab-extract" aria-controls="tool-extract" aria-selected="false" tabindex="-1" data-tool="extract" data-i18n="tab.extract">Find in text</button>
-            <button class="tab" type="button" role="tab" id="tab-postal" aria-controls="tool-postal" aria-selected="false" tabindex="-1" data-tool="postal" data-i18n="tab.postal">Postal code</button>
-            <button class="tab" type="button" role="tab" id="tab-history" aria-controls="tool-history" aria-selected="false" tabindex="-1" data-tool="history" data-i18n="tab.history">History</button>
-            <button class="tab" type="button" role="tab" id="tab-audit" aria-controls="tool-audit" aria-selected="false" tabindex="-1" data-tool="audit" data-i18n="tab.audit">Audit</button>
+            <button class="tab" type="button" role="tab" id="tab-normalize" aria-controls="toolPanel" aria-selected="true" data-tool="normalize" data-i18n="tab.normalize">Check</button>
+            <button class="tab" type="button" role="tab" id="tab-resolve" aria-controls="toolPanel" aria-selected="false" tabindex="-1" data-tool="resolve" data-i18n="tab.resolve">Probabilities</button>
+            <button class="tab" type="button" role="tab" id="tab-compare" aria-controls="toolPanel" aria-selected="false" tabindex="-1" data-tool="compare" data-i18n="tab.compare">Compare</button>
+            <button class="tab" type="button" role="tab" id="tab-extract" aria-controls="toolPanel" aria-selected="false" tabindex="-1" data-tool="extract" data-i18n="tab.extract">Find in text</button>
+            <button class="tab" type="button" role="tab" id="tab-postal" aria-controls="toolPanel" aria-selected="false" tabindex="-1" data-tool="postal" data-i18n="tab.postal">Postal code</button>
+            <button class="tab" type="button" role="tab" id="tab-history" aria-controls="toolPanel" aria-selected="false" tabindex="-1" data-tool="history" data-i18n="tab.history">History</button>
+            <button class="tab" type="button" role="tab" id="tab-audit" aria-controls="toolPanel" aria-selected="false" tabindex="-1" data-tool="audit" data-i18n="tab.audit">Audit</button>
           </div>
 
-          <form class="tool" id="tool-normalize" role="tabpanel" aria-labelledby="tab-normalize" data-tool="normalize" autocomplete="off">
+          <div class="tool-panel" id="toolPanel" role="tabpanel" aria-labelledby="tab-normalize">
+          <form class="tool" id="tool-normalize" data-tool="normalize" autocomplete="off">
             <p class="tool-desc" data-i18n="desc.normalize">Clean it, split it into parts, verify each part against the registers, and say how sure.</p>
             <div class="field-row">
               <input class="input" id="q-normalize" name="q" spellcheck="false" lang="ja" aria-label="Address" data-i18n-attr="placeholder:ph.normalize" placeholder="e.g. 港区芝公園4-2-8" role="combobox" aria-expanded="false" aria-controls="suggestList" aria-autocomplete="list">
@@ -166,7 +213,7 @@
             <div class="chips" data-chips="normalize"></div>
           </form>
 
-          <form class="tool" id="tool-resolve" role="tabpanel" aria-labelledby="tab-resolve" data-tool="resolve" hidden>
+          <form class="tool" id="tool-resolve" data-tool="resolve" hidden>
             <p class="tool-desc" data-i18n="desc.resolve">For an address with no city: every municipality it could be, with a calibrated probability.</p>
             <div class="field-row">
               <input class="input" name="q" spellcheck="false" lang="ja" aria-label="Address without a municipality" data-i18n-attr="placeholder:ph.resolve" placeholder="e.g. 錦町1-2">
@@ -176,7 +223,7 @@
             <div class="chips" data-chips="resolve"></div>
           </form>
 
-          <form class="tool" id="tool-compare" role="tabpanel" aria-labelledby="tab-compare" data-tool="compare" hidden>
+          <form class="tool" id="tool-compare" data-tool="compare" hidden>
             <p class="tool-desc" data-i18n="desc.compare">Are two differently written addresses the same place? (名寄せ)</p>
             <div class="field-row"><input class="input" name="a" spellcheck="false" lang="ja" aria-label="Address A" data-i18n-attr="placeholder:ph.a" placeholder="Address A"></div>
             <div class="field-row"><input class="input" name="b" spellcheck="false" lang="ja" aria-label="Address B" data-i18n-attr="placeholder:ph.b" placeholder="Address B"><button class="go" type="submit" data-i18n="btn.compare">Compare</button></div>
@@ -184,7 +231,7 @@
             <div class="chips" data-chips="compare"></div>
           </form>
 
-          <form class="tool" id="tool-extract" role="tabpanel" aria-labelledby="tab-extract" data-tool="extract" hidden>
+          <form class="tool" id="tool-extract" data-tool="extract" hidden>
             <p class="tool-desc" data-i18n="desc.extract">Find every address inside a piece of text.</p>
             <div class="field-row"><textarea class="textarea" name="text" spellcheck="false" lang="ja" aria-label="Text" data-i18n-attr="placeholder:ph.extract" placeholder="Paste text with addresses in it"></textarea></div>
             <div class="field-row" style="justify-content:flex-end"><button class="go" type="submit" data-i18n="btn.find">Find</button></div>
@@ -192,7 +239,7 @@
             <div class="chips" data-chips="extract"></div>
           </form>
 
-          <form class="tool" id="tool-postal" role="tabpanel" aria-labelledby="tab-postal" data-tool="postal" hidden>
+          <form class="tool" id="tool-postal" data-tool="postal" hidden>
             <p class="tool-desc" data-i18n="desc.postal">From a postal code to its addresses.</p>
             <div class="field-row">
               <input class="input" name="code" inputmode="numeric" spellcheck="false" aria-label="Postal code" data-i18n-attr="placeholder:ph.postal" placeholder="e.g. 105-0011">
@@ -202,7 +249,7 @@
             <div class="chips" data-chips="postal"></div>
           </form>
 
-          <form class="tool" id="tool-history" role="tabpanel" aria-labelledby="tab-history" data-tool="history" hidden>
+          <form class="tool" id="tool-history" data-tool="history" hidden>
             <p class="tool-desc" data-i18n="desc.history">Follow a retired municipality code — or an address — through Japan’s mergers.</p>
             <div class="field-row">
               <input class="input" name="q" spellcheck="false" lang="ja" aria-label="Code or address" data-i18n-attr="placeholder:ph.history" placeholder="e.g. 112267 or an address">
@@ -212,7 +259,7 @@
             <div class="chips" data-chips="history"></div>
           </form>
 
-          <form class="tool" id="tool-audit" role="tabpanel" aria-labelledby="tab-audit" data-tool="audit" hidden>
+          <form class="tool" id="tool-audit" data-tool="audit" hidden>
             <p class="tool-desc" data-i18n="desc.audit">Does a record’s municipality code agree with its own address?</p>
             <div class="field-row">
               <input class="input" name="address" spellcheck="false" lang="ja" aria-label="Address" data-i18n-attr="placeholder:ph.audit" placeholder="Address">
@@ -224,6 +271,7 @@
           </form>
 
           <div class="result" id="result" aria-live="polite"></div>
+          </div>
         </div>
       </div>
       <div class="map-window" aria-hidden="true"></div>
@@ -447,6 +495,6 @@ compare_addresses   suggest_addresses
   </div>
 </footer>
 
-<script type="module" src="assets/app.js?v=c32"></script>
+<script type="module" src="assets/app.js?v=c34"></script>
 </body>
 </html>

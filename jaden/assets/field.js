@@ -200,14 +200,20 @@ void main() {
   vec2 tagA = vec2(0.0), tagB = vec2(0.0);
   vec3 a = formation(uFrom, aGeo, aWord, r, t, tagA);
   vec3 b = a;
+#ifdef STILL
+  tagB = tagA;                                             // a still map never travels from one form to another
+#else
   if (uTo != uFrom) b = formation(uTo, aGeo, aWord, r, t, tagB); else tagB = tagA;
+#endif
   float p = clamp(uProg * (1.0 + uStagger) - r.y * uStagger, 0.0, 1.0);
   p = p * p * (3.0 - 2.0 * p);
   vec3 pos = mix(a, b, p);
   vec2 tag = mix(tagA, tagB, p);
+#ifndef STILL
   float moving = float(uFrom != uTo) * sin(3.14159 * p);
   pos.z += moving * (1.2 + 3.5 * r.x);
   pos.xy += moving * vec2(sin(id * 0.37 + t), cos(id * 0.41 + t)) * (0.6 + r.z);
+#endif
 
   float onMap = (uTo == 1 ? p : 0.0) + (uFrom == 1 ? 1.0 - p : 0.0);
   pos.z += onMap * (sin(pos.x * 1.7 + t * 0.6 + r.x * 6.28) + sin(pos.y * 1.3 - t * 0.5 + r.z * 6.28)) * 0.035;
@@ -215,6 +221,9 @@ void main() {
 
   float onSea = (uTo == 3 ? p : 0.0) + (uFrom == 3 ? 1.0 - p : 0.0);
   float onFab = (uTo == 4 ? p : 0.0) + (uFrom == 4 ? 1.0 - p : 0.0);
+#ifdef STILL
+  float lens = 0.0, rip = 0.0;                             // the pointer moves nothing on a still map
+#else
   vec2 dm = pos.xy - uMouse.xy;
   float md2 = dot(dm, dm);
   float lens = uMouse.z * exp(-md2 / uLens.x) * max(0.0, 1.0 - onSea - onFab);
@@ -223,8 +232,10 @@ void main() {
   // round the pointer on the map a faint ripple keeps running outward
   float rip = uMouse.z * onMap * sin(sqrt(md2 / uLens.x) * 3.0 - uTime * 3.5) * exp(-md2 / (uLens.x * 5.0));
   pos.z += rip * uLens.y * 0.12 * uMotion;
+#endif
 
-  float ping = 0.0, pingA = 0.0, rain = 0.0;
+  float ping = 0.0, pingA = 0.0, rain = 0.0, spore = 0.0;
+#ifndef STILL
   if (uAmb.y + uAmb.z > 0.001) for (int k = 0; k < 12; k++) {
     vec4 D = uDrops[k];
     if (D.w <= 0.0) continue;
@@ -240,14 +251,16 @@ void main() {
   rain *= onSea * uAmb.z;
   pos.z += rain * 0.4 * uMotion;
   // the paper: now and then a light lifts off the map like a spore and settles back
-  float spore = (uAmb.w > 0.0 && r.y < 0.3) ? pow(max(0.0, sin(uTime * 0.21 + r.x * 61.0)), 30.0) * onMap * uAmb.w * uMotion : 0.0;
+  spore = (uAmb.w > 0.0 && r.y < 0.3) ? pow(max(0.0, sin(uTime * 0.21 + r.x * 61.0)), 30.0) * onMap * uAmb.w * uMotion : 0.0;
   pos.z += spore * (0.8 + 2.4 * r.z);
+#endif
   float sel = uSel.y * (1.0 - step(0.5, abs(id - uSel.x))) * onMap;
+  float tr = 0.0, rise = 0.0, wake = 0.0;
+#ifndef STILL
   // phones: a ring of light runs out from the finger through whatever the lights are forming
-  float tr = uTouch.w > 0.0 ? exp(-pow((length(pos.xy - uTouch.xy) - uTouch.z) / (0.05 + uTouch.z * 0.12), 2.0)) * uTouch.w : 0.0;
+  tr = uTouch.w > 0.0 ? exp(-pow((length(pos.xy - uTouch.xy) - uTouch.z) / (0.05 + uTouch.z * 0.12), 2.0)) * uTouch.w : 0.0;
   pos.z += tr * (0.2 + uTouch.z * 0.06) * uMotion;
   // the skyline under the pointer: the towers there grow, and a ripple of height runs out through the city round them
-  float rise = 0.0;
   if (onFab > 0.0 && uMouse.z > 0.0) {
     vec4 c0 = uPV * vec4(pos, 1.0);
     vec2 sd0 = (c0.xy / c0.w + uOff - uCursor.xy) * vec2(uCursor.z, 1.0);
@@ -256,7 +269,6 @@ void main() {
     pos.z *= 1.0 + rise * 1.4;
   }
   // the pointer's wake: where it passed over the map, the lights flare and fade
-  float wake = 0.0;
   for (int k = 0; k < 8; k++) {
     if (float(k) >= uTrailN) break;
     vec4 T = uTrail[k];
@@ -264,6 +276,7 @@ void main() {
     wake += T.w * exp(-dot(d, d) / (uLens.x * 0.35)) * max(0.0, 1.0 - T.z / 1.2);
   }
   wake *= onMap;
+#endif
 
   vec4 hi = texelFetch(uHi, ivec2(int(aMuni + 0.5), 0), 0) * onMap;
   float hiAmt = max(max(hi.r, hi.g), hi.b);
@@ -271,7 +284,11 @@ void main() {
   // towns, then on, fainter, through the prefecture's, and stops at their borders, so the levels of the address show.
   float fd = length(pos.xy - uFocus.xy);
   float fs = max(uFocus.z, 0.06);                          // close in, the place's glow and its ping shrink with the view
+#ifdef STILL
+  float wave = 0.0;
+#else
   float wave = uFocus.w * exp(-pow((fd - uPulse * 0.4 * fs) / (0.035 * fs), 2.0)) * max(0.0, 1.0 - uPulse / 4.2) * (hi.r + hi.a * 0.5 * (1.0 - hi.r));
+#endif
   float near = uFocus.w * exp(-fd * fd / (0.0009 * fs * fs)) * onMap * (1.0 + uEmph.z * 1.6);
   // the municipality under the pointer lights up whole, so its extent shows; the one it left fades
   float hov = ((abs(aMuni - uHov.x) < 0.5 ? uHov.y : 0.0) + (abs(aMuni - uHov.z) < 0.5 ? uHov.w : 0.0)) * onMap;
@@ -284,6 +301,7 @@ void main() {
   // Over the city the pointer is a loupe: light from behind it is bent outward into a ring that travels with it, the
   // streets inside magnified (the lens equation, on screen). As its touch fades, everything returns to where it was.
   float lensRing = 0.0;
+#ifndef STILL
   float lensOn = onSea * uMouse.z * uMotion;
   if (lensOn > 0.001) {
     vec2 sd = (clip.xy / clip.w - uCursor.xy) * vec2(uCursor.z, 1.0);
@@ -292,6 +310,7 @@ void main() {
     clip.xy = (uCursor.xy + (sd / max(bb, 1e-5)) * th / vec2(uCursor.z, 1.0)) * clip.w;
     lensRing = exp(-pow((th - E) / (0.2 * E + 1e-4), 2.0)) * lensOn;
   }
+#endif
   gl_Position = clip;
 
   float tw = 0.72 + 0.28 * sin(t * (0.5 + r.z * 2.2) + r.x * 40.0);
@@ -439,8 +458,23 @@ out vec4 o;
 void main() { o = vec4(vCol * exp(-vSide * vSide * 4.5), 1.0); }`;
 
 // ------------------------------------------------------------------------------------------------ field
+// a software renderer's budget: the canvas's pixels and the lights drawn
+const SOFT_PIXELS = 400000, SOFT_POINTS = 60000, SOFT_GAP = 160;   // and at most a frame each SOFT_GAP ms
+// a moment for the page between two long pieces of work: the browser's own yield where it has one, else a new task
+const pause = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((r) => setTimeout(r, 0)));
+function softRenderer(gl) {
+  try {
+    let r = String(gl.getParameter(gl.RENDERER));
+    if (/^webkit webgl$/i.test(r)) {                         // Chrome names the renderer only through this extension
+      const x = gl.getExtension("WEBGL_debug_renderer_info");
+      if (x) r = String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL));
+    }
+    return /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render/i.test(r);
+  } catch { return false; }
+}
+
 export class Field extends EventTarget {
-  constructor(canvas, { reducedMotion = false } = {}) {
+  constructor(canvas, { reducedMotion = false, soft } = {}) {
     super();
     this.canvas = canvas;
     this.motion = reducedMotion ? 0 : 1;
@@ -471,9 +505,16 @@ export class Field extends EventTarget {
     this.frameTimes = [];
     this.gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, premultipliedAlpha: false, powerPreference: "high-performance" });
     if (!this.gl) throw new Error("no webgl2");
+    // A software renderer (no graphics chip: a virtual machine, a card the browser has set aside, a headless browser)
+    // draws every light on the processor, and sixty frames a second of that would hold the whole page up. There the
+    // map is still: fewer lights at a lower resolution, no slow life, every change made at once, and a frame drawn only
+    // when something in it has changed. Anywhere else nothing here applies.
+    this.soft = soft ?? softRenderer(this.gl);
+    if (this.soft) { this.motion = 0; this.postOff = true; }   // and without the glow, which is five more passes
+    this.dirty = true; this.sceneId = 0; this.lastKey = null; this.drawnAt = -1e9;
     canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.lost = true; });
     canvas.addEventListener("webglcontextrestored", () => {
-      this.lost = false; this.initGL(); if (this.geo) this.upload();
+      this.lost = false; this.dirty = true; this.warmed = false; this.initGL(); if (this.geo) this.upload();
       this.post = null; this.postProg = null;
       for (const L of this.borders.values()) L.vao = null;    // drawn again from what is already here
     });
@@ -490,7 +531,9 @@ export class Field extends EventTarget {
       return s;
     };
     const prog = gl.createProgram();
-    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+    // a still map compiles without what only moves (a third of the shader: quicker to build and to run in software)
+    const vs = this.soft ? VS.replace("\n", "\n#define STILL 1\n") : VS;
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
     this.prog = prog;
@@ -523,7 +566,8 @@ export class Field extends EventTarget {
   resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
     if (w === this.W && h === this.H) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, w < 760 ? 2 : 1.75);
+    const dpr = this.soft ? Math.min(window.devicePixelRatio || 1, 1, Math.sqrt(SOFT_PIXELS / (w * h)))
+      : Math.min(window.devicePixelRatio || 1, w < 760 ? 2 : 1.75);
     this.dpr = dpr;
     this.W = w; this.H = h;
     this.canvas.width = Math.round(w * dpr); this.canvas.height = Math.round(h * dpr);
@@ -532,8 +576,11 @@ export class Field extends EventTarget {
   }
 
   // ---------------------------------------------------------------- data
-  async load(url) {
-    const data = await (await fetch(url)).json();
+  async load(url, pending) {                                 // pending: the fetch of url, already under way
+    const data = await (await (pending || fetch(url))).json();
+    // what follows is done in pieces, each a task of its own, so that the page can answer between them: in one piece,
+    // on a phone, it held the page up for the best part of half a second
+    await pause();
     const { munis, points, quant } = data;
     const n = points.length / 2;
     const order = new Uint32Array(n);
@@ -552,6 +599,7 @@ export class Field extends EventTarget {
         lon[o] = a * quant; lat[o] = b * quant; mu[o] = m;
       }
     }
+    await pause();
     this.lat = lat; this.lon = lon; this.muniOf = mu;
     this.order = order; this.firstK = firstK;
     // the towns' names arrive a prefecture at a time, when the map needs them
@@ -561,7 +609,7 @@ export class Field extends EventTarget {
     this.geo = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) { const w = geoToWorld(lat[i], lon[i]); this.geo[2 * i] = w[0]; this.geo[2 * i + 1] = w[1]; }
     this.count = n;
-    this.drawCount = n;
+    this.drawCount = this.soft ? Math.min(n, SOFT_POINTS) : n;   // the shuffle makes the first of them an even sample
     this.munis = munis.map((m, i) => ({ i, code: m[0], pref: m[1], name: m[2], romaji: m[3], prefRomaji: m[4], lat: m[5], lon: m[6], count: m[7], parent: m[8], type: m[9] }));
     this.byCode = new Map(this.munis.map((m) => [m.code, m]));
     this.children = new Map();
@@ -569,8 +617,10 @@ export class Field extends EventTarget {
       if (!this.children.has(m.parent)) this.children.set(m.parent, []);
       this.children.get(m.parent).push(m.i);
     }
+    await pause();
     this.word = new Float32Array(n * 2);
     this.buildGrid();
+    await pause();
     // each town's height in the footer's skyline: how crowded its place is (the towns in its grid cell and the cells
     // round it), so cities rise as wholes and the countryside stays low
     const cnt = (cx, cy) => this.grid.get(cx * 100003 + cy)?.length || 0, hOf = new Map();
@@ -593,6 +643,7 @@ export class Field extends EventTarget {
 
   upload() {
     const gl = this.gl;
+    this.dirty = true;
     gl.bindVertexArray(this.vao);
     const g = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, g); gl.bufferData(gl.ARRAY_BUFFER, this.geo, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -654,7 +705,7 @@ export class Field extends EventTarget {
 
   // window: a DOM element whose visible part frames the map; fit: half-extents of the content in world units
   setScene(scene) {
-    this.scene = scene;
+    this.scene = scene; this.sceneId++;
     if (scene.form !== undefined) this.setForm(scene.form);
     this.gainTgt = scene.gain ?? 1;
   }
@@ -780,7 +831,7 @@ export class Field extends EventTarget {
   // where light i lies on the map, and where it is drawn right now: breathing, and lifted by the pointer's lens
   restScreen(i) { return this.toScreen(this.geo[2 * i], this.geo[2 * i + 1], 0); }
   litScreen(i) {
-    const mo = this.motion, m = this.mouse, t = this.time * mo;
+    const mo = this.motion, m = this.mouse, t = this.clock * mo;
     const gx = this.geo[2 * i], gy = this.geo[2 * i + 1];
     let z = (Math.sin(gx * 1.7 + t * 0.6 + rnd01(i * 3) * 6.28) + Math.sin(gy * 1.3 - t * 0.5 + rnd01(i * 3 + 2) * 6.28)) * 0.035;
     const dx = gx - m.wx + 1e-5, dy = gy - m.wy + 1e-5, n = Math.hypot(dx, dy);
@@ -929,8 +980,12 @@ export class Field extends EventTarget {
   frame(dt, now) {
     const gl = this.gl;
     this.time += dt;
+    const force = this.dirty || this.hiDirty;
+    this.dirty = false;
+    // what fades, fades at once where the map is still
+    const fd = this.soft ? 10 : dt;
     // adaptive detail: draw fewer points if frames are slow
-    if (this.ready) {
+    if (this.ready && !this.soft) {
       this.frameTimes.push(dt);
       if (this.frameTimes.length > 90) {
         // judged on the median frame, so a stall (a script loading, a page layout) does not thin the map
@@ -965,14 +1020,14 @@ export class Field extends EventTarget {
     c.tx = damp(c.tx, t.tx, k, dt); c.ty = damp(c.ty, t.ty, k, dt);
     c.pitch = damp(c.pitch, t.pitch, k, dt); c.yaw = dampAngle(c.yaw, t.yaw, k * 0.8, dt);
     c.offX = damp(c.offX, t.offX, k * 1.4, dt); c.offY = damp(c.offY, t.offY, k * 1.4, dt);
-    this.gain = damp(this.gain, this.gainTgt, 3, dt);
-    this.intro = this.ready ? damp(this.intro, 1, 1.6, dt) : 0;
-    this.hiOn = damp(this.hiOn, this.hiOnTgt, 4, dt);
+    this.gain = damp(this.gain, this.gainTgt, 3, fd);
+    this.intro = this.ready ? damp(this.intro, 1, 1.6, fd) : 0;
+    this.hiOn = damp(this.hiOn, this.hiOnTgt, 4, fd);
     this.alarm = Math.max(0, this.alarm - dt * 1.3);
     if (this.hiDirty) {
       let moving = false;
       for (let i = 0; i < this.hiCur.length; i++) {
-        const v = damp(this.hiCur[i], this.hiTgt[i], 5, dt);
+        const v = damp(this.hiCur[i], this.hiTgt[i], 5, fd);
         if (Math.abs(v - this.hiTgt[i]) > 0.003) { moving = true; this.hiCur[i] = v; } else this.hiCur[i] = this.hiTgt[i];
         this.hiBytes[i] = Math.round(Math.min(1, this.hiCur[i]) * 255);
       }
@@ -997,7 +1052,7 @@ export class Field extends EventTarget {
     // each quiet part of the page has its own life: a scan over the hero's map, towns lighting up behind the
     // features, rain on the evidence's sea, spores lifting off the map behind the paper
     const want = this.scene?.amb, kinds = ["scan", "pings", "rain", "spores"];
-    for (let k = 0; k < 4; k++) this.amb[k] = damp(this.amb[k], want === kinds[k] ? 1 : 0, 1.6, dt);
+    for (let k = 0; k < 4; k++) this.amb[k] = damp(this.amb[k], want === kinds[k] ? 1 : 0, 1.6, fd);
     if (this.ready && this.motion && f.prog >= (want === "rain" ? 0.5 : 1) && this.time > this.dropAt &&
         ((want === "pings" && f.to === FORM.MAP) || (want === "rain" && f.to === FORM.SEA))) {
       if (want === "pings") {
@@ -1016,12 +1071,12 @@ export class Field extends EventTarget {
     }
     this.drops = this.drops.filter((d) => this.time - d.t0 < d.life).slice(-12);
     this.noise = Math.max(0, this.noise - dt / (this.noiseDur || 2.2));
-    this.selStr = damp(this.selStr, this.sel >= 0 ? 1 : 0, 9, dt);
+    this.selStr = damp(this.selStr, this.sel >= 0 ? 1 : 0, 9, fd);
     if (this.sel >= 0) this.selShown = this.sel;
     if (this.touchFx && this.time - this.touchFx.t0 > 2.4) this.touchFx = null;
     // the pointer leaves a wake of light where it passes over the map
     const mm = this.mouse;
-    if (mm.on && mm.ez > 0.3 && this.ready) {
+    if (mm.on && mm.ez > 0.3 && this.ready && this.motion) {
       const lt = this.trail[this.trail.length - 1];
       if (!lt || Math.hypot(mm.wx - lt.x, mm.wy - lt.y) > Math.sqrt(LENS_R2) * this.lensScale * 0.35) this.trail.push({ x: mm.wx, y: mm.wy, t0: this.time });
     }
@@ -1030,13 +1085,30 @@ export class Field extends EventTarget {
     this.trail.forEach((q, k) => this.trailBuf.set([q.x, q.y, this.time - q.t0, 1], k * 4));
     // the municipality the pointer is over comes up slowly and lets go slowly; the result's parts likewise
     const hv = this.hov;
-    hv.as = damp(hv.as, hv.a >= 0 ? 1 : 0, 3.2, dt); hv.bs = damp(hv.bs, 0, 2.2, dt);
-    for (let k = 0; k < 3; k++) this.emph[k] = damp(this.emph[k], this.emphTgt[k], this.emphTgt[k] > this.emph[k] ? 3.4 : 2.2, dt);
+    hv.as = damp(hv.as, hv.a >= 0 ? 1 : 0, 3.2, fd); hv.bs = damp(hv.bs, 0, 2.2, fd);
+    for (let k = 0; k < 3; k++) this.emph[k] = damp(this.emph[k], this.emphTgt[k], this.emphTgt[k] > this.emph[k] ? 3.4 : 2.2, fd);
     this.dropBuf.fill(0);
     this.drops.forEach((d, k) => this.dropBuf.set([d.x, d.y, this.time - d.t0, d.w || 1], k * 4));
     // the borders come in once the lights have settled on the map, and go before they leave it
     const bordersWanted = this.ready && this.scene?.borders && f.to === FORM.MAP && f.prog >= 1;
-    this.bordersOn = damp(this.bordersOn, bordersWanted ? 1 - this.noise : 0, bordersWanted ? 1.8 : 4, dt);
+    this.bordersOn = damp(this.bordersOn, bordersWanted ? 1 - this.noise : 0, bordersWanted ? 1.8 : 4, fd);
+    for (const L of this.borders.values()) L.vis = damp(L.vis, 1, 2.2, fd);   // each layer fades in as it arrives
+    // closer in, the lens shrinks with the view: it lifts the lights as far on screen as it does over all of Japan
+    this.lensScale = this.fullDist ? Math.min(1, Math.max(0.02, this.cam.dist / this.fullDist)) : 1;
+
+    // where the map is still, a frame that would show what the last one showed is not drawn
+    // (and changes that come close together, as the map and its borders arriving, are drawn as one)
+    if (this.soft) {
+      const key = this.frameKey(f, c, m), last = this.lastKey;
+      const changed = force || !last || this.drops.length || this.touchFx || key.some((v, i) => Math.abs(v - last[i]) >= 2e-4);
+      if (!changed || now - this.drawnAt < SOFT_GAP) {
+        if (changed && force) this.dirty = true;               // still to be drawn
+        if (this.onFrame) this.onFrame(dt, now);
+        return;
+      }
+      this.lastKey = key; this.drawnAt = now;
+      if (!this.warmed) { this.warmed = true; setTimeout(() => this.warm(), 0); }   // once this frame is on the screen
+    }
 
     const P = this.ready ? this.ensurePost() : null;
     gl.bindFramebuffer(gl.FRAMEBUFFER, P ? P.scene.f : null);
@@ -1049,7 +1121,7 @@ export class Field extends EventTarget {
       const u = this.u;
       gl.uniformMatrix4fv(u.uPV, false, this.PV);
       gl.uniform2f(u.uOff, c.offX, c.offY);
-      gl.uniform1f(u.uTime, this.time);
+      gl.uniform1f(u.uTime, this.clock);
       gl.uniform1f(u.uMotion, this.motion);
       gl.uniform1f(u.uProg, f.prog);
       gl.uniform1f(u.uStagger, f.stagger);
@@ -1065,8 +1137,7 @@ export class Field extends EventTarget {
       const ez = (m.ez || 0) * (this.motion ? 1 : 0);
       gl.uniform3f(u.uMouse, m.wx, m.wy, ez);
       gl.uniform3f(u.uCursor, (m.sx / this.W) * 2 - 1, 1 - (m.sy / this.H) * 2, this.W / this.H);
-      // closer in, the lens shrinks with the view: it lifts the lights as far on screen as it does over all of Japan
-      const ls = this.lensScale = this.fullDist ? Math.min(1, Math.max(0.02, this.cam.dist / this.fullDist)) : 1;
+      const ls = this.lensScale;
       gl.uniform3f(u.uLens, LENS_R2 * ls * ls, LENS_LIFT * ls, LENS_PUSH * ls);
       const fg = this.scene?.fog || [0.85, 1.7];                // each scene says how deep its haze lies
       gl.uniform2f(u.uFog, this.cam.dist * fg[0], this.cam.dist * fg[1]);
@@ -1081,7 +1152,7 @@ export class Field extends EventTarget {
       gl.uniform4f(u.uTouch, tf ? tf.x : 0, tf ? tf.y : 0, tf ? ta * tf.speed : 0, tf ? Math.max(0, 1 - ta / 2.4) : 0);
       const fp = this.focus;
       gl.uniform4f(u.uFocus, fp ? fp[0] : 0, fp ? fp[1] : 0, this.lensScale, fp ? 1 : 0);
-      gl.uniform1f(u.uPulse, fp ? ((this.time - this.focusT) % 4.2) : 0);
+      gl.uniform1f(u.uPulse, fp && !this.soft ? ((this.time - this.focusT) % 4.2) : 4.2);   // 4.2: the wave has gone
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.hiTex); gl.uniform1i(u.uHi, 0);
       gl.bindVertexArray(this.vao);
       gl.drawArrays(gl.POINTS, 0, this.drawCount);
@@ -1091,6 +1162,74 @@ export class Field extends EventTarget {
     }
     if (this.onFrame) this.onFrame(dt, now);
   }
+
+  // A software renderer builds its code for a way of drawing the first time it draws that way, and the page would wait
+  // some hundred milliseconds for that as the map's first frame is shown. Drawn once off the screen while the page is
+  // still coming in, each way of drawing is built by the time the map is. The code is built for everything about the
+  // drawing but the numbers, so the scrap is drawn as the canvas is: the lights and the borders laid out as upload()
+  // and uploadBorder() lay them out, added up as they are, into four bytes a pixel with the fourth left alone (the
+  // canvas has no alpha, which the browser keeps so).
+  warm() {
+    const gl = this.gl;
+    if (this.lost) return;
+    const made = [];
+    try {
+      const rb = gl.createRenderbuffer(), fb = gl.createFramebuffer();
+      made.push(() => gl.deleteRenderbuffer(rb), () => gl.deleteFramebuffer(fb));
+      gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, 4, 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb);
+      gl.viewport(0, 0, 4, 4);
+      gl.colorMask(true, true, true, false);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.hiTex);
+      const buf = (data) => { const b = gl.createBuffer(); made.push(() => gl.deleteBuffer(b)); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); };
+      const vao = gl.createVertexArray();
+      made.push(() => gl.deleteVertexArray(vao));
+      gl.bindVertexArray(vao);
+      [2, 1, 2].forEach((n, i) => { buf(new Float32Array(n)); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 0, 0); });
+      gl.useProgram(this.prog); gl.uniform1i(this.u.uHi, 0);
+      gl.drawArrays(gl.POINTS, 0, 1);
+      if (this.lineProg) {
+        const lv = gl.createVertexArray();
+        made.push(() => gl.deleteVertexArray(lv));
+        gl.bindVertexArray(lv);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.cornerBuf);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(0, 0);
+        buf(new Float32Array(6));
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 24, 0); gl.vertexAttribDivisor(1, 1);
+        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 24, 16); gl.vertexAttribDivisor(2, 1);
+        gl.useProgram(this.lineProg); gl.uniform1i(this.lu.uHi, 0);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
+      }
+    } catch { /* only a head start */ }
+    gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.colorMask(true, true, true, true);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    for (const f of made) f();
+    // a fence has the renderer take the work up now, on its own threads, while the page goes on (a flush alone can
+    // leave it waiting for the next frame shown, which is the wait this is here to spare)
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    setTimeout(() => gl.deleteSync(sync), 2000);
+  }
+
+  // everything a frame shows, as numbers (the pointer only where it moves the lights)
+  frameKey(f, c, m) {
+    const hv = this.hov, fg = this.scene?.fog || [0.85, 1.7], fp = this.focus;
+    let vis = 0;
+    for (const L of this.borders.values()) vis += L.vis;
+    const key = [this.ready ? 1 : 0, this.canvas.width, this.canvas.height, this.drawCount, this.sceneId, c.tx, c.ty, c.dist, c.pitch, c.yaw,
+      c.offX, c.offY, f.prog, f.from, f.to, this.gain, this.hiOn, this.alarm, this.intro, this.noise, this.bordersOn, this.borders.size, vis,
+      this.bloom ?? 0.6, ...this.amb, this.selShown, this.selStr, hv.a, hv.as, hv.b, hv.bs, ...this.emph, fp ? fp[0] : 0, fp ? fp[1] : 0,
+      this.lensScale, fg[0], fg[1], this.scene?.streets ?? 1];
+    if (this.motion) key.push(m.wx, m.wy, m.ez, m.sx, m.sy, this.trail.length);
+    return key;
+  }
+  // the time the map's slow life runs on: it stands still where the map is still
+  get clock() { return this.soft ? 0 : this.time; }
 
   // The prefectures' borders over all of Japan; the municipalities' as the view closes in (over all of Japan only the
   // outlines of the place found and of the one under the pointer); every layer fades in as it arrives.
@@ -1114,7 +1253,6 @@ export class Field extends EventTarget {
     const fade = this.bordersOn * this.gain * this.intro;
     for (const L of this.borders.values()) {
       if (!L.vao) this.uploadBorder(L);
-      L.vis = damp(L.vis, 1, 2.2, dt);
       const pref = L.key === "pref";
       gl.uniform1f(u.uAlpha, pref ? (narrowView ? 0.26 : 0.32) * (1.0 - 0.2 * muniBase) : 0.1 * muniBase);
       gl.uniform3f(u.uTint, ...(pref ? [0.5, 1.0, 0.84] : [0.26, 0.92, 0.68]));

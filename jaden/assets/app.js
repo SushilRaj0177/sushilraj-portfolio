@@ -1,6 +1,6 @@
 // sushilraj.dev/jaden — the page around the engine.
 import { STRINGS, format } from "./i18n.js?v=c25";
-import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c26";
+import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c28";
 import { Engine } from "./engine.js?v=c7";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -16,6 +16,8 @@ const store = {
 
 // ------------------------------------------------------------------------------------------------ language
 let lang = (() => {
+  const pre = document.documentElement.dataset.lang;          // index.html worked it out before the page was drawn
+  if (pre === "ja" || pre === "en") return pre;
   const q = new URLSearchParams(location.search).get("lang");
   if (q === "ja" || q === "en") return q;
   const saved = store.get("jaden.lang");
@@ -32,20 +34,26 @@ const num = (n) => Number(n).toLocaleString("en-US");
 
 function applyLang() {
   document.documentElement.lang = lang;
+  window.jadenFonts?.(lang);                                  // the Japanese headings' face, when it is wanted
   document.title = t("meta.title");
-  for (const el of $$("[data-i18n]")) el.textContent = t(el.dataset.i18n);
+  // only what differs is written: a page already in its language is not laid out again for nothing
+  for (const el of $$("[data-i18n]")) { const v = t(el.dataset.i18n); if (el.textContent !== v) el.textContent = v; }
   refreshDock();
-  for (const el of $$("[data-i18n-html]")) el.innerHTML = t(el.dataset.i18nHtml);
+  for (const el of $$("[data-i18n-html]")) {
+    if (el.id === "hero-title" && el.dataset.split === lang) continue;   // in this language already, in its words
+    const v = t(el.dataset.i18nHtml);
+    if (el.innerHTML !== v) el.innerHTML = v;
+  }
   for (const el of $$("[data-i18n-attr]")) {
     for (const pair of el.dataset.i18nAttr.split(";")) {
-      const [attr, key] = pair.split(":");
-      el.setAttribute(attr, t(key));
+      const [attr, key] = pair.split(":"), v = t(key);
+      if (el.getAttribute(attr) !== v) el.setAttribute(attr, v);
     }
   }
   $("#langBtn").setAttribute("lang", lang === "ja" ? "en" : "ja");
   $("#keyHover").textContent = t(touch ? "key.hover.touch" : "key.hover");
   setKeyCollapsed(keyCollapsed);
-  splitWords($("#hero-title"));
+  if ($("#hero-title").dataset.split !== lang) splitWords($("#hero-title"));
   const fm = $("#featMore");
   if (fm) fm.textContent = ["f4.t", "f5.t", "f7.t", "f8.t", "f9.t", "f10.t", "f11.t", "f14.t"].map((k) => t(k)).join(" · ");
   for (const em of $$("#hero-title em")) em.dataset.dust = em.textContent;   // its dust is drawn from a copy of the word
@@ -66,6 +74,7 @@ function applyLang() {
 // Japanese is split into phrases, not words: kana endings and punctuation stay with the word before them, so a line
 // never breaks inside 分からない or before a 、
 const GLUE = /^[\u3040-\u309F\u3000-\u303F\u30FC\uFF01-\uFF0F\uFF1A-\uFF20]/;
+const JA_CHARS = /[\u3040-\u30FF\u3400-\u9FFF\uFF00-\uFFEF]/;
 const phrases = (segs) => segs.reduce((out, x) => { if (out.length && GLUE.test(x)) out[out.length - 1] += x; else out.push(x); return out; }, []);
 function splitWords(el) {
   let i = 0;
@@ -89,6 +98,7 @@ function splitWords(el) {
     }
   };
   walk(el);
+  el.dataset.split = lang; el.classList.add("split");      // it is hidden until now (style.css), so it comes in whole
   // a phrase that runs on past an emphasised word (分からない|とき、) is kept with it on one line
   if (lang === "ja") for (const w of [...el.querySelectorAll(".w")]) {
     const prev = w.previousSibling;
@@ -111,6 +121,8 @@ let field = null;
 try { field = new Field(canvas, { reducedMotion: reduced }); }
 catch { document.documentElement.classList.add("no-webgl"); drawStatic(canvas, "data/field.json").catch(() => {}); }
 
+// the scenes' slow turning: still where the map is (field.js: a software renderer)
+const sceneNow = () => (field?.soft ? 0 : performance.now());
 const yawFor = (aspect) => (aspect > 1.15 ? 0.5 : aspect < 0.8 ? -0.38 : 0.12);
 // The footer on a phone: the skyline seen close, the camera travelling slowly along Japan, Kyushu to Hokkaido and back,
 // always looking in from the Pacific side.
@@ -125,7 +137,7 @@ function spineAt(d) {
   return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
 }
 function skyPan() {
-  const L = spineLen[spineLen.length - 1], u = 0.5 - 0.5 * Math.cos((performance.now() / 110000) * 2 * Math.PI);
+  const L = spineLen[spineLen.length - 1], u = 0.5 - 0.5 * Math.cos((sceneNow() / 110000) * 2 * Math.PI);
   const d = 2 + u * (L - 4), p = spineAt(d), a = spineAt(d - 1.2), b = spineAt(d + 1.2);
   const fx = -(b[1] - a[1]), fy = b[0] - a[0];                // across the spine, looking inland
   return { cx: p[0], cy: p[1], yaw: Math.atan2(-fx, fy) };
@@ -142,8 +154,8 @@ const band = () => (narrow() ? picWin : null);
 const tickerEl = $("#ticker");
 const tickerInset = () => (narrow() && tickerEl ? tickerEl.offsetHeight + 28 : 0);
 const SCENES = {
-  hero: { form: FORM.MAP, window: $(".hero-window"), pitch: 0.6, yaw: (a) => yawFor(a) + 0.05 * Math.sin(performance.now() / 11000), fit: () => heroState?.fit || "japan", gain: 1, inset: () => keyInset() + tickerInset(), borders: true },
-  console: { form: FORM.MAP, window: $(".map-window"), pitch: 0.5, yaw: () => 0.06 * Math.sin(performance.now() / 9000), fit: () => consoleState?.fit || "japan", gain: 1, minDist: 0.9, inset: () => keyInset(), borders: true },
+  hero: { form: FORM.MAP, window: $(".hero-window"), pitch: 0.6, yaw: (a) => yawFor(a) + 0.05 * Math.sin(sceneNow() / 11000), fit: () => heroState?.fit || "japan", gain: 1, inset: () => keyInset() + tickerInset(), borders: true },
+  console: { form: FORM.MAP, window: $(".map-window"), pitch: 0.5, yaw: () => 0.06 * Math.sin(sceneNow() / 9000), fit: () => consoleState?.fit || "japan", gain: 1, minDist: 0.9, inset: () => keyInset(), borders: true },
   // How it works: a river of dust carrying real messy addresses, cleaned as they cross
   // (on a phone the river is seen from further off, so it runs right across its band as a river and not as a slab of dust)
   stream: { form: FORM.STREAM, get window() { return band(); }, pitch: 0.32, yaw: 0, get dist() { return narrow() ? 64 : 30; }, fit: { cx: 0, cy: 0 }, get gain() { return narrow() ? 1.5 : 1.45; } },
@@ -159,7 +171,7 @@ const SCENES = {
   feat: {
     form: FORM.MAP, get window() { return band(); }, fit: () => featState?.fit || "japan", gain: 0.85, margin: 1.02, minDist: 0.9, borders: true,
     get pitch() { return featState?.fit ? 0.62 : 0.92; },
-    yaw: () => (featState?.fit ? 0.2 : 0.35 + performance.now() * 0.000035),
+    yaw: () => (featState?.fit ? 0.2 : 0.35 + sceneNow() * 0.000035),
     get amb() { return featState ? featState.amb : "pings"; },
   },
   // the footer: Japan standing up, every town as tall as its neighbourhood is crowded, its cities named
@@ -174,8 +186,8 @@ const SCENES = {
   },
   // the code and the paper: Japan turning slowly behind them, low, so long paragraphs read over it (on a phone the words
   // fill the width, so lower still)
-  use: { form: FORM.MAP, get window() { return band(); }, pitch: 0.75, yaw: () => performance.now() * 0.00004, fit: "japan", get gain() { return narrow() ? 0.8 : 0.6; }, margin: 1.06 },
-  paper: { form: FORM.MAP, get window() { return band(); }, pitch: 0.6, yaw: () => 0.35 + performance.now() * 0.00002, fit: "japan", get gain() { return narrow() ? 0.75 : 0.5; }, margin: 1.1, get drop() { return narrow() ? 0 : 0.34; }, amb: "spores" },   // Japan low, under the paper
+  use: { form: FORM.MAP, get window() { return band(); }, pitch: 0.75, yaw: () => sceneNow() * 0.00004, fit: "japan", get gain() { return narrow() ? 0.8 : 0.6; }, margin: 1.06 },
+  paper: { form: FORM.MAP, get window() { return band(); }, pitch: 0.6, yaw: () => 0.35 + sceneNow() * 0.00002, fit: "japan", get gain() { return narrow() ? 0.75 : 0.5; }, margin: 1.1, get drop() { return narrow() ? 0 : 0.34; }, amb: "spores" },   // Japan low, under the paper
 };
 const mapScene = () => sceneName === "hero" || sceneName === "console";
 const currentState = () => (sceneName === "hero" ? heroState : sceneName === "console" ? consoleState : sceneName === "feat" ? featState : null);
@@ -368,6 +380,7 @@ async function showTick(id, instant = false) {
   }
   const amb = d.status === "AMBIGUOUS";
   const out = amb ? t("tick.ambiguous", { n: d.candidates.length }) : d.canonical;
+  $("#tickOut").lang = amb ? lang : "ja";                      // an address is Japanese; the word for "can't tell" is the page's
   await scramble($("#tickIn"), d.input, instant ? 0 : 380, alive);
   if (!alive()) return;
   statusPill($("#tickStatus"), d.status);
@@ -543,6 +556,7 @@ function selectTool(tool, focus = false) {
     b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
   }
   for (const f of $$(".tool")) f.hidden = f.dataset.tool !== tool;
+  $("#toolPanel")?.setAttribute("aria-labelledby", `tab-${tool}`);   // one panel, named by the tab that is chosen
   if (focus) form(tool).querySelector("input, textarea")?.focus();
   // on a phone the row scrolls: the chosen tool comes to its middle, so the ones either side show
   const row = $("#toolTabs"), b = $(`#tab-${tool}`);
@@ -623,6 +637,9 @@ async function runTool(tool, params, exKey, live = false, user = false) {
     else renderWait();
     if (user) revealResult();
   }
+  // an example the page shows by itself, before anyone has asked for the engine, stands as it was worked out: asking
+  // here would start the engine's 14 MB with the page, ahead of the map (it is shown live once the engine is in)
+  if (pre && !user && !live && engine.state === "idle") return;
   try {
     const out = await engine.call(TOOLS[tool].path, params);
     if (seq !== runSeq) return;
@@ -664,7 +681,7 @@ function head(pillCls, pillText, extra, opts) {
 function jsonBlock(data) {
   const s = esc(JSON.stringify(data, null, 2))
     .replace(/(&quot;[^&]*?&quot;)(\s*:)/g, '<span class="j-k">$1</span>$2')
-    .replace(/:\s(&quot;.*?&quot;)/g, ': <span class="j-s">$1</span>')
+    .replace(/:\s(&quot;.*?&quot;)/g, (m, v) => `: <span class="j-s"${JA_CHARS.test(v) ? ' lang="ja"' : ""}>${v}</span>`)
     .replace(/:\s(-?\d+(?:\.\d+)?)/g, ': <span class="j-n">$1</span>')
     .replace(/:\s(true|false|null)/g, ': <span class="j-b">$1</span>');
   return `<details class="json"><summary>${esc(t("r.json"))}</summary><pre>${s}</pre></details>`;
@@ -1232,6 +1249,8 @@ function updateKey() {
   keyEl.style.transform = `translate3d(${x.toFixed(0)}px, ${y.toFixed(0)}px, 0)`;
 }
 
+// a task for a moment when the page is idle, or after timeout ms at most
+const whenIdle = (f, timeout) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout }) : setTimeout(f, Math.min(timeout, 200)));
 // a small map of all Japan, with the part the big map is showing outlined
 const loc = { canvas: $("#locator"), img: null, at: 0 };
 const LOC_BOX = { x0: (122.9 - 137.2) * Math.cos(36.6 * Math.PI / 180), x1: (146.2 - 137.2) * Math.cos(36.6 * Math.PI / 180), y0: 24.0 - 36.6, y1: 45.7 - 36.6 };
@@ -1254,7 +1273,9 @@ function buildLocator() {
 }
 const locPx = (x, y) => [loc.ox + (x - LOC_BOX.x0) * loc.s, loc.oy + (LOC_BOX.y1 - y) * loc.s];
 function drawLocator(now) {
-  if (!loc.img || !keyEl.classList.contains("on") || narrow() || now - loc.at < 120) return;
+  if (!keyEl.classList.contains("on") || narrow() || now - loc.at < 120) return;
+  // drawn the first time it is wanted, when the page has a moment (on a phone, where it is not shown, never)
+  if (!loc.img) { if (!loc.asked && field?.ready) { loc.asked = true; whenIdle(buildLocator, 1500); } return; }
   loc.at = now;
   const g = loc.canvas.getContext("2d"), dpr = loc.dpr;
   g.clearRect(0, 0, loc.canvas.width, loc.canvas.height);
@@ -1579,9 +1600,10 @@ function countUp(el) {
 // Each scene behind the words shows something real. The river carries real messy addresses, cleaned as they cross;
 // the city places addresses the way Kyoto writes them, by street and direction; the skyline names its cities.
 const sceneRoot = $("#sceneLabels");
-function tagSet(cls) {
+function tagSet(cls, lng) {
   const box = document.createElement("div");
   box.className = `tags ${cls}`;
+  if (lng) box.lang = lng;
   sceneRoot?.appendChild(box);
   const els = [];
   return {
@@ -1594,7 +1616,7 @@ const settled = (form) => field?.ready && field.form.to === form && field.form.p
 
 // The river: real addresses from JADEN's examples ride the middle of the stream, as typed, and come out clean.
 const WAVE_EX = ["fullwidth", "kana", "kanji", "typofix", "merged", "fuchu", "sapporo", "kyoto"];
-const waveTags = tagSet("wave");
+const waveTags = tagSet("wave", "ja");                       // addresses as written, all Japanese
 const riders = [0, 1, 2].map((k) => ({ s0: k / 3, ex: k, prev: 1, clean: false, seq: 0 }));
 // the words of How it works on screen, which a rider on a phone must not cross
 let howEls = null;
@@ -1605,11 +1627,11 @@ function howWords() {
 }
 function updateWave() {
   if (sceneName !== "stream" || !settled(FORM.STREAM) || !examples.items["normalize:fullwidth"]) return waveTags.hide();
-  const t = field.time * field.motion, W = innerWidth, H = innerHeight, phone = narrow();
+  const t = field.clock * field.motion, W = innerWidth, H = innerHeight, phone = narrow();
   riders.forEach((R, k) => {
     const el = waveTags.get(k);
     if (phone && k > 0) return el.classList.remove("on");
-    const s = (R.s0 + field.time * 0.028) % 1;
+    const s = (R.s0 + field.clock * 0.028) % 1;
     if (s < R.prev) { R.ex = (R.ex + 3) % WAVE_EX.length; R.clean = false; R.seq++; el.textContent = ""; }
     R.prev = s;
     const d = ex(`normalize:${WAVE_EX[R.ex]}`)?.data;
@@ -1670,7 +1692,7 @@ function clearOfWords(el, words) {
 }
 function updateCity() {
   if (sceneName !== "sea" || !settled(FORM.SEA)) { cityTags.hide(); streetTags.hide(); return; }
-  const t = field.time * field.motion;
+  const t = field.clock * field.motion;
   if (narrow()) { cityTags.hide(); streetTags.hide(); return; }
   const words = evWords();
   const el = cityTags.get(0);
@@ -1710,7 +1732,7 @@ function skyData() {
 function updateSky() {
   const cities = sceneName === "fabric" && settled(FORM.FABRIC) ? skyData() : null;
   if (!cities) return skyTags.hide();
-  const t = field.time * field.motion, stage = $(".fabric-stage").getBoundingClientRect(), cap = narrow() ? 3 : 7, placed = [];
+  const t = field.clock * field.motion, stage = $(".fabric-stage").getBoundingClientRect(), cap = narrow() ? 3 : 7, placed = [];
   cities.forEach((C, k) => {
     const el = skyTags.get(k);
     if (!el.innerHTML || el.dataset.lang !== lang) { el.innerHTML = `<span lang="ja">${esc(C.ja)}</span><small>${lang === "en" ? `${esc(C.en)} · ` : ""}${esc(t2("sky.towns", { n: num(C.n) }))}</small>`; el.dataset.lang = lang; el._w = 0; }
@@ -1842,9 +1864,16 @@ for (const s of $$(".how-step")) stepObs.observe(s);
 
 // ------------------------------------------------------------------------------------------------ boot
 async function boot() {
-  // a Japanese visitor reads Japanese from the first moment, not English until the data has come (the title, split
-  // into its words for this, comes in at once too)
-  if (lang !== "en") { applyLang(); requestAnimationFrame(() => $("#hero-title").classList.add("in")); }
+  // the opening comes in at once, in the visitor's language, without waiting for the data: a Japanese visitor reads
+  // Japanese from the first moment. Its title is split into words that come in one by one, a frame after they are
+  // drawn hidden.
+  // the map's points are asked for at once, alongside the page's data
+  const fieldData = field ? fetch("data/field.json") : null;
+  if (lang !== "en") applyLang(); else if ($("#hero-title").dataset.split !== "en") splitWords($("#hero-title"));
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    $("#hero-title").classList.add("in");
+    for (const el of $$(".hero .rv")) el.classList.add("in");
+  }));
   const [m, e] = await Promise.all([
     fetch("data/meta.json").then((r) => r.json()).catch(() => ({})),
     fetch("data/examples.json").then((r) => r.json()).catch(() => ({ items: {} })),
@@ -1854,12 +1883,11 @@ async function boot() {
   $("#heroVersion").textContent = `v${m.jaden_version || "0.3"} · MIT`;
   $("#buildInfo").textContent = `JADEN ${m.jaden_version || ""} · ${m.jaden_commit || ""} · Pyodide ${m.pyodide || ""}`;
   applyLang();
-  requestAnimationFrame(() => $("#hero-title").classList.add("in"));
-  for (const el of $$(".hero .rv")) el.classList.add("in");
   runExample("normalize:shiba");
   // The engine (Python and the registers, some 14 MB) waits for the map to be in: on a phone's connection the two
   // would share the line, and the map, the first thing seen, would come in last. A tool touched starts it at once.
-  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1200));
+  // (an idle moment, or four seconds at most: a busy map may leave the page no idle moment at all)
+  const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 4000 }) : (f) => setTimeout(f, 1200);
   let engineQueued = false;
   const startEngineSoon = (ms) => { if (engineQueued) return; engineQueued = true; setTimeout(() => idle(maybeStartEngine), ms); };
   if (field) {
@@ -1868,7 +1896,6 @@ async function boot() {
     field.addEventListener("ready", () => {
       buildPrefLabels();
       setTimeout(() => field.loadNames("13"), 2500);          // Tokyo's towns are named on most of the examples
-      buildLocator();
       // results shown before the map existed are worked out again now that municipalities can be placed
       if (lastRender?.tool) render(lastRender.tool, lastRender.out, lastRender.opts, true);
       if (tickShown) showTick(tickShown, true);
@@ -1878,10 +1905,20 @@ async function boot() {
     field.setScene(SCENES[sceneName]);
     field.start();
     if (touch && !reduced) phoneField();
-    field.addEventListener("ready", () => startEngineSoon(800), { once: true });
-    setTimeout(() => startEngineSoon(0), 20000);             // a map that is slow to come does not hold it back for ever
-    field.load("data/field.json").catch(() => { document.documentElement.classList.add("no-webgl"); startEngineSoon(0); });
-  } else startEngineSoon(1500);
+    if (!touch) {
+      field.addEventListener("ready", () => startEngineSoon(800), { once: true });
+      setTimeout(() => startEngineSoon(0), 20000);           // a map that is slow to come does not hold it back for ever
+    }
+    field.load("data/field.json", fieldData).catch(() => { document.documentElement.classList.add("no-webgl"); if (!touch) startEngineSoon(0); });
+  } else if (!touch) startEngineSoon(1500);
+  // On a phone or a tablet it waits instead for the visitor to come to the console (or to touch a tool, which starts it
+  // at once): one who reads the page and leaves has not paid for 14 MB.
+  if (touch) {
+    const near = new IntersectionObserver((es) => {
+      if (es.some((x) => x.isIntersecting)) { near.disconnect(); startEngineSoon(0); }
+    }, { rootMargin: "0px 0px -40% 0px" });                  // its top in the upper part of the screen, not peeking in
+    near.observe($("#try"));
+  }
   if (sceneName === "hero") tickerStart();
 }
 boot();
