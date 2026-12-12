@@ -1463,10 +1463,11 @@ html[lang="ja"] .paper .cite-copy { font-family: var(--font-jp); }
     display: flex; flex-direction: column; justify-content: space-between; gap: 44px;
     position: fixed; inset: 0; z-index: 9; overflow-y: auto; overscroll-behavior: contain;
     padding: calc(100px + env(safe-area-inset-top, 0px)) var(--gutter) calc(30px + env(safe-area-inset-bottom, 0px));
-    background: rgba(2, 8, 7, .9); backdrop-filter: blur(26px) saturate(1.2); -webkit-backdrop-filter: blur(26px) saturate(1.2);
+    background: linear-gradient(180deg, rgba(2, 8, 7, .9) 70%, #020807 calc(100% - 44px)); backdrop-filter: blur(26px) saturate(1.2); -webkit-backdrop-filter: blur(26px) saturate(1.2);
     opacity: 0; transition: opacity .45s var(--ease-soft);
   }
   .pmenu.open { opacity: 1; }
+  @media (prefers-reduced-transparency: reduce) { .pmenu { background: #020807; } }
   .pmenu-nav { display: flex; flex-direction: column; }
   .pmenu-nav a {
     display: flex; align-items: baseline; gap: 16px; padding: 7px 0; color: var(--fg); text-decoration: none;

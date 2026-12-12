@@ -646,7 +646,7 @@ async function runTool(tool, params, exKey, live = false, user = false) {
   const pre = exKey ? ex(exKey) : null;
   if (engine.state !== "ready" && !live) {
     if (pre) render(tool, { ok: pre.ok, data: pre.data }, { pre: true });
-    else if (engine.state === "error") { renderEngineError(); return; }
+    else if (engine.state === "error") { renderEngineError(); if (user) revealResult(); return; }
     else renderWait();
     if (user) revealResult();
   }
