@@ -1,5 +1,5 @@
 // sushilraj.dev/jaden — the page around the engine.
-import { STRINGS, format } from "./i18n.js?v=c26";
+import { STRINGS, format } from "./i18n.js?v=c27";
 import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c29";
 import { Engine } from "./engine.js?v=c7";
 
@@ -8,7 +8,12 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const touch = matchMedia("(hover: none)").matches;
-const narrow = () => innerWidth < 721;
+// a phone's width, kept up to date by its resize; read from a variable because on a phone innerWidth makes the
+// browser lay out the page first, and this is asked many times a frame
+let NARROW = innerWidth < 721;
+addEventListener("resize", () => { NARROW = innerWidth < 721; });
+const narrow = () => NARROW;
+const afterPaint = (f) => requestAnimationFrame(() => setTimeout(f, 0));
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
@@ -60,9 +65,9 @@ function applyLang() {
   if (fm) fm.textContent = ["f4.t", "f5.t", "f7.t", "f8.t", "f9.t", "f10.t", "f11.t", "f14.t"].map((k) => t(k)).join(" · ");
   for (const em of $$("#hero-title em")) em.dataset.dust = em.textContent;   // its dust is drawn from a copy of the word
   renderChips();
-  tabEdges();
+  afterPaint(tabEdges);                                        // both measure the page: once it is laid out, not before
   renderStage();
-  stickDeck();
+  afterPaint(stickDeck);
   renderChart();
   updateEngineUI();
   if (lastRender?.waiting) renderWait();
@@ -1854,12 +1859,16 @@ const PORTALS = [
   { el: WIN.stage, clip: WIN.stage, scene: "fabric", section: $("#footer") },
 ].filter((P) => P.el && P.clip);
 let portal = null, clipNow = "";
+// the clip is set on the four layers it clips, not on the page: a value set on the page would have the browser work
+// out the style of every element again, every frame the page scrolls
+const CLIPPED = $$(".maplabels, .callouts, .scenelabels, .hud");
+const setClip = (v) => { for (const el of CLIPPED) v ? el.style.setProperty("--pclip", v) : el.style.removeProperty("--pclip"); };
 function portalClip() {
   if (!portal || !narrow()) return;
   const r = portal.clip.getBoundingClientRect(), W = innerWidth, H = innerHeight, px = (v) => `${Math.max(0, v).toFixed(1)}px`;
   const v = portal.clip === WIN.lens ? `circle(${(r.width / 2).toFixed(1)}px at ${(r.left + r.width / 2).toFixed(1)}px ${(r.top + r.height / 2).toFixed(1)}px)`
     : `inset(${px(r.top)} ${px(W - r.right)} ${px(H - r.bottom)} ${px(r.left)} round ${portal.clip === WIN.card ? 30 : 0}px)`;
-  if (v !== clipNow) { clipNow = v; document.documentElement.style.setProperty("--pclip", v); }
+  if (v !== clipNow) { clipNow = v; setClip(v); }
 }
 function holdField(on) {
   if (!field || !!field.hold === on) return;
@@ -1869,7 +1878,7 @@ function holdField(on) {
 }
 function phonePick() {
   if (!narrow()) {
-    if (portal) { portal = null; clipNow = ""; document.documentElement.style.removeProperty("--pclip"); }
+    if (portal) { portal = null; clipNow = ""; setClip(""); }
     return holdField(false);
   }
   let best = null, bestF = 0, curF = 0;

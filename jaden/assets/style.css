@@ -597,7 +597,7 @@ html[lang="ja"] .big-verdict { font-family: var(--font-jp-display); font-weight:
 .how-step.on { opacity: 1; }
 /* a step not yet reached is quieter but still readable: its faintest words take the next tone up, which dimmed looks
    as they do in view, and its red a paler coral, so they hold 4.5:1 either way */
-@media (min-width: 721px) { .how-step:not(.on) { --fg-3: var(--fg-2); --cinnabar: #ffa597; } }
+@media (min-width: 721px) { .how-step:not(.on) { --fg-3: var(--fg-2); --cinnabar: #ffa597; } .how-step:not(.on) .raw .del { opacity: 1; } }
 .how-step .num { font: 500 12px var(--font-mono); letter-spacing: .16em; color: var(--jade-300); }
 .how-step h3 { margin: 10px 0 0; font: 400 clamp(30px, 3.2vw, 46px)/1.05 var(--font-display); letter-spacing: -.015em; font-variation-settings: "opsz" 144, "SOFT" 100, "WONK" 1; }
 html[lang="ja"] .how-step h3 { font: 700 clamp(24px, 2.6vw, 36px)/1.4 var(--font-jp-display); }
@@ -695,6 +695,7 @@ html[lang="ja"] .feat h3 { font-family: var(--font-jp); font-size: 17px; }
 .code-card { padding: 6px; }
 .code-card .tabs { background: none; }
 .code-card pre { position: relative; margin: 0; padding: 20px 22px; border-radius: 16px; background: rgba(0, 0, 0, .45); font: 13.5px/1.75 var(--font-mono); overflow-x: auto; color: var(--fg-2); min-height: 260px; }
+.code-card pre:focus-visible { border-radius: 16px; }                 /* a keyboard scrolls it; the ring keeps its corners */
 .code-card pre .c { color: var(--fg-3); }
 .code-card pre .s { color: var(--jade-300); }
 .code-card pre .kw { color: #8fd9ff; }
@@ -1148,6 +1149,8 @@ html[lang="ja"] .engine { font-family: var(--font-jp); }
 .part { background: var(--tone); }
 .part.ok { background: rgba(47, 211, 154, .1); }
 .part.inferred { border: 0; background: var(--tone-amber); }
+/* the tiles' small labels: a step lighter than the page's third grey, which reads on the dark but not on a tint */
+.chip small, .part small { color: #7d988d; }
 .cand { box-shadow: none; background: rgba(255, 181, 71, .1); }
 .facts-grid { gap: 16px 24px; margin-top: 22px; background: none; border-radius: 0; overflow: visible; }
 .facts-grid div { padding: 0; background: none; }
@@ -1688,6 +1691,7 @@ html[lang="ja"] .paper .cite-copy { font-family: var(--font-jp); }
   .code-card .tab { height: 36px; padding: 0 14px; border-radius: 999px; background: var(--tone); color: var(--fg-2); font-size: 13.5px; }
   .code-card .tab[aria-selected="true"] { background: var(--fg); color: var(--ink); }
   .code-card pre { min-height: 0; margin-top: 4px; padding: 18px 16px 62px; border-radius: 22px; background: rgba(0, 0, 0, .42); font-size: 12px; line-height: 1.7; }
+  .code-card pre:focus-visible { border-radius: 22px; }
   .code-card .copy { top: auto; right: 18px; bottom: 18px; height: 36px; padding: 0 14px; border-radius: 999px; background: var(--tone-2); color: var(--fg); }
 
   /* ------------------------------------------------ the paper: one bright card, then its figures */

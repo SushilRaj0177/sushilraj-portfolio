@@ -69,11 +69,11 @@
 <link rel="preload" href="assets/fonts/plex-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <!-- the Japanese faces are asked for by the script at the top, as the device and the language need them -->
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;700&amp;family=M+PLUS+1:wght@100..900&amp;display=swap"></noscript>
-<link rel="stylesheet" href="assets/style.css?v=c40">
+<link rel="stylesheet" href="assets/style.css?v=c41">
 <noscript><style>.rv, .words, .words .w { opacity: 1 !important; transform: none !important; filter: none !important; }</style></noscript>
-<link rel="modulepreload" href="assets/app.js?v=c35">
+<link rel="modulepreload" href="assets/app.js?v=c36">
 <link rel="modulepreload" href="assets/field.js?v=c29">
-<link rel="modulepreload" href="assets/i18n.js?v=c26">
+<link rel="modulepreload" href="assets/i18n.js?v=c27">
 <link rel="modulepreload" href="assets/engine.js?v=c7">
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "JADEN",
@@ -143,21 +143,21 @@
 </header>
 <div class="engine-pop" id="enginePop" role="dialog" aria-label="Engine" hidden></div>
 <!-- a phone's menu: the sections, the language and the code, over the page -->
-<div class="pmenu" id="phoneMenu" hidden>
-  <nav class="pmenu-nav" aria-label="Sections">
+<nav class="pmenu" id="phoneMenu" aria-label="Menu" data-i18n-attr="aria-label:menu.label" hidden>
+  <div class="pmenu-nav">
     <a href="#try" style="--i:0"><b>01</b><span data-i18n="nav.try">Try</span></a>
     <a href="#how" style="--i:1"><b>02</b><span data-i18n="nav.how">How it works</span></a>
     <a href="#evidence" style="--i:2"><b>03</b><span data-i18n="nav.evidence">Evidence</span></a>
     <a href="#features" style="--i:3"><b>04</b><span data-i18n="nav.features">Features</span></a>
     <a href="#use" style="--i:4"><b>05</b><span data-i18n="nav.use">Use it</span></a>
     <a href="#paper" style="--i:5"><b>06</b><span data-i18n="nav.paper">Paper</span></a>
-  </nav>
+  </div>
   <div class="pmenu-foot">
     <button class="pm-pill" id="pmLang" type="button" lang="ja" data-i18n="lang.switch">日本語</button>
     <a class="pm-pill" href="https://github.com/SushilRaj0177/JADEN" target="_blank" rel="noopener">GitHub<span aria-hidden="true">↗</span></a>
     <a class="pm-back" href="https://sushilraj.dev/" data-i18n="back">← sushilraj.dev</a>
   </div>
-</div>
+</nav>
 
 <main>
   <!-- ======================================================================== hero -->
@@ -385,12 +385,12 @@
       </div>
       <div class="code-card glass">
         <div class="tabs" role="tablist" aria-label="Examples" id="codeTabs">
-          <button class="tab" type="button" role="tab" aria-selected="true" data-code="py" data-i18n="tab.py">Python</button>
-          <button class="tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-code="cli" data-i18n="tab.cli">Command line</button>
-          <button class="tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-code="api" data-i18n="tab.api">API</button>
-          <button class="tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-code="mcp" data-i18n="tab.mcp">AI assistants</button>
+          <button class="tab" type="button" role="tab" aria-selected="true" id="ctab-py" aria-controls="code-py" data-code="py" data-i18n="tab.py">Python</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" tabindex="-1" id="ctab-cli" aria-controls="code-cli" data-code="cli" data-i18n="tab.cli">Command line</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" tabindex="-1" id="ctab-api" aria-controls="code-api" data-code="api" data-i18n="tab.api">API</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" tabindex="-1" id="ctab-mcp" aria-controls="code-mcp" data-code="mcp" data-i18n="tab.mcp">AI assistants</button>
         </div>
-<pre id="code-py" lang="ja"><span class="kw">import</span> <span class="o">jaden</span>
+<pre id="code-py" role="tabpanel" tabindex="0" aria-labelledby="ctab-py" lang="ja"><span class="kw">import</span> <span class="o">jaden</span>
 
 r = jaden.normalize(<span class="s">"港区芝公園4-2-8"</span>)
 <span class="kw">print</span>(r.canonical)   <span class="c"># 東京都港区芝公園4丁目2番8号</span>
@@ -402,7 +402,7 @@ v = jaden.validate(<span class="s">"錦町1-2"</span>)
 p = jaden.resolve(<span class="s">"錦町1-2"</span>)
 <span class="kw">print</span>(p.answered, p.candidates[0].name)
 <span class="c"># False 東京都立川市  (23%, below the bar: no answer)</span></pre>
-<pre id="code-cli" lang="ja" hidden><span class="c">$</span> <span class="o">jaden normalize</span> <span class="s">"港区芝公園4-2-8"</span>
+<pre id="code-cli" role="tabpanel" tabindex="0" aria-labelledby="ctab-cli" lang="ja" hidden><span class="c">$</span> <span class="o">jaden normalize</span> <span class="s">"港区芝公園4-2-8"</span>
 Prefecture: 東京都
 City:       港区
 Town:       芝公園
@@ -416,7 +416,7 @@ Status:      AMBIGUOUS
 
 <span class="c">$</span> <span class="o">jaden batch</span> addresses.csv -o checked.csv
 <span class="c">$</span> <span class="o">jaden audit</span> facilities.csv --code-column 市区町村コード -o audited.csv</pre>
-<pre id="code-api" lang="ja" hidden><span class="c">$</span> <span class="o">jaden serve</span>
+<pre id="code-api" role="tabpanel" tabindex="0" aria-labelledby="ctab-api" lang="ja" hidden><span class="c">$</span> <span class="o">jaden serve</span>
 JADEN API listening on http://127.0.0.1:8000  (demo page at /, endpoints at /v1)
 
 <span class="c">$</span> <span class="o">curl</span> -G http://127.0.0.1:8000/v1/normalize \
@@ -427,7 +427,7 @@ JADEN API listening on http://127.0.0.1:8000  (demo page at /, endpoints at /v1)
 
 <span class="c"># also /v1/resolve, /v1/compare, /v1/extract, /v1/postal,</span>
 <span class="c"># /v1/suggest, /v1/reverse, /v1/batch and an OpenAPI spec</span></pre>
-<pre id="code-mcp" hidden><span class="c">// in any MCP client's configuration</span>
+<pre id="code-mcp" role="tabpanel" tabindex="0" aria-labelledby="ctab-mcp" hidden><span class="c">// in any MCP client's configuration</span>
 {<span class="s">"mcpServers"</span>: {<span class="s">"jaden"</span>: {
   <span class="s">"command"</span>: <span class="s">"jaden"</span>, <span class="s">"args"</span>: [<span class="s">"mcp"</span>]
 }}}
@@ -518,6 +518,6 @@ compare_addresses   suggest_addresses
   <p class="foot-mark" aria-hidden="true">JADEN</p>
 </footer>
 
-<script type="module" src="assets/app.js?v=c35"></script>
+<script type="module" src="assets/app.js?v=c36"></script>
 </body>
 </html>

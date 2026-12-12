@@ -6,7 +6,7 @@ export const STRINGS = {
     "meta.title": "JADEN — Japanese addresses, verified",
     "skip": "Skip to the demo",
     "nav.try": "Try", "nav.how": "How it works", "nav.evidence": "Evidence", "nav.features": "Features", "nav.use": "Use it", "nav.paper": "Paper",
-    "menu.open": "Menu", "menu.close": "Close the menu",
+    "menu.open": "Menu", "menu.close": "Close the menu", "menu.label": "Menu",
     "lang.switch": "日本語", "lang.label": "Switch to Japanese",
     "back": "← sushilraj.dev",
 
@@ -199,7 +199,7 @@ export const STRINGS = {
     "meta.title": "JADEN — 日本の住所を、確かめる",
     "skip": "デモへ移動",
     "nav.try": "試す", "nav.how": "仕組み", "nav.evidence": "検証", "nav.features": "機能", "nav.use": "使い方", "nav.paper": "論文",
-    "menu.open": "メニュー", "menu.close": "メニューを閉じる",
+    "menu.open": "メニュー", "menu.close": "メニューを閉じる", "menu.label": "メニュー",
     "lang.switch": "English", "lang.label": "英語に切り替える",
     "back": "← sushilraj.dev",
 
