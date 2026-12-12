@@ -1438,6 +1438,19 @@ html[lang="ja"] .paper .cite-copy { font-family: var(--font-jp); }
   }
   .bar.scrolled { background: rgba(9, 20, 17, .76); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 14px 34px -18px rgba(0, 0, 0, .95); }
   html.menu-open .bar { background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  /* Chromium blurs only what lies under an element, and near its edges hardly at all: a capsule 52px tall is all edge, and
+     the page's words read through it. There the glass is a layer 24px wider on every side, cut to the capsule. Safari
+     blurs to the edge and keeps the plain glass. */
+  @supports (app-region: drag) and (not (font: -apple-system-body)) {
+    .bar.scrolled { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+    .bar::before {
+      content: ""; position: absolute; inset: -24px; z-index: -1; pointer-events: none; clip-path: inset(24px round 999px);
+      background: rgba(9, 20, 17, .8); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+      opacity: 0; transition: opacity .6s var(--ease-soft);
+    }
+    .bar.scrolled::before { opacity: 1; }
+    html.menu-open .bar::before { opacity: 0; }
+  }
   .brand { font-size: 14px; letter-spacing: .3em; }
   .back, .nav, .engine, #langBtn, .gh-btn { display: none; }
   .bar-tools { margin-left: auto; gap: 6px; }
@@ -1449,7 +1462,7 @@ html[lang="ja"] .paper .cite-copy { font-family: var(--font-jp); }
   }
   html[lang="ja"] .bar-try { font-family: var(--font-jp); }
   .bar.past .bar-try { opacity: 1; visibility: visible; transform: none; }
-  html.menu-open .bar-try { opacity: 0; visibility: hidden; }
+  html.menu-open .bar .bar-try { opacity: 0; visibility: hidden; }   /* over .bar.past's: the menu has its own Try */
   .menu-btn {
     display: grid; place-content: center; gap: 5px; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%;
     background: var(--tone-2); cursor: pointer; transition: background-color .5s var(--ease-soft);
