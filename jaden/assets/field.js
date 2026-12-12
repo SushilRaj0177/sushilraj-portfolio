@@ -971,7 +971,7 @@ export class Field extends EventTarget {
     let last = performance.now();
     const loop = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      if (!this.lost) this.frame(dt, now);
+      if (!this.lost && !this.hold) this.frame(dt, now);      // held: no window onto the map is in view (a phone)
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -1019,7 +1019,14 @@ export class Field extends EventTarget {
     c.dist = damp(c.dist, liftTo, k * 0.9, dt);
     c.tx = damp(c.tx, t.tx, k, dt); c.ty = damp(c.ty, t.ty, k, dt);
     c.pitch = damp(c.pitch, t.pitch, k, dt); c.yaw = dampAngle(c.yaw, t.yaw, k * 0.8, dt);
-    c.offX = damp(c.offX, t.offX, k * 1.4, dt); c.offY = damp(c.offY, t.offY, k * 1.4, dt);
+    // a scene framed in a window of the page (a phone) is held fast to it, so it scrolls with the page; it glides
+    // there only when it has just come in
+    if (this.scene?.fullWindow && this.offLock === this.sceneId) { c.offX = t.offX; c.offY = t.offY; }
+    else {
+      const ko = this.scene?.fullWindow ? k * 3 : k * 1.4;
+      c.offX = damp(c.offX, t.offX, ko, dt); c.offY = damp(c.offY, t.offY, ko, dt);
+      if (this.scene?.fullWindow && Math.abs(c.offX - t.offX) + Math.abs(c.offY - t.offY) < 0.004) this.offLock = this.sceneId;
+    }
     this.gain = damp(this.gain, this.gainTgt, 3, fd);
     this.intro = this.ready ? damp(this.intro, 1, 1.6, fd) : 0;
     this.hiOn = damp(this.hiOn, this.hiOnTgt, 4, fd);

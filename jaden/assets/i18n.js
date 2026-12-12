@@ -6,6 +6,7 @@ export const STRINGS = {
     "meta.title": "JADEN — Japanese addresses, verified",
     "skip": "Skip to the demo",
     "nav.try": "Try", "nav.how": "How it works", "nav.evidence": "Evidence", "nav.features": "Features", "nav.use": "Use it", "nav.paper": "Paper",
+    "menu.open": "Menu", "menu.close": "Close the menu",
     "lang.switch": "日本語", "lang.label": "Switch to Japanese",
     "back": "← sushilraj.dev",
 
@@ -26,10 +27,7 @@ export const STRINGS = {
     "hero.try": "Try it live", "hero.code": "Source on GitHub",
     "hero.in": "Input", "hero.out": "JADEN",
     "fact.towns": "registered towns", "fact.munis": "municipalities", "fact.postal": "postal records", "fact.sent": "addresses sent to a server",
-    "hero.caption": "Every point of light is one of Japan’s <b>191,100</b> registered towns. Hover to read one.",
-    "hero.caption.touch": "Every point of light is one of Japan’s <b>191,100</b> registered towns. Tap to read one.",
     "hero.scroll": "Scroll",
-    "hero.touch": "Touch the dark · tilt your phone",
 
     "tick.fullwidth": "Full-width digits, a postal mark and a stray dash — cleaned, then verified down to the <b>丁目</b>.",
     "tick.kyoto": "Kyoto’s street directions (<b>寺町通御池上る</b>) parsed; the town decides the ward.",
@@ -104,6 +102,7 @@ export const STRINGS = {
     "how.src.mic": "MIC municipality code · check digit {d} ✓", "how.src.town": "MLIT registered towns ✓", "how.src.chome": "MLIT 丁目 list ✓", "how.src.postal": "Japan Post postal data ✓",
     "how.d.ok": "One place left: answer.", "how.d.amb": "93 places left: say so, list them.", "how.d.bad": "No such place: reject.",
     "how.w.bar": "JADEN answers only above {t}", "ft.more": "Also", "hud.of": "one of {n} towns in {m}", "sky.towns": "{n} towns round it", "sky.cap": "Every registered town in Japan, standing as tall as its neighbourhood is crowded.",
+    "lens.cap": "Kyoto’s grid, where an address is a street, a crossing and a direction.",
 
     "ev.kicker": "03 — Evidence",
     "ev.title": "Tested on millions of real addresses — with the rules <em>written down first.</em>",
@@ -162,7 +161,6 @@ export const STRINGS = {
     "foot.top": "Back to top",
 
     "hud.loading": "town names appear once the engine has loaded", "hud.click": "Click to check this address →", "hud.tap": "Tap again to check this address →",
-    "map.hint": "The map shows where each answer lands.",
     "noscript": "This page needs JavaScript to run JADEN live. Everything else is readable without it.",
     "status.MALFORMED": "Not an address",
     "prec.none": "nothing", "prec.koaza": "字", "prec.building": "building", "prec.floor": "floor",
@@ -201,6 +199,7 @@ export const STRINGS = {
     "meta.title": "JADEN — 日本の住所を、確かめる",
     "skip": "デモへ移動",
     "nav.try": "試す", "nav.how": "仕組み", "nav.evidence": "検証", "nav.features": "機能", "nav.use": "使い方", "nav.paper": "論文",
+    "menu.open": "メニュー", "menu.close": "メニューを閉じる",
     "lang.switch": "English", "lang.label": "英語に切り替える",
     "back": "← sushilraj.dev",
 
@@ -221,10 +220,7 @@ export const STRINGS = {
     "hero.try": "いま試す", "hero.code": "GitHub でソースを見る",
     "hero.in": "入力", "hero.out": "JADEN",
     "fact.towns": "の登録町字", "fact.munis": "の市区町村", "fact.postal": "件の郵便番号データ", "fact.sent": "件：サーバーに送られる住所",
-    "hero.caption": "光の一粒一粒が、日本に登録された <b>191,100</b> の町字です。カーソルを合わせると名前が出ます。",
-    "hero.caption.touch": "光の一粒一粒が、日本に登録された <b>191,100</b> の町字です。タップすると名前が出ます。",
     "hero.scroll": "スクロール",
-    "hero.touch": "暗がりに触れて · 端末を傾けて",
 
     "tick.fullwidth": "全角数字、〒記号、ダッシュの揺れを整え、<b>丁目</b>まで確認。",
     "tick.kyoto": "京都の通り名（<b>寺町通御池上る</b>）を解析し、町名から区を特定。",
@@ -299,6 +295,7 @@ export const STRINGS = {
     "how.src.mic": "総務省 団体コード・検査数字 {d} ✓", "how.src.town": "国土交通省 登録町字 ✓", "how.src.chome": "国土交通省 丁目一覧 ✓", "how.src.postal": "日本郵便 郵便番号データ ✓",
     "how.d.ok": "一か所に絞れた：回答する。", "how.d.amb": "93 か所残った：そう伝え、すべて示す。", "how.d.bad": "該当なし：退ける。",
     "how.w.bar": "{t} 以上でのみ回答", "ft.more": "ほかにも", "hud.of": "{m}の {n} 町字のひとつ", "sky.towns": "周辺 {n} 町字", "sky.cap": "日本のすべての町字を、まわりの町字の多さに応じた高さで立てています。",
+    "lens.cap": "京都の碁盤の目。住所は、通りと交差点と方角で表します。",
 
     "ev.kicker": "03 — 検証",
     "ev.title": "数百万件の実在の住所で検証。<em>ルールは先に公開</em>してから。",
@@ -357,7 +354,6 @@ export const STRINGS = {
     "foot.top": "ページの先頭へ",
 
     "hud.loading": "町字名はエンジンの読み込み後に表示されます", "hud.click": "クリックでこの住所を確認 →", "hud.tap": "もう一度タップでこの住所を確認 →",
-    "map.hint": "答えの場所が地図に表示されます。",
     "noscript": "JADEN をこのページで動かすには JavaScript が必要です。それ以外の内容はそのまま読めます。",
     "status.MALFORMED": "住所ではありません",
     "prec.none": "なし", "prec.koaza": "字", "prec.building": "建物", "prec.floor": "階",

@@ -1,6 +1,6 @@
 // sushilraj.dev/jaden — the page around the engine.
-import { STRINGS, format } from "./i18n.js?v=c25";
-import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c28";
+import { STRINGS, format } from "./i18n.js?v=c26";
+import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c29";
 import { Engine } from "./engine.js?v=c7";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -51,6 +51,8 @@ function applyLang() {
     }
   }
   $("#langBtn").setAttribute("lang", lang === "ja" ? "en" : "ja");
+  $("#pmLang")?.setAttribute("lang", lang === "ja" ? "en" : "ja");
+  $("#menuBtn")?.setAttribute("aria-label", t($("#menuBtn").getAttribute("aria-expanded") === "true" ? "menu.close" : "menu.open"));
   $("#keyHover").textContent = t(touch ? "key.hover.touch" : "key.hover");
   setKeyCollapsed(keyCollapsed);
   if ($("#hero-title").dataset.split !== lang) splitWords($("#hero-title"));
@@ -60,6 +62,7 @@ function applyLang() {
   renderChips();
   tabEdges();
   renderStage();
+  stickDeck();
   renderChart();
   updateEngineUI();
   if (lastRender?.waiting) renderWait();
@@ -143,40 +146,35 @@ function skyPan() {
   return { cx: p[0], cy: p[1], yaw: Math.atan2(-fx, fy) };
 }
 let heroState = null, consoleState = null, featState = null, sceneName = "hero", activeSection = "top";
-// On a phone each chapter's picture is the band between the bar and the top of its sheet (style.css: "The phone,
-// designed for the phone"), so the scenes that would otherwise fill the screen are framed in that band.
-const picWin = document.createElement("div");
-picWin.className = "pic-window";
-picWin.setAttribute("aria-hidden", "true");
-document.body.appendChild(picWin);
-const band = () => (narrow() ? picWin : null);
-// on a phone the hero's address runs over the map's lower edge; the map keeps above it
-const tickerEl = $("#ticker");
-const tickerInset = () => (narrow() && tickerEl ? tickerEl.offsetHeight + 28 : 0);
+// On a phone the map is seen only through windows cut in the dark page (style.css: "The phone"). Each scene is framed
+// in its own window, and whole even where the window runs off the screen, so the picture scrolls with the page like a
+// photograph printed in it.
+const WIN = { hero: $(".hero-window"), wide: $(".map-window"), card: $(".map-card"), cover: $(".cover-win"), lens: $(".ev-portal"), stage: $(".fabric-stage") };
 const SCENES = {
-  hero: { form: FORM.MAP, window: $(".hero-window"), pitch: 0.6, yaw: (a) => yawFor(a) + 0.05 * Math.sin(sceneNow() / 11000), fit: () => heroState?.fit || "japan", gain: 1, inset: () => keyInset() + tickerInset(), borders: true },
-  console: { form: FORM.MAP, window: $(".map-window"), pitch: 0.5, yaw: () => 0.06 * Math.sin(sceneNow() / 9000), fit: () => consoleState?.fit || "japan", gain: 1, minDist: 0.9, inset: () => keyInset(), borders: true },
+  hero: { form: FORM.MAP, window: WIN.hero, get fullWindow() { return narrow(); }, pitch: 0.6, yaw: (a) => yawFor(a) + 0.05 * Math.sin(sceneNow() / 11000), fit: () => heroState?.fit || "japan", gain: 1, inset: () => keyInset(), borders: true },
+  console: { form: FORM.MAP, get window() { return narrow() ? WIN.card : WIN.wide; }, get fullWindow() { return narrow(); }, pitch: 0.5, yaw: () => 0.06 * Math.sin(sceneNow() / 9000), fit: () => consoleState?.fit || "japan", gain: 1, minDist: 0.9, inset: () => keyInset(), borders: true },
   // How it works: a river of dust carrying real messy addresses, cleaned as they cross
-  // (on a phone the river is seen from further off, so it runs right across its band as a river and not as a slab of dust)
-  stream: { form: FORM.STREAM, get window() { return band(); }, pitch: 0.32, yaw: 0, get dist() { return narrow() ? 64 : 30; }, fit: { cx: 0, cy: 0 }, get gain() { return narrow() ? 1.5 : 1.45; } },
+  // (on a phone the river is seen from further off, so it runs right across its cover as a river and not as a slab of dust)
+  stream: { form: FORM.STREAM, get window() { return narrow() ? WIN.cover : null; }, get fullWindow() { return narrow(); }, pitch: 0.32, yaw: 0, get dist() { return narrow() ? 64 : 30; }, fit: { cx: 0, cy: 0 }, get gain() { return narrow() ? 1.5 : 1.45; } },
   // the evidence: Kyoto's grid of streets, where addresses are written by street and direction
   // (where the words fill the width, a phone or a tablet, the city and its avenues run quiet instead of as bright seams
   // through them)
   // (on a wide screen too the avenues keep their light low enough that the chart and its words read over them)
-  sea: { form: FORM.SEA, get window() { return band(); }, pitch: 1.0, yaw: 0, get dist() { return narrow() ? 21 : 15; }, fit: { cx: 0, cy: -5 }, get gain() { return narrow() ? 1.15 : innerWidth <= 1020 ? 0.62 : 1.3; }, get streets() { return narrow() ? 0.6 : innerWidth <= 1020 ? 0.3 : 0.55; }, amb: "rain", fog: [1.8, 3.6] },
+  // (on a phone it is seen through a round lens in the page)
+  sea: { form: FORM.SEA, get window() { return narrow() ? WIN.lens : null; }, get fullWindow() { return narrow(); }, get pitch() { return narrow() ? 0.85 : 1.0; }, yaw: 0, get dist() { return narrow() ? 38 : 15; }, fit: { cx: 0, cy: -5 }, get gain() { return narrow() ? 1.4 : innerWidth <= 1020 ? 0.62 : 1.3; }, get streets() { return narrow() ? 0.8 : innerWidth <= 1020 ? 0.3 : 0.55; }, amb: "rain", fog: [1.8, 3.6] },
   quiet: { form: FORM.MAP, window: null, pitch: 0, yaw: 0, fit: "japan", gain: 0.5, margin: 1.02 },
   // the quiet parts each have their own life
   // The features: Japan, low and turning, its towns lighting up now and then as if addresses were being checked; with
   // the pointer on an entry, the map flies to that entry's own example, worked out by JADEN, and shows what it found.
   feat: {
-    form: FORM.MAP, get window() { return band(); }, fit: () => featState?.fit || "japan", gain: 0.85, margin: 1.02, minDist: 0.9, borders: true,
+    form: FORM.MAP, window: null, fit: () => featState?.fit || "japan", gain: 0.85, margin: 1.02, minDist: 0.9, borders: true,
     get pitch() { return featState?.fit ? 0.62 : 0.92; },
     yaw: () => (featState?.fit ? 0.2 : 0.35 + sceneNow() * 0.000035),
     get amb() { return featState ? featState.amb : "pings"; },
   },
   // the footer: Japan standing up, every town as tall as its neighbourhood is crowded, its cities named
   fabric: {
-    form: FORM.FABRIC, window: $(".fabric-stage"), fit: () => (narrow() ? skyPan() : "japan"), margin: 1.12, fog: [1.1, 2.4],
+    form: FORM.FABRIC, window: WIN.stage, fit: () => (narrow() ? skyPan() : "japan"), margin: 1.12, fog: [1.1, 2.4],
     // on a phone the skyline keeps to its stage and scrolls away with it, instead of filling the screen behind the
     // credits once the stage has gone by
     get fullWindow() { return narrow(); },
@@ -186,8 +184,8 @@ const SCENES = {
   },
   // the code and the paper: Japan turning slowly behind them, low, so long paragraphs read over it (on a phone the words
   // fill the width, so lower still)
-  use: { form: FORM.MAP, get window() { return band(); }, pitch: 0.75, yaw: () => sceneNow() * 0.00004, fit: "japan", get gain() { return narrow() ? 0.8 : 0.6; }, margin: 1.06 },
-  paper: { form: FORM.MAP, get window() { return band(); }, pitch: 0.6, yaw: () => 0.35 + sceneNow() * 0.00002, fit: "japan", get gain() { return narrow() ? 0.75 : 0.5; }, margin: 1.1, get drop() { return narrow() ? 0 : 0.34; }, amb: "spores" },   // Japan low, under the paper
+  use: { form: FORM.MAP, window: null, pitch: 0.75, yaw: () => sceneNow() * 0.00004, fit: "japan", get gain() { return narrow() ? 0.8 : 0.6; }, margin: 1.06 },
+  paper: { form: FORM.MAP, window: null, pitch: 0.6, yaw: () => 0.35 + sceneNow() * 0.00002, fit: "japan", get gain() { return narrow() ? 0.75 : 0.5; }, margin: 1.1, get drop() { return narrow() ? 0 : 0.34; }, amb: "spores" },   // Japan low, under the paper
 };
 const mapScene = () => sceneName === "hero" || sceneName === "console";
 const currentState = () => (sceneName === "hero" ? heroState : sceneName === "console" ? consoleState : sceneName === "feat" ? featState : null);
@@ -264,11 +262,13 @@ function windowVisible() {
   return r.y1 - r.y0 > Math.min(r.h, innerHeight) * 0.45;
 }
 function updateCallouts() {
-  const show = mapSettled() && mapScene() && windowVisible() && !(sceneName === "hero" && narrow());
+  const show = mapSettled() && mapScene() && windowVisible();
+  const vw = narrow() ? visibleWindow() : null;                // on a phone a light outside its window is not named
   const placed = [];
   for (const c of callouts) {
     const p = show ? field.project(c.lat, c.lon) : null;
-    const off = !p || p.x < 8 || p.x > innerWidth - 8 || p.y < 70 || p.y > innerHeight - 8;
+    const off = !p || p.x < 8 || p.x > innerWidth - 8 || p.y < 70 || p.y > innerHeight - 8 ||
+      (vw && (p.x < vw.x0 + 6 || p.x > vw.x1 - 6 || p.y < vw.y0 + 6 || p.y > vw.y1 - 6));
     c.el.classList.toggle("off", !!off);
     if (off) continue;
     c.el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0)`;
@@ -427,6 +427,8 @@ function updateEngineUI() {
   engineBtn.dataset.state = state;
   engineBtn.setAttribute("aria-label", text);
   $("#engineText").textContent = text;
+  const line = $("#engineLine");
+  if (line) { line.dataset.state = state; $("#engineLineText").textContent = text; }
   $("#engineProg").style.strokeDashoffset = String(47.12 * (1 - prog));
   if (!enginePop.hidden) renderEnginePop();
   if (lastRender?.waiting) renderWait();
@@ -600,6 +602,11 @@ document.addEventListener("click", (e) => {
 });
 
 function revealResult() {
+  if (narrow()) {
+    const c = WIN.card.getBoundingClientRect(), want = $("#bar").getBoundingClientRect().bottom + 12;
+    if (c.top > innerHeight * 0.45 || c.top < want - 24) scrollBy({ top: c.top - want, behavior: reduced ? "auto" : "smooth" });
+    return;
+  }
   const r = resultEl.getBoundingClientRect();
   if (r.top > innerHeight * 0.72) scrollBy({ top: Math.min(r.top - innerHeight * 0.35, r.height + 200), behavior: reduced ? "auto" : "smooth" });
 }
@@ -622,6 +629,7 @@ for (const f of $$(".tool")) {
     if (!TOOLS[tool].ok(params)) { f.querySelector("input, textarea")?.focus(); return; }
     const key = exampleFor(tool, params);
     markChip(key);
+    if (touch) f.querySelector("input:focus, textarea:focus")?.blur();
     runTool(tool, params, key, false, true);
   });
   f.addEventListener("focusin", () => engine.start(), { once: true });
@@ -980,7 +988,7 @@ resultEl.addEventListener("click", (e) => {
   }
   if (e.target.closest("[data-retry]")) { rerunOnReady = true; renderWait(); engine.retry(); }
   if (e.target.closest("[data-seemap]")) {
-    const top = $(".map-window").getBoundingClientRect().top + scrollY - $("#bar").offsetHeight - 6;
+    const top = (narrow() ? WIN.card : WIN.wide).getBoundingClientRect().top + scrollY - $("#bar").getBoundingClientRect().bottom - (narrow() ? 12 : 6);
     scrollTo({ top, behavior: reduced ? "auto" : "smooth" });
   }
 });
@@ -1028,7 +1036,7 @@ qInput.addEventListener("blur", () => setTimeout(() => { if (document.activeElem
 qInput.addEventListener("focus", () => {
   if (!narrow()) return;
   setTimeout(() => {
-    const top = qInput.getBoundingClientRect().top, want = $("#bar").offsetHeight + 14;
+    const top = qInput.closest(".field-row").getBoundingClientRect().top, want = $("#bar").getBoundingClientRect().bottom + 12;
     if (top > want + 6) scrollBy({ top: top - want, behavior: reduced ? "auto" : "smooth" });
   }, 260);
 });
@@ -1036,7 +1044,7 @@ qInput.addEventListener("focus", () => {
 // ------------------------------------------------------------------------------------------------ map hover read-out
 const hudPin = $("#hudPin"), hudLabel = $("#hudLabel"), hudStem = $("#hudStem");
 let hudPick = null, hudSeq = 0, lookT = 0, lastTap = null, pointer = null, hovering = false, hudXY = null;
-const overMap = (target) => target === document.body || target === document.documentElement || target === canvas || target.matches?.("main, section[data-scene], footer, .hero-window, .map-window, .console-grid, .how-grid");
+const overMap = (target) => target === document.body || target === document.documentElement || target === canvas || target.matches?.("main, section[data-scene], footer, .hero-window, .map-window, .map-card, .console-grid, .how-grid");
 
 function hideHud() {
   if (!hudPick) return;
@@ -1110,11 +1118,14 @@ function placeHudLabel(s) {
   const w = hudLabel.offsetWidth, h = hudLabel.offsetHeight;
   const taken = [...calloutRoot.querySelectorAll(".tag, .callout-count")].map((el) => el.getBoundingClientRect()).filter((r) => r.width);
   const dockTop = dockShown() ? dockEl.getBoundingClientRect().top : innerHeight;
-  const floor = keyEl.classList.contains("on") ? keyEl.getBoundingClientRect().top - 8 : dockTop - 8;
+  // on a phone it keeps inside the window of map it reads; elsewhere inside the screen, above the key or the dock
+  const vw = narrow() ? visibleWindow() : null;
+  const left = vw ? vw.x0 + 10 : 8, right = vw ? vw.x1 - 10 : innerWidth - 8, ceil = vw ? Math.max(72, vw.y0 + 10) : 72;
+  const floor = vw ? vw.y1 - 10 : keyEl.classList.contains("on") ? keyEl.getBoundingClientRect().top - 8 : dockTop - 8;
   let best = null;
   for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
     const x0 = sx > 0 ? s.x + 26 : s.x - 26 - w, y0 = sy > 0 ? s.y + 16 : s.y - 16 - h;   // clear of the lens's glow
-    const out = x0 < 8 || x0 + w > innerWidth - 8 || y0 < 72 || y0 + h > floor;
+    const out = x0 < left || x0 + w > right || y0 < ceil || y0 + h > floor;
     const clash = taken.some((r) => x0 < r.right + 6 && x0 + w > r.left - 6 && y0 < r.bottom + 6 && y0 + h > r.top - 6);
     const cost = (out ? 2 : 0) + (clash ? 1 : 0);
     if (!best || cost < best.cost) best = { sx, sy, cost };
@@ -1124,10 +1135,10 @@ function placeHudLabel(s) {
   hudLabel.classList.toggle("flip-y", best.sy < 0);
   // where neither side has room (a phone), it slides along until it is inside the screen, still below or above its
   // light, and up until it clears the map key (never up under the bar)
-  const x0 = best.sx > 0 ? s.x + 26 : s.x - 26 - w, dx = Math.max(0, 12 - x0) + Math.min(0, innerWidth - 12 - (x0 + w));
+  const x0 = best.sx > 0 ? s.x + 26 : s.x - 26 - w, dx = Math.max(0, left + 4 - x0) + Math.min(0, right - 4 - (x0 + w));
   const y0 = best.sy > 0 ? s.y + 16 : s.y - 16 - h;
   let dy = y0 + h > floor ? floor - (y0 + h) : 0;
-  if (y0 + dy < 72) dy = 72 - y0;
+  if (y0 + dy < ceil) dy = ceil - y0;
   hudLabel.style.translate = dx || dy ? `${dx.toFixed(1)}px ${dy.toFixed(1)}px` : "";
 }
 // What lies under the pointer is read again every frame: the map breathes, the camera flies, the lights settle.
@@ -1226,14 +1237,8 @@ function updateKeyNow() {
   keyAll.hidden = !(sceneName === "console" && consoleState?.fit);
 }
 const KEY_GAP = 14;
-const keyWanted = () => mapScene() && !(sceneName === "hero" && narrow());
-// on a phone the Try sheet comes up over the foot of its map: the key stands above the sheet, not under it
-const mapWinEl = $(".map-window"), consoleSheet = $(".console-main");
-const sheetOverlap = () => {
-  if (!narrow() || sceneName !== "console" || !mapWinEl || !consoleSheet) return 0;
-  return Math.max(0, mapWinEl.getBoundingClientRect().bottom - consoleSheet.getBoundingClientRect().top);
-};
-const keyInset = () => (keyWanted() ? keySize.h + KEY_GAP + 8 + sheetOverlap() : 0);
+const keyWanted = () => mapScene() && !narrow();             // a phone's card of map has no room for it
+const keyInset = () => (keyWanted() ? keySize.h + KEY_GAP + 8 : 0);
 let keyW = 0;
 function updateKey() {
   const r = visibleWindow();
@@ -1245,7 +1250,7 @@ function updateKey() {
   const x = r.x0 + (r.x1 - r.x0 - keyW) / 2;
   // on a phone it stands clear of the dock (whose top is the screen's floor while it shows)
   const floor = dockShown() ? dockEl.getBoundingClientRect().top - 6 : innerHeight;
-  const y = Math.max(r.y0 + 70, Math.min(r.y1 - sheetOverlap(), floor) - keySize.h - KEY_GAP);
+  const y = Math.max(r.y0 + 70, Math.min(r.y1, floor) - keySize.h - KEY_GAP);
   keyEl.style.transform = `translate3d(${x.toFixed(0)}px, ${y.toFixed(0)}px, 0)`;
 }
 
@@ -1386,12 +1391,6 @@ function placeLabels() {
   }
   const kr = keyEl.classList.contains("on") ? keyEl.getBoundingClientRect() : null;
   if (kr) taken.push({ x0: kr.left, x1: kr.right, y0: kr.top, y1: kr.bottom });
-  if (sceneName === "hero" && narrow()) {
-    for (const el of [tickerEl, $(".hero-window .touch-hint")]) {
-      const q = el?.getBoundingClientRect();
-      if (q?.width) taken.push({ x0: q.left, x1: q.right, y0: q.top, y1: q.bottom });
-    }
-  }
   const r = visibleWindow();
   for (const L of labels) {
     const p = field.project(L.lat, L.lon);
@@ -1415,7 +1414,7 @@ addEventListener("pointerdown", (e) => {
 const dockEl = document.getElementById("dock"), dockNow = document.getElementById("dockNow"), dockMenu = document.getElementById("dockMenu");
 // the dock is in view (a phone or a tablet, scrolled into the page, nothing being typed)
 const dockMQ = matchMedia("(max-width: 1180px)");
-const phoneMQ = matchMedia("(max-width: 720px)");                 // on a phone the chapters strip stands in for the dock
+const phoneMQ = matchMedia("(max-width: 720px)");                 // on a phone the menu stands in for the dock
 const dockShown = () => !!dockEl && dockMQ.matches && !phoneMQ.matches && dockEl.classList.contains("show") && !dockEl.classList.contains("typing");
 function refreshDock() {
   if (!dockEl) return;
@@ -1450,58 +1449,9 @@ document.addEventListener("click", (e) => {
   const a = e.target.closest?.('a[href="#try"]');
   if (!a || a.classList.contains("sr") || innerWidth > 1020 || e.defaultPrevented) return;
   e.preventDefault();
-  const top = $(".console-main").getBoundingClientRect().top + scrollY - $("#bar").offsetHeight - 14;
+  const top = $(".console-main").getBoundingClientRect().top + scrollY - $("#bar").getBoundingClientRect().bottom - 14;
   scrollTo({ top, behavior: reduced ? "auto" : "smooth" });
 });
-// the features' swipe line: how far along the index you are
-const featGridEl = document.getElementById("featGrid"), featProg = document.getElementById("featProgress");
-if (featGridEl && featProg) {
-  const onSwipe = () => {
-    const w = featGridEl.scrollWidth; featProg.style.transform = `scaleX(${w ? Math.min(1, (featGridEl.scrollLeft + featGridEl.clientWidth) / w).toFixed(4) : 1})`;
-    // on a phone the entry swiped into view shows its example on the map behind
-    const card = featGridEl.querySelector(".feat");
-    if (narrow() && card && featGridEl.scrollLeft > 4) showFeat(Math.round(featGridEl.scrollLeft / (card.offsetWidth + 20)));
-  };
-  featGridEl.addEventListener("scroll", onSwipe, { passive: true });
-  addEventListener("resize", onSwipe);
-  onSwipe();
-}
-
-// ------------------------------------------------------------------------------------------------ phones
-// On a phone the field answers the hand: touch the dark and a ring of light runs out from the finger; tilt the
-// phone and the lights turn like a hologram held in the hand. (iOS asks for the tilt on the first such touch.)
-function phoneField() {
-  let b0 = null, g0 = null, asked = false, bg = false, last = 0;
-  const cl = (v) => Math.max(-1, Math.min(1, v));
-  const onTilt = (e) => {
-    if (e.beta == null || e.gamma == null) return;
-    if (b0 === null) { b0 = e.beta; g0 = e.gamma; }
-    b0 += (e.beta - b0) * 0.004; g0 += (e.gamma - g0) * 0.004;      // the angle it is held at slowly becomes level
-    field.setTilt(cl((e.gamma - g0) / 26), cl((e.beta - b0) / 26));
-  };
-  let listening = false;
-  const listen = () => { if (!listening) { listening = true; addEventListener("deviceorientation", onTilt, { passive: true }); } };
-  const needsAsk = typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function";
-  listen();                                                     // most phones send the tilt straight away; iOS once asked
-  const busy = "a, button, input, textarea, select, label, summary, pre, .chip, .tabs, .panel, .code-card, .paper-card, .feat-grid, .dock";
-  // on the Try map a tap reads the place under the finger: no ring of light over what it reads, and no ask for the tilt
-  const onTryMap = (p) => {
-    if (sceneName !== "console" || !p) return false;
-    const r = visibleWindow();
-    return p.clientX >= r.x0 && p.clientX <= r.x1 && p.clientY >= r.y0 && p.clientY <= r.y1;
-  };
-  addEventListener("touchstart", (e) => {
-    bg = !e.target.closest?.(busy) && !onTryMap(e.touches[0]);
-    const now = performance.now();
-    if (bg && e.touches.length === 1 && now - last > 350) { last = now; field.touchAt(e.touches[0].clientX, e.touches[0].clientY); }
-  }, { passive: true });
-  addEventListener("touchend", () => {
-    if (!bg || asked || !needsAsk) return;
-    asked = true;
-    DeviceOrientationEvent.requestPermission().then((r) => { if (r === "granted") listen(); }).catch(() => { asked = false; });
-  }, { passive: true });
-}
-
 // ------------------------------------------------------------------------------------------------ how it works
 let stageStep = 1;
 function renderStage() {
@@ -1550,7 +1500,9 @@ function setStage(n) {
 function renderChart() {
   const el = $("#chart");
   if (!el) return;
-  const W = 560, H = 380, L = 56, R = 18, T = 20, B = 52;
+  // a phone draws it at its own size, its words at the size they are read, the longer names on two lines
+  const nar = narrow();
+  const W = nar ? 340 : 560, H = nar ? 340 : 380, L = nar ? 50 : 56, R = 18, T = nar ? 16 : 20, B = nar ? 48 : 52;
   const x = (v) => L + ((v - 40) / 60) * (W - L - R);
   const lg = (v) => Math.log10(v);
   const y = (v) => T + (1 - (lg(v) - lg(0.1)) / (lg(30) - lg(0.1))) * (H - T - B);
@@ -1558,14 +1510,29 @@ function renderChart() {
   const path = jade.map(([a, b], i) => `${i ? "L" : "M"}${x(a).toFixed(1)},${y(b).toFixed(1)}`).join("");
   const len = jade.reduce((s, p, i) => (i ? s + Math.hypot(x(p[0]) - x(jade[i - 1][0]), y(p[1]) - y(jade[i - 1][1])) : 0), 0);
   const glen = Math.hypot(x(97.3) - x(76.1), y(21.13) - y(4.1));
-  const ticksY = [0.1, 0.3, 1, 3, 10, 30], ticksX = [40, 50, 60, 70, 80, 90, 100];
+  const ticksY = [0.1, 0.3, 1, 3, 10, 30], ticksX = nar ? [40, 60, 80, 100] : [40, 50, 60, 70, 80, 90, 100];
+  // a name in two lines: an English one at the space nearest its middle, the figure after it; a Japanese one with the
+  // figure after the name and the bracket's words, unbracketed, beneath
+  const two = (s) => {
+    const j = /^(.+?)（(.+)）$/.exec(s);
+    if (j) return { lines: [j[1], j[2]], at: 0 };
+    const sp = [...s.matchAll(/ /g)].map((m) => m.index), mid = s.length / 2;
+    if (!sp.length) return { lines: [s], at: 0 };
+    const at = sp.reduce((a, b) => (Math.abs(b - mid) < Math.abs(a - mid) ? b : a));
+    return { lines: [s.slice(0, at), s.slice(at + 1)], at: 1 };
+  };
+  const lbl = (cls, i, lx, ly, anchor, text, val) => {
+    const { lines, at } = nar && cls.includes("dim") ? two(text) : { lines: [text], at: 0 };
+    const tsp = lines.map((ln, k) => `<tspan x="${lx.toFixed(1)}" dy="${k ? "1.25em" : 0}">${esc(ln)}${k === at ? ` · ${val}` : ""}</tspan>`).join("");
+    return `<text class="${cls} pop" style="--i:${i}" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}"${anchor ? ` text-anchor="${anchor}"` : ""}>${tsp}</text>`;
+  };
   const svg = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">
     <rect class="zone" x="${L}" y="${y(1)}" width="${W - L - R}" height="${H - B - y(1)}"/>
     <text class="zone-t" x="${L + 8}" y="${H - B - 8}">${esc(t("ev.zone"))}</text>
     <g class="grid">${ticksY.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>`).join("")}${ticksX.map((v) => `<line y1="${T}" y2="${H - B}" x1="${x(v)}" x2="${x(v)}"/>`).join("")}</g>
     <g class="axis">${ticksY.map((v) => `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}%</text>`).join("")}${ticksX.map((v) => `<text x="${x(v)}" y="${H - B + 18}" text-anchor="middle">${v}%</text>`).join("")}</g>
     <text class="axis-title" x="${(L + W - R) / 2}" y="${H - 8}" text-anchor="middle">${esc(t("ev.x"))}</text>
-    <text class="axis-title" transform="translate(14 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">${esc(t("ev.y"))}</text>
+    <text class="axis-title" transform="translate(${nar ? 12 : 14} ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">${esc(t("ev.y"))}</text>
     <path class="gline draw" style="--len:${glen.toFixed(0)}" d="M${x(76.1)},${y(4.1)}L${x(97.3)},${y(21.13)}"/>
     <path class="jline draw" style="--len:${len.toFixed(0)}" d="${path}"/>
     <circle class="pt-g solid pop" style="--i:4" cx="${x(97.3)}" cy="${y(21.13)}" r="5"/>
@@ -1573,14 +1540,15 @@ function renderChart() {
     <circle class="pt-j pop" style="--i:0" cx="${x(52.6)}" cy="${y(0.34)}" r="6"/>
     <circle class="pt-j pop" style="--i:1" cx="${x(60.7)}" cy="${y(1.02)}" r="6"/>
     <circle class="pt-j pop" style="--i:2" cx="${x(76.1)}" cy="${y(7.93)}" r="4" fill-opacity=".6"/>
-    <text class="lbl pop" style="--i:0" x="${x(52.6) + 12}" y="${y(0.34) + 4}">${esc(t("ev.p.rules"))} · 0.34%</text>
-    <text class="lbl pop" style="--i:1" x="${x(60.7) + 12}" y="${y(1.02) + 4}">${esc(t("ev.p.cal"))} · 1.0%</text>
-    <text class="lbl dim pop" style="--i:2" x="${x(76.1) - 10}" y="${y(7.93) - 6}" text-anchor="end">${esc(t("ev.p.cal2"))} · 7.9%</text>
-    <text class="lbl dim pop" style="--i:3" x="${x(76.1) + 10}" y="${y(4.1) + 18}">${esc(t("ev.p.jgc2"))} · 4.1%</text>
-    <text class="lbl dim pop" style="--i:4" x="${x(97.3) - 10}" y="${y(21.13) - 12}" text-anchor="end">${esc(t("ev.p.jgc"))} · 21%</text>
+    ${lbl("lbl", 0, x(52.6) + 12, y(0.34) + 4, "", t("ev.p.rules"), "0.34%")}
+    ${lbl("lbl", 1, x(60.7) + 12, y(1.02) + 4, "", t("ev.p.cal"), "1.0%")}
+    ${lbl("lbl dim", 2, x(76.1) - 10, y(7.93) - (nar ? 20 : 6), "end", t("ev.p.cal2"), "7.9%")}
+    ${lbl("lbl dim", 3, x(76.1) + 10, y(4.1) + 18, "", t("ev.p.jgc2"), "4.1%")}
+    ${lbl("lbl dim", 4, x(97.3) - 10, y(21.13) - (nar ? 4 : 12), "end", t("ev.p.jgc"), "21%")}
   </svg>`;
   const wasIn = el.classList.contains("in");
   el.innerHTML = svg;
+  el.classList.toggle("nar", nar);
   if (wasIn) el.classList.add("in");
 }
 
@@ -1618,32 +1586,26 @@ const settled = (form) => field?.ready && field.form.to === form && field.form.p
 const WAVE_EX = ["fullwidth", "kana", "kanji", "typofix", "merged", "fuchu", "sapporo", "kyoto"];
 const waveTags = tagSet("wave", "ja");                       // addresses as written, all Japanese
 const riders = [0, 1, 2].map((k) => ({ s0: k / 3, ex: k, prev: 1, clean: false, seq: 0 }));
-// the words of How it works on screen, which a rider on a phone must not cross
-let howEls = null;
-function howWords() {
-  howEls ??= $$("#how .kicker, #how-title, .how-step .num, .how-step h3, .how-step p, .how-step .step-visual");
-  return howEls.map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.bottom > 0 && r.top < innerHeight)
-    .map((r) => ({ x0: r.left, x1: r.right, y0: r.top, y1: r.bottom }));
-}
 function updateWave() {
   if (sceneName !== "stream" || !settled(FORM.STREAM) || !examples.items["normalize:fullwidth"]) return waveTags.hide();
-  const t = field.clock * field.motion, W = innerWidth, H = innerHeight, phone = narrow();
+  const t = field.clock * field.motion, W = innerWidth, H = innerHeight, phone = narrow(), vw = phone ? visibleWindow() : null;
   riders.forEach((R, k) => {
     const el = waveTags.get(k);
-    if (phone && k > 0) return el.classList.remove("on");
-    const s = (R.s0 + field.clock * 0.028) % 1;
+    if (phone && k > 1) return el.classList.remove("on");
+    const s = ((phone ? k / 2 : R.s0) + field.clock * 0.028) % 1;  // a phone's two ride half a stream apart
     if (s < R.prev) { R.ex = (R.ex + 3) % WAVE_EX.length; R.clean = false; R.seq++; el.textContent = ""; }
     R.prev = s;
     const d = ex(`normalize:${WAVE_EX[R.ex]}`)?.data;
     const p = d && field.toScreen((s - 0.5) * 46, Math.sin(s * 7 + t * 0.22) * 2.4, Math.cos(s * 5 + t * 0.18) * 1.7);
-    // on a wide screen it rides only beside the words; on a phone, where the words fill the width, only through the
-    // gaps between them, and wholly on the screen
-    let show = p && p.x > (phone ? 24 : W * 0.5) && p.x < W - 24 && p.y > 80 && p.y < (phone ? H * 0.42 : H - 40);
+    // on a wide screen it rides only beside the words; on a phone across the cover's window, coming in and going out
+    // through the screen's edges (style.css fades them), never above or below the window
+    let show = p && (phone ? p.x > vw.x0 - 60 && p.x < vw.x1 + 60 && p.y > vw.y0 + 56 && p.y < vw.y1 - 16
+      : p.x > W * 0.5 && p.x < W - 24 && p.y > 80 && p.y < H - 40);
     if (!p) return el.classList.remove("on");
     place(el, p);
     if (show && phone) {
-      const r = el.getBoundingClientRect(), box = { x0: r.left, x1: r.right, y0: r.top, y1: r.bottom };
-      show = r.left > 8 && r.right < W - 8 && !howWords().some((q) => overlaps(box, q, 10));
+      const r = el.getBoundingClientRect();
+      show = r.top > vw.y0 + 8 && r.bottom < vw.y1 - 8;
     }
     el.classList.toggle("on", !!show);
     if (!R.clean && p.x > W * (phone ? 0.5 : 0.74)) {
@@ -1665,8 +1627,17 @@ const gx = (i) => ((i + 0.5) / 44 - 0.5) * 36, gy = (j) => ((j + 0.5) / 30 - 0.5
 const cityZ = (x, y, t) => Math.sin(x * 0.32 + t * 0.55) * Math.cos(y * 0.27 + t * 0.38) * 0.75 + Math.sin(Math.hypot(x, y + 8) * 0.45 - t * 0.7) * 0.35;
 const cityTags = tagSet("city"), streetTags = tagSet("street");
 let cityTag = null;
+// inside the lens, by a margin, on a phone (style.css: the evidence looks through a round lens at Kyoto)
+function inLens(x, y, margin) {
+  const L = WIN.lens?.getBoundingClientRect();
+  return !!L && Math.hypot(x - (L.left + L.width / 2), y - (L.top + L.height / 2)) < L.width / 2 - margin;
+}
 function placeAddress(d) {
-  if (narrow() || d.kx == null || d.x < 1 || (cityTag && performance.now() - cityTag.at < 3200)) return;   // beside the words, not under them
+  if (d.kx == null || (cityTag && performance.now() - cityTag.at < 3200)) return;
+  if (narrow()) {                                             // where the lens can show it, nearer its middle
+    const p = field.toScreen(d.x, d.y, 0);
+    if (!p || !inLens(p.x, p.y, (WIN.lens?.offsetWidth || 300) * 0.22)) return;
+  } else if (d.x < 1) return;                                 // beside the words, not under them
   const ns = nsAt(d.kx), ew = ewAt(d.ky), dir = ["上る", "下る", "東入る", "西入る"][Math.floor(Math.random() * 4)];
   const text = dir === "上る" || dir === "下る" ? `${ns}通${ew}${dir}` : `${ew}通${ns}${dir}`;
   const north = dir === "上る" || (dir !== "下る" && Math.random() < 0.5);
@@ -1693,7 +1664,15 @@ function clearOfWords(el, words) {
 function updateCity() {
   if (sceneName !== "sea" || !settled(FORM.SEA)) { cityTags.hide(); streetTags.hide(); return; }
   const t = field.clock * field.motion;
-  if (narrow()) { cityTags.hide(); streetTags.hide(); return; }
+  if (narrow()) {                                             // the lens: the address placed, wholly inside it
+    streetTags.hide();
+    const el = cityTags.get(0), live = cityTag && performance.now() - cityTag.at < 3000;
+    const p = live && field.toScreen(cityTag.x, cityTag.y, cityZ(cityTag.x, cityTag.y, t));
+    if (p) place(el, p);
+    const r = p && el.getBoundingClientRect();
+    el.classList.toggle("on", !!(r && r.width && [[r.left, r.top], [r.right, r.top], [r.left, r.bottom], [r.right, r.bottom]].every(([x, y]) => inLens(x, y, 14))));
+    return;
+  }
   const words = evWords();
   const el = cityTags.get(0);
   const live = cityTag && performance.now() - cityTag.at < 3000;
@@ -1831,10 +1810,10 @@ $("#langBtn").addEventListener("click", () => {
   $("#hero-title").classList.add("in");
 });
 const bar = $("#bar");
-addEventListener("scroll", () => bar.classList.toggle("scrolled", scrollY > 24), { passive: true });
 
 // ------------------------------------------------------------------------------------------------ observers
 const sceneObs = new IntersectionObserver((entries) => {
+  if (narrow()) return;                                       // a phone's scene is its window most in view (phonePick)
   for (const e of entries) if (e.isIntersecting) activateScene(e.target.dataset.scene, e.target);
 }, { rootMargin: "-50% 0px -50% 0px" });
 for (const s of $$("[data-scene]")) sceneObs.observe(s);
@@ -1842,6 +1821,7 @@ for (const s of $$("[data-scene]")) sceneObs.observe(s);
 // screen (a result replaced by a shorter one), a section can slide past the middle unheard and leave the wrong scene
 // behind (the river behind the tools). On every such change the middle is read again.
 if (window.ResizeObserver) new ResizeObserver(() => {
+  if (narrow()) return phoneAsk();
   const y = innerHeight / 2;
   const s = $$("[data-scene]").find((el) => { const r = el.getBoundingClientRect(); return r.top <= y && r.bottom > y; });
   if (s) activateScene(s.dataset.scene, s);
@@ -1861,6 +1841,131 @@ const stepObs = new IntersectionObserver((entries) => {
   for (const e of entries) if (e.isIntersecting) setStage(+e.target.dataset.step);
 }, { rootMargin: "-48% 0px -48% 0px" });
 for (const s of $$(".how-step")) stepObs.observe(s);
+
+// ------------------------------------------------------------------------------------------------ the phone
+// On a phone the map is seen only through windows in the dark page (style.css: "The phone"). The window most in view
+// chooses the scene; what rides the map (names, the answer's labels, the read-out) is cut to that window; and with no
+// window in view the map stops drawing until one comes back.
+const PORTALS = [
+  { el: $(".hero"), clip: WIN.hero, scene: "hero", section: $("#top") },
+  { el: WIN.card, clip: WIN.card, scene: "console", section: $("#try") },
+  { el: $(".how .cover"), clip: WIN.cover, scene: "stream", section: $("#how") },
+  { el: WIN.lens, clip: WIN.lens, scene: "sea", section: $("#evidence") },
+  { el: WIN.stage, clip: WIN.stage, scene: "fabric", section: $("#footer") },
+].filter((P) => P.el && P.clip);
+let portal = null, clipNow = "";
+function portalClip() {
+  if (!portal || !narrow()) return;
+  const r = portal.clip.getBoundingClientRect(), W = innerWidth, H = innerHeight, px = (v) => `${Math.max(0, v).toFixed(1)}px`;
+  const v = portal.clip === WIN.lens ? `circle(${(r.width / 2).toFixed(1)}px at ${(r.left + r.width / 2).toFixed(1)}px ${(r.top + r.height / 2).toFixed(1)}px)`
+    : `inset(${px(r.top)} ${px(W - r.right)} ${px(H - r.bottom)} ${px(r.left)} round ${portal.clip === WIN.card ? 30 : 0}px)`;
+  if (v !== clipNow) { clipNow = v; document.documentElement.style.setProperty("--pclip", v); }
+}
+function holdField(on) {
+  if (!field || !!field.hold === on) return;
+  field.hold = on;
+  if (!on) field.dirty = true;
+  document.documentElement.classList.toggle("field-hold", on);
+}
+function phonePick() {
+  if (!narrow()) {
+    if (portal) { portal = null; clipNow = ""; document.documentElement.style.removeProperty("--pclip"); }
+    return holdField(false);
+  }
+  let best = null, bestF = 0, curF = 0;
+  for (const P of PORTALS) {
+    const r = P.el.getBoundingClientRect(), seen = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
+    if (seen <= 0 || !r.height) continue;
+    const f = seen / Math.min(r.height, innerHeight);
+    if (P.scene === sceneName) curF = f;
+    if (f > bestF) { bestF = f; best = P; }
+  }
+  // the scene in view keeps the map until another window is clearly more in view
+  if (best && best.scene !== sceneName && curF > 0 && bestF < curF + 0.15) best = PORTALS.find((P) => P.scene === sceneName);
+  holdField(!best);
+  if (!best) return;
+  portal = best;
+  if (best.scene !== sceneName) activateScene(best.scene, best.section);
+  portalClip();
+}
+// the bar: clear over the opening, a capsule of glass once the page moves; past the opening it offers Try, except
+// while Try is what is on the screen
+const heroEl = $(".hero"), tryEl = $("#try");
+function barState() {
+  bar.classList.toggle("scrolled", scrollY > 24);
+  if (!narrow()) return bar.classList.remove("past");
+  const h = heroEl.getBoundingClientRect(), tr = tryEl.getBoundingClientRect(), mid = innerHeight / 2;
+  bar.classList.toggle("past", h.bottom < innerHeight * 0.3 && !(tr.top < mid && tr.bottom > mid));
+}
+let phoneQueued = false;
+function phoneAsk() {
+  if (phoneQueued) return;
+  phoneQueued = true;
+  requestAnimationFrame(() => { phoneQueued = false; barState(); phonePick(); });
+}
+addEventListener("scroll", () => {
+  phoneAsk();
+  if (narrow() && !enginePop.hidden) { enginePop.hidden = true; engineBtn.setAttribute("aria-expanded", "false"); }   // it stood by its line
+}, { passive: true });
+addEventListener("resize", () => { phoneAsk(); stickDeck(); });
+phoneAsk();
+
+// How it works on a phone: the steps are a deck of cards, each held under the bar (a little lower than the one
+// before) while the next slides up over it; a card taller than the screen is held once its foot is in view
+function stickDeck() {
+  const steps = $$(".how-step");
+  if (!narrow()) { for (const st of steps) st.style.removeProperty("--stick"); return; }
+  const bar = $("#bar").getBoundingClientRect().bottom, top = bar + 12, floor = bar + 6;
+  const own = steps.map((st, i) => Math.min(top + i * 10, innerHeight - st.offsetHeight - 14));
+  // and none held above the one after it, so each card's edge shows above the next (a tall card lifts those before it)
+  const at = own.slice();
+  for (let i = at.length - 2; i >= 0; i--) at[i] = Math.max(Math.min(at[i], at[i + 1] - 6), Math.min(own[i], floor));
+  steps.forEach((st, i) => st.style.setProperty("--stick", `${Math.round(at[i])}px`));
+}
+document.fonts?.ready.then(stickDeck);
+
+// the engine's line, above the card of map: a tap loads the engine, or once it is loading or in, tells about it
+$("#engineLine")?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (engine.state === "idle") { engine.start(); return; }
+  enginePop.hidden = !enginePop.hidden;
+  if (enginePop.hidden) return;
+  renderEnginePop();
+  const r = e.currentTarget.getBoundingClientRect();
+  enginePop.style.top = `${Math.round(Math.min(r.bottom + 10, innerHeight - enginePop.offsetHeight - 16))}px`;
+});
+engineBtn.addEventListener("click", () => enginePop.style.removeProperty("top"));
+
+// the menu: the sections in big type over the page, the language and the code below them
+const menuBtn = $("#menuBtn"), pmenu = $("#phoneMenu");
+let menuOpen = false, menuT = 0;
+function setMenu(open, refocus = true) {
+  if (!menuBtn || !pmenu || open === menuOpen) return;
+  menuOpen = open;
+  menuBtn.setAttribute("aria-expanded", String(open));
+  menuBtn.setAttribute("aria-label", t(open ? "menu.close" : "menu.open"));
+  document.documentElement.classList.toggle("menu-open", open);
+  for (const el of [$("main"), $("footer")]) if (el) el.inert = open;
+  clearTimeout(menuT);
+  if (open) {
+    const mid = innerHeight / 2;                              // the section being read is lit
+    const cur = $$("main > section[id]").find((sec) => { const r = sec.getBoundingClientRect(); return r.top <= mid && r.bottom > mid; })?.id;
+    for (const a of $$(".pmenu-nav a")) a.classList.toggle("on", a.getAttribute("href") === `#${cur}`);
+    pmenu.hidden = false;
+    requestAnimationFrame(() => requestAnimationFrame(() => pmenu.classList.add("open")));
+    $(".pmenu-nav a")?.focus({ preventScroll: true });
+  } else {
+    pmenu.classList.remove("open");
+    menuT = setTimeout(() => { pmenu.hidden = true; }, reduced ? 0 : 460);
+    if (refocus) menuBtn.focus({ preventScroll: true });
+  }
+}
+menuBtn?.addEventListener("click", (e) => { e.stopPropagation(); setMenu(!menuOpen); });
+pmenu?.addEventListener("click", (e) => { if (e.target.closest("a")) setMenu(false, false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menuOpen) setMenu(false); });
+phoneMQ.addEventListener?.("change", () => { if (!phoneMQ.matches) setMenu(false, false); phoneAsk(); stickDeck(); renderChart(); });
+$("#pmLang")?.addEventListener("click", () => $("#langBtn").click());
+
 
 // ------------------------------------------------------------------------------------------------ boot
 async function boot() {
@@ -1891,7 +1996,7 @@ async function boot() {
   let engineQueued = false;
   const startEngineSoon = (ms) => { if (engineQueued) return; engineQueued = true; setTimeout(() => idle(maybeStartEngine), ms); };
   if (field) {
-    field.onFrame = (dt, now) => { updateWave(); updateCity(); updateSky(); updateCallouts(); rePick(); updateHud(dt); updateKey(); refreshLabels(now); placeLabels(); drawLocator(now); };
+    field.onFrame = (dt, now) => { portalClip(); updateWave(); updateCity(); updateSky(); updateCallouts(); rePick(); updateHud(dt); updateKey(); refreshLabels(now); placeLabels(); drawLocator(now); };
     field.onDrop = placeAddress;
     field.addEventListener("ready", () => {
       buildPrefLabels();
@@ -1904,7 +2009,6 @@ async function boot() {
     }, { once: true });
     field.setScene(SCENES[sceneName]);
     field.start();
-    if (touch && !reduced) phoneField();
     if (!touch) {
       field.addEventListener("ready", () => startEngineSoon(800), { once: true });
       setTimeout(() => startEngineSoon(0), 20000);           // a map that is slow to come does not hold it back for ever
@@ -1925,75 +2029,8 @@ boot();
 if (new URLSearchParams(location.search).has("debug")) window.__jaden = { field, engine };
 
 // ------------------------------------------------------------------------------------------------ the phone's own parts
-// On a phone the page is a map app (style.css: "The phone, designed for the phone"). These are the parts it needs
-// that the desktop does not have: a strip of chapters under the bar, dots under the rows that swipe, and an answer
-// that shows its working on request.
+// On a phone an answer shows its working on request.
 {
-  // the chapters: one segment per chapter, filled as far as it has been read; a tap goes there
-  const chapters = $$("main > section[id]");
-  const strip = document.createElement("nav");
-  strip.className = "chapters";
-  strip.setAttribute("aria-label", "Chapters");
-  strip.innerHTML = chapters.map((sec) => `<button type="button" data-to="${sec.id}" aria-label="${esc(sec.querySelector("h1, h2")?.textContent || sec.id)}"><i></i></button>`).join("");
-  document.body.appendChild(strip);
-  const fills = [...strip.querySelectorAll("i")];
-  let queued = false;
-  const paint = () => {
-    queued = false;
-    if (!phoneMQ.matches) return;
-    const mid = scrollY + innerHeight * 0.5;
-    chapters.forEach((sec, k) => {
-      const top = sec.offsetTop, h = sec.offsetHeight || 1;
-      fills[k].style.setProperty("--p", Math.max(0, Math.min(1, (mid - top) / h)).toFixed(3));
-    });
-    // (it steps aside while something is being typed, when the field rises under the bar)
-    const typing = !!document.activeElement?.matches?.("input, textarea");
-    strip.classList.toggle("show", scrollY > innerHeight * 0.35 && !typing);
-  };
-  const ask = () => { if (!queued) { queued = true; requestAnimationFrame(paint); } };
-  addEventListener("scroll", ask, { passive: true });
-  addEventListener("resize", ask);
-  addEventListener("focusin", ask);
-  addEventListener("focusout", ask);
-  phoneMQ.addEventListener?.("change", ask);
-  paint();
-  strip.addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-to]");
-    if (!b) return;
-    const sec = document.getElementById(b.dataset.to);
-    if (sec) scrollTo({ top: sec.offsetTop, behavior: reduced ? "auto" : "smooth" });
-  });
-
-  // the hint to touch the map sits on the map itself
-  const hint = $(".hero .touch-hint"), heroWin = $(".hero-window"), hintHome = $(".hero .cta");
-  const placeHint = () => {
-    if (!hint || !heroWin || !hintHome) return;
-    if (phoneMQ.matches && hint.parentElement !== heroWin) heroWin.appendChild(hint);
-    else if (!phoneMQ.matches && hint.parentElement === heroWin) hintHome.after(hint);
-  };
-  phoneMQ.addEventListener?.("change", placeHint);
-  placeHint();
-
-  // the rows that swipe: a dot per card, the one in view lit
-  for (const rail of $$(".how-steps, .stats, #featGrid")) {
-    const dots = document.createElement("div");
-    dots.className = "rail-dots";
-    dots.setAttribute("aria-hidden", "true");
-    rail.after(dots);
-    const sync = () => {
-      const cards = [...rail.children].filter((c) => c.offsetParent !== null);
-      if (dots.childElementCount !== cards.length) dots.innerHTML = cards.map(() => "<i></i>").join("");
-      const left = rail.scrollLeft + rail.clientWidth * 0.35;
-      let on = 0;
-      cards.forEach((c, k) => { if (c.offsetLeft - rail.offsetLeft <= left) on = k; });
-      if (rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 4) on = cards.length - 1;
-      [...dots.children].forEach((d, k) => d.classList.toggle("on", k === on));
-    };
-    rail.addEventListener("scroll", sync, { passive: true });
-    addEventListener("resize", sync);
-    sync();
-  }
-
   // the answer first: on a phone, how JADEN decided and the rest of its working fold under one control
   const foldable = ".parts-hint, .facts-grid, .sec-label, .why, details.json";
   let folding = false;

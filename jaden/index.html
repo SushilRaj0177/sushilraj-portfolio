@@ -69,11 +69,11 @@
 <link rel="preload" href="assets/fonts/plex-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <!-- the Japanese faces are asked for by the script at the top, as the device and the language need them -->
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;700&amp;family=M+PLUS+1:wght@100..900&amp;display=swap"></noscript>
-<link rel="stylesheet" href="assets/style.css?v=c39">
+<link rel="stylesheet" href="assets/style.css?v=c40">
 <noscript><style>.rv, .words, .words .w { opacity: 1 !important; transform: none !important; filter: none !important; }</style></noscript>
-<link rel="modulepreload" href="assets/app.js?v=c34">
-<link rel="modulepreload" href="assets/field.js?v=c28">
-<link rel="modulepreload" href="assets/i18n.js?v=c25">
+<link rel="modulepreload" href="assets/app.js?v=c35">
+<link rel="modulepreload" href="assets/field.js?v=c29">
+<link rel="modulepreload" href="assets/i18n.js?v=c26">
 <link rel="modulepreload" href="assets/engine.js?v=c7">
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "JADEN",
@@ -137,15 +137,33 @@
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
       <span class="t">GitHub</span>
     </a>
+    <a class="bar-try" href="#try" data-i18n="nav.try">Try</a>
+    <button class="menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="phoneMenu" aria-label="Menu"><i></i><i></i></button>
   </div>
 </header>
 <div class="engine-pop" id="enginePop" role="dialog" aria-label="Engine" hidden></div>
+<!-- a phone's menu: the sections, the language and the code, over the page -->
+<div class="pmenu" id="phoneMenu" hidden>
+  <nav class="pmenu-nav" aria-label="Sections">
+    <a href="#try" style="--i:0"><b>01</b><span data-i18n="nav.try">Try</span></a>
+    <a href="#how" style="--i:1"><b>02</b><span data-i18n="nav.how">How it works</span></a>
+    <a href="#evidence" style="--i:2"><b>03</b><span data-i18n="nav.evidence">Evidence</span></a>
+    <a href="#features" style="--i:3"><b>04</b><span data-i18n="nav.features">Features</span></a>
+    <a href="#use" style="--i:4"><b>05</b><span data-i18n="nav.use">Use it</span></a>
+    <a href="#paper" style="--i:5"><b>06</b><span data-i18n="nav.paper">Paper</span></a>
+  </nav>
+  <div class="pmenu-foot">
+    <button class="pm-pill" id="pmLang" type="button" lang="ja" data-i18n="lang.switch">日本語</button>
+    <a class="pm-pill" href="https://github.com/SushilRaj0177/JADEN" target="_blank" rel="noopener">GitHub<span aria-hidden="true">↗</span></a>
+    <a class="pm-back" href="https://sushilraj.dev/" data-i18n="back">← sushilraj.dev</a>
+  </div>
+</div>
 
 <main>
   <!-- ======================================================================== hero -->
   <section class="hero" id="top" data-scene="hero" aria-labelledby="hero-title">
     <div class="hero-window" aria-hidden="true"></div>
-    <div class="hero-inner sheet">
+    <div class="hero-inner">
       <p class="eyebrow rv"><b>JADEN</b><span class="sep"></span><span data-i18n="hero.eyebrow">Japanese address engine</span><span class="sep"></span><span id="heroVersion">v0.3 · MIT</span></p>
       <svg class="fx" width="0" height="0" aria-hidden="true" focusable="false">
         <!-- the emphasised word's lower edge: eaten into grains and scattered, slowly shifting -->
@@ -169,7 +187,6 @@
         <a class="btn btn-jade" href="#try"><span data-i18n="hero.try">Try it live</span><span class="arrow" aria-hidden="true">↓</span></a>
         <a class="btn btn-ghost" href="https://github.com/SushilRaj0177/JADEN" target="_blank" rel="noopener"><span data-i18n="hero.code">Source on GitHub</span><span class="arrow" aria-hidden="true">↗</span></a>
       </div>
-      <p class="touch-hint rv" style="--d:620" data-i18n="hero.touch" aria-hidden="true">Touch the dark · tilt your phone</p>
       <ul class="facts rv" style="--d:700">
         <li><b>191,100</b><span data-i18n="fact.towns">registered towns</span></li>
         <li><b>1,918</b><span data-i18n="fact.munis">municipalities</span></li>
@@ -180,10 +197,19 @@
     <div class="scroll-cue" aria-hidden="true"><i></i><span data-i18n="hero.scroll">Scroll</span></div>
   </section>
 
+  <!-- on a phone, addresses JADEN has read run past like a train's destination board: jade answered, amber can't tell,
+       red no such place -->
+  <div class="marquee" aria-hidden="true" lang="ja">
+    <div class="mq-track">
+      <div class="mq-set"><span class="ok">芝公園4丁目2番8号</span><span class="amb">錦町1-2 ・ 93か所</span><span class="ok">寺町通御池上る → 中京区</span><span class="ok">北1条西2丁目</span><span class="bad">東京タワー</span><span class="ok">鳩ヶ谷市 → 川口市</span><span class="ok">霞ヶ関 ＝ 霞が関</span><span class="ok">芝公圓 → 芝公園</span></div>
+      <div class="mq-set"><span class="ok">芝公園4丁目2番8号</span><span class="amb">錦町1-2 ・ 93か所</span><span class="ok">寺町通御池上る → 中京区</span><span class="ok">北1条西2丁目</span><span class="bad">東京タワー</span><span class="ok">鳩ヶ谷市 → 川口市</span><span class="ok">霞ヶ関 ＝ 霞が関</span><span class="ok">芝公圓 → 芝公園</span></div>
+    </div>
+  </div>
+
   <!-- ======================================================================== console -->
   <section class="console" id="try" data-scene="console" aria-labelledby="try-title">
     <div class="console-grid">
-      <div class="console-main sheet">
+      <div class="console-main">
         <div class="console-head">
           <p class="kicker" data-i18n="con.kicker">01 — Try it</p>
           <h2 id="try-title" class="title" data-i18n-html="con.title">Type any Japanese address. It all runs <em>on your device.</em></h2>
@@ -270,6 +296,8 @@
             <div class="chips" data-chips="audit"></div>
           </form>
 
+          <button class="engine-line" id="engineLine" type="button" data-state="idle"><span id="engineLineText" data-i18n="engine.idle">Load engine</span></button>
+          <div class="map-card" aria-hidden="true"></div>
           <div class="result" id="result" aria-live="polite"></div>
           </div>
         </div>
@@ -281,9 +309,11 @@
 
   <!-- ======================================================================== how -->
   <section class="how" id="how" data-scene="stream" aria-labelledby="how-title">
-    <div class="sheet sheet-wrap">
-    <p class="kicker" data-i18n="how.kicker">02 — How it works</p>
-    <h2 id="how-title" class="title" data-i18n-html="how.title">Five steps, and a refusal to <em>guess.</em></h2>
+    <div class="cover">
+      <div class="cover-win" aria-hidden="true"></div>
+      <p class="kicker" data-i18n="how.kicker">02 — How it works</p>
+      <h2 id="how-title" class="title" data-i18n-html="how.title">Five steps, and a refusal to <em>guess.</em></h2>
+    </div>
     <div class="how-grid">
       <ol class="how-steps">
         <li class="how-step on" data-step="1"><span class="num">01</span><h3><span data-i18n="how.s1.t">Clean</span><span class="jp-sub" lang="ja">整える</span></h3><p data-i18n="how.s1.p">Full-width characters, a dozen kinds of dashes, postal marks, kanji numerals and variant kanji are folded into one form — without touching place names that contain numbers, like 六本木 or 八王子.</p></li>
@@ -299,12 +329,10 @@
         </div>
       </div>
     </div>
-    </div>
   </section>
 
   <!-- ======================================================================== evidence -->
   <section class="evidence" id="evidence" data-scene="sea" aria-labelledby="ev-title">
-    <div class="sheet sheet-wrap">
     <p class="kicker" data-i18n="ev.kicker">03 — Evidence</p>
     <h2 id="ev-title" class="title" data-i18n-html="ev.title">Tested on millions of real addresses — with the rules <em>written down first.</em></h2>
     <p class="sub" data-i18n="ev.sub">Two blind tests were pre-registered: the data, the measures and the predictions were published before JADEN saw the data. Every result is reported, including the predictions that failed.</p>
@@ -314,6 +342,8 @@
       <article class="stat glass rv" style="--d:200"><div class="v">0.28<small>–</small>0.38<small>%</small></div><p data-i18n-html="ev.s3">wrong among JADEN’s answers when the city is left out — against <b>21–23%</b> for the most-used alternative.</p><span class="src" data-i18n="ev.s3.src">Blind tests 1 and 2, town-only input</span></article>
       <article class="stat glass rv" style="--d:300"><div class="v">91<small>–</small>99<small>%</small></div><p data-i18n-html="ev.s4">of addresses written with since-merged municipalities placed correctly — about <b>1%</b> of answers wrong, or fewer.</p><span class="src" data-i18n="ev.s4.src">MLIT public facilities (2006) · welfare facilities (2011)</span></article>
     </div>
+    <div class="ev-portal" aria-hidden="true"></div>
+    <p class="lens-cap" data-i18n="lens.cap">Kyoto’s grid, where an address is a street, a crossing and a direction.</p>
     <div class="chart-wrap glass rv">
       <div class="chart" id="chart" role="img" aria-label="Share of inputs answered against wrong answers among them, for JADEN and jageocoder"></div>
       <div>
@@ -322,12 +352,10 @@
         <p class="honest" data-i18n-html="ev.honest"><b>An honest caveat.</b> When the alternative (jageocoder) is also allowed to decline on ambiguous matches, it beats JADEN at the coverage it reaches. JADEN’s edge is a controllable, calibrated operating point near 1% error — not better ranking. The paper says so.</p>
       </div>
     </div>
-    </div>
   </section>
 
   <!-- ======================================================================== features -->
   <section class="features" id="features" data-scene="feat" aria-labelledby="ft-title">
-    <div class="sheet sheet-wrap">
     <p class="kicker" data-i18n="ft.kicker">04 — Features</p>
     <h2 id="ft-title" class="title" data-i18n-html="ft.title">One engine for every <em>address job.</em></h2>
     <div class="feat-grid" id="featGrid">
@@ -339,13 +367,11 @@
       <article class="feat glass rv"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 11A10.5 10.5 0 1015 4.5"/><path d="M5 4.5v6.5h6.5"/><path d="M15 9.5V15l4 2.5"/></svg><h3 data-i18n="f13.t">Municipal history</h3><p data-i18n="f13.p">Retired codes and pre-merger names, mapped to today.</p><code lang="ja">112267 鳩ヶ谷市 <span class="k">→</span> 112038 川口市</code></article>
     </div>
     <p class="feat-more rv"><b data-i18n="ft.more">Also</b> <span id="featMore"></span></p>
-    <div class="feat-progress" aria-hidden="true"><i id="featProgress"></i></div>
-    </div>
   </section>
 
   <!-- ======================================================================== use -->
   <section class="use" id="use" data-scene="use" aria-labelledby="use-title">
-    <div class="use-grid sheet">
+    <div class="use-grid">
       <div>
         <p class="kicker" data-i18n="use.kicker">05 — Use it</p>
         <h2 id="use-title" class="title" data-i18n-html="use.title">Python 3.10+. No dependencies. <em>Works offline.</em></h2>
@@ -420,7 +446,6 @@ compare_addresses   suggest_addresses
 
   <!-- ======================================================================== paper -->
   <section class="paper" id="paper" data-scene="paper" aria-labelledby="paper-title">
-    <div class="sheet sheet-wrap">
     <p class="kicker" data-i18n="paper.kicker">06 — Paper</p>
     <div class="paper-grid">
       <div class="paper-main rv">
@@ -452,7 +477,6 @@ compare_addresses   suggest_addresses
 }</pre>
       </div>
     </div>
-    </div>
   </section>
 
 </main>
@@ -464,7 +488,6 @@ compare_addresses   suggest_addresses
 
 <footer data-scene="fabric" id="footer">
   <div class="fabric-stage"><p class="sky-cap" data-i18n="sky.cap">Every registered town in Japan, standing as tall as its neighbourhood is crowded.</p></div>
-  <div class="sheet sheet-wrap">
   <div class="foot-grid">
     <div class="foot-about">
       <h3 data-i18n="foot.about">About</h3>
@@ -492,9 +515,9 @@ compare_addresses   suggest_addresses
     </div>
   </div>
   <div class="foot-bottom"><span id="buildInfo">JADEN</span><a href="#top" data-i18n="foot.top">Back to top</a></div>
-  </div>
+  <p class="foot-mark" aria-hidden="true">JADEN</p>
 </footer>
 
-<script type="module" src="assets/app.js?v=c34"></script>
+<script type="module" src="assets/app.js?v=c35"></script>
 </body>
 </html>
