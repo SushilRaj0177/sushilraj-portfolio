@@ -17,7 +17,7 @@ const rnd01 = (x) => (hashU(x >>> 0) >>> 8) / 16777216;
 
 // The pointer's lens over all of Japan (world units); closer in it scales with the view.
 const LENS_R2 = 0.62, LENS_LIFT = 1.3, LENS_PUSH = 0.14;
-export const FORM = { NEBULA: 0, MAP: 1, STREAM: 2, SEA: 3, FABRIC: 4 };
+export const FORM = { NEBULA: 0, MAP: 1, STREAM: 2, SEA: 3, FABRIC: 4, KYOTO: 5 };
 const HI_W = 2048;
 
 // ------------------------------------------------------------------------------------------------ math
@@ -71,6 +71,7 @@ precision highp float;
 layout(location = 0) in vec2 aGeo;
 layout(location = 1) in float aMuni;
 layout(location = 2) in vec2 aWord;      // x: how crowded the town's place is, so how tall it stands in the footer's skyline
+layout(location = 3) in vec4 aKyo;       // the phone lens's Kyoto (kyoto.js): where the light stands in the real city, and what it is
 uniform mat4 uPV;
 uniform vec2 uOff;
 uniform float uTime, uMotion, uProg, uStagger, uSize, uDpr, uGain, uHiOn, uPulse, uAlarm, uIntro, uNoise;
@@ -89,6 +90,11 @@ uniform float uTrailN;
 uniform vec4 uHov;         // the municipality under the pointer, and the one it just left: index, strength, index, strength
 uniform vec3 uEmph;        // the part of the address pointed at in the result: its prefecture, its municipality, its place
 uniform float uStreets;    // how loud the city's avenues and traffic are: quieter on a phone, where the words fill the width
+uniform vec4 uKyo;         // the real Kyoto: its middle (metres), units a metre, how much taller than true
+uniform vec4 uStA, uStB;   // an address's street, and the street it crosses (pieces of them, in place)
+uniform vec4 uKyoA;        // how far each has lit from the crossing, and how strongly: street, -, crossing street, -
+uniform vec4 uComet;       // from the crossing to the town along the street
+uniform vec2 uCometT;      // how far the light has run there (0 to 1), and how strongly
 uniform sampler2D uHi;     // per municipality: the place found, places it could be, where a wrong code points, its prefecture
 out vec3 vCol;
 
@@ -173,8 +179,37 @@ vec3 city(vec3 r, float t, inout vec2 tag) {
   return vec3(x, y, z);
 }
 
+// The phone lens: Kyoto as it is. Every light stands where the 国土地理院 map puts it (kyoto.js): lamps down the true
+// centre-lines of the streets, windows over the real buildings, light on the Kamo river, traffic both ways on the
+// avenues. The ground is flat; the castle, the palace grounds and the temples are dark because nothing is built there.
+vec3 kyoto(vec4 k, vec3 r, float t, inout vec2 tag) {
+  vec2 m = k.xy * 0.1;
+  if (k.w > 47.5) {                                          // traffic: each light runs a stretch of its avenue and fades
+    float c = k.w - 48.0, dir = mod(c, 2.0) * 2.0 - 1.0;     // at the ends, so the avenue flows without a seam
+    float s = fract(r.x * 7.0 + t * (0.02 + 0.03 * r.z));
+    float o = (s - 0.5) * 300.0 * dir;
+    if (c > 1.5) m.x += o; else m.y += o;
+    tag.x = sin(3.14159 * s);
+  } else if (k.w > 31.5) {                                   // the river: light drifting downstream
+    float s = fract(r.x * 5.0 + t * 0.045);
+    m.y -= s * 36.0;
+    tag.y = -sin(3.14159 * s);
+  } else if (k.w > 15.5) {
+    tag.x = k.w > 18.5 ? 0.08 : 0.0;                         // the high-rises' windows a little brighter
+  } else {
+    tag.x = 0.08 + 0.06 * k.w;                               // lamps, brighter on the wider streets
+  }
+  return vec3((m - uKyo.xy) * uKyo.z, k.z * 0.1 * uKyo.z * uKyo.w);
+}
+float segD(vec2 q, vec4 s) {
+  vec2 d = s.zw - s.xy;
+  float h = clamp(dot(q - s.xy, d) / max(dot(d, d), 1e-9), 0.0, 1.0);
+  return length(q - s.xy - d * h);
+}
+
 vec3 formation(int f, vec2 g, vec2 w, vec3 r, float t, inout vec2 tag) {
   if (f == 1) return vec3(g, 0.0);
+  if (f == 5) return kyoto(aKyo, r, t, tag);
   if (f == 4) return skyline(g, w.x, r, t, tag);
   if (f == 3) return city(r, t, tag);
   if (f == 2) {
@@ -219,7 +254,8 @@ void main() {
   pos.z += onMap * (sin(pos.x * 1.7 + t * 0.6 + r.x * 6.28) + sin(pos.y * 1.3 - t * 0.5 + r.z * 6.28)) * 0.035;
   pos.xy += (vec2(fract(r.x * 31.7), fract(r.z * 17.3)) - 0.5) * uNoise * 0.7 * onMap;   // messy, then clean
 
-  float onSea = (uTo == 3 ? p : 0.0) + (uFrom == 3 ? 1.0 - p : 0.0);
+  float onKyo = (uTo == 5 ? p : 0.0) + (uFrom == 5 ? 1.0 - p : 0.0);
+  float onSea = (uTo == 3 ? p : 0.0) + (uFrom == 3 ? 1.0 - p : 0.0) + onKyo;
   float onFab = (uTo == 4 ? p : 0.0) + (uFrom == 4 ? 1.0 - p : 0.0);
 #ifdef STILL
   float lens = 0.0, rip = 0.0;                             // the pointer moves nothing on a still map
@@ -234,13 +270,18 @@ void main() {
   pos.z += rip * uLens.y * 0.12 * uMotion;
 #endif
 
-  float ping = 0.0, pingA = 0.0, rain = 0.0, spore = 0.0;
+  float ping = 0.0, pingA = 0.0, rain = 0.0, spore = 0.0, kp = 0.0;
 #ifndef STILL
   if (uAmb.y + uAmb.z > 0.001) for (int k = 0; k < 12; k++) {
     vec4 D = uDrops[k];
     if (D.w <= 0.0) continue;
     float dd = length(pos.xy - D.xy);
     float life = clamp(1.0 - D.z / 2.6, 0.0, 1.0);
+    if (D.w > 2.5) {                                         // Kyoto: a small ring where the address is, as wide as a block
+      float kw = 9.0 * uKyo.z;
+      kp += life * (exp(-pow((dd - D.z * 46.0 * uKyo.z) / kw, 2.0)) * 0.7 + exp(-dd * dd / (kw * kw * 0.6)) * life);
+      continue;
+    }
     // an address lands: a small ring, jade where JADEN answered, amber where it declined
     float pv = life * (exp(-pow((dd - D.z * 0.32) / 0.07, 2.0)) * 0.5 + exp(-dd * dd / 0.008) * life * 0.95);
     if (D.w > 1.5) pingA += pv; else ping += pv;
@@ -249,6 +290,7 @@ void main() {
   }
   ping *= onMap * uAmb.y; pingA *= onMap * uAmb.y;
   rain *= onSea * uAmb.z;
+  kp *= onKyo;
   pos.z += rain * 0.4 * uMotion;
   // the paper: now and then a light lifts off the map like a spore and settles back
   spore = (uAmb.w > 0.0 && r.y < 0.3) ? pow(max(0.0, sin(uTime * 0.21 + r.x * 61.0)), 30.0) * onMap * uAmb.w * uMotion : 0.0;
@@ -296,6 +338,23 @@ void main() {
   float emIn = max(hi.a * uEmph.x, hi.r * uEmph.y);
   float emOn = max(uEmph.x, uEmph.y) * onMap;
 
+  // Kyoto: an address read the Kyoto way. Its street lights from the crossing outward, the crossing street more faintly,
+  // and a light runs from the crossing the way the address says, to the town.
+  float kyHi = 0.0;
+  if (onKyo > 0.001 && uKyoA.y + uKyoA.w + uCometT.y > 0.001) {
+    vec2 q = pos.xy;
+    float kw = 7.0 * uKyo.z, kw2 = kw * kw, run = length(q - uComet.xy);
+    float dA = segD(q, uStA), dB = segD(q, uStB);
+    kyHi += uKyoA.y * exp(-dA * dA / kw2) * (smoothstep(uKyoA.x, uKyoA.x * 0.6, run) * 0.75 + exp(-pow((run - uKyoA.x) / (2.0 * kw), 2.0)) * 1.3);
+    kyHi += uKyoA.w * exp(-dB * dB / kw2) * (smoothstep(uKyoA.z, uKyoA.z * 0.6, run) * 0.4 + exp(-pow((run - uKyoA.z) / (2.0 * kw), 2.0)) * 0.7);
+    vec2 cd = uComet.zw - uComet.xy;
+    float cs = clamp(dot(q - uComet.xy, cd) / max(dot(cd, cd), 1e-9), 0.0, 1.0);
+    vec2 cq = q - uComet.xy - cd * cs, hq = q - uComet.xy - cd * uCometT.x;
+    float trail = exp(-dot(cq, cq) / kw2) * step(cs, uCometT.x) * cs / max(uCometT.x, 1e-3);
+    kyHi += uCometT.y * (exp(-dot(hq, hq) / (kw2 * 2.2)) * 2.4 + trail * 1.3);
+    kyHi *= onKyo;
+  }
+
   vec4 clip = uPV * vec4(pos, 1.0);
   clip.xy += uOff * clip.w;
   // Over the city the pointer is a loupe: light from behind it is bent outward into a ring that travels with it, the
@@ -314,11 +373,15 @@ void main() {
   gl_Position = clip;
 
   float tw = 0.72 + 0.28 * sin(t * (0.5 + r.z * 2.2) + r.x * 40.0);
+  float wat = max(0.0, -tag.y) * onKyo;                      // Kyoto's river
+  tw += wat * 0.5 * sin(t * 5.0 + r.x * 90.0);
   float base = mix(0.42, 0.26, uHiOn * onMap) * tw * (1.0 + onFab * 0.6) * (1.0 - 0.55 * emOn * (1.0 - emIn));
   // in the skyline, windows go dark and light again now and then
   base *= 1.0 - onFab * 0.45 * step(0.62, fract(r.x * 53.0 + floor(t * 0.05 + r.z * 9.0) * 0.618));
   base *= 1.0 - onFab * (0.35 - 0.35 / (1.0 + aWord.x * 1.5));
+  base *= 1.0 - onKyo * (aKyo.w > 15.5 && aKyo.w < 31.5 ? 0.45 : 0.0);   // in Kyoto the windows sit back from the streets
   vec3 col = mix(vec3(0.05, 0.42, 0.29), vec3(0.42, 1.0, 0.77), r.z * r.z) * base;
+  col = mix(col, vec3(0.10, 0.62, 0.66) * base * 1.5, min(1.0, wat * 1.4));
   col += hi.a * (1.0 - hi.r) * vec3(0.16, 0.62, 0.46) * 0.2;                      // its prefecture, faintly
   col += hi.r * vec3(0.30, 1.00, 0.72) * (1.2 + 0.25 * sin(uTime * 1.6 + r.x * 0.8));   // the place found breathes
   col += hi.g * vec3(1.00, 0.62, 0.18) * 1.45;
@@ -336,6 +399,7 @@ void main() {
   col += ping * vec3(0.55, 1.00, 0.82) + pingA * vec3(1.00, 0.72, 0.32) + rain * vec3(0.40, 0.95, 0.80) * 2.0 + spore * vec3(0.45, 1.00, 0.80) * 0.7;
   col += sel * vec3(0.62, 1.00, 0.86) * 1.7;
   col += tr * vec3(0.55, 1.00, 0.85) * 1.3;
+  col += (kyHi * 1.4 + kp * 1.3) * vec3(0.55, 1.00, 0.86);
   col += (wake * 0.8 + max(rip, 0.0) * 0.2) * vec3(0.50, 1.00, 0.84);
   col *= mix(1.0, uStreets, onSea * step(0.9, tag.x));                           // the traffic itself, as loud
   col = mix(col, vec3(dot(col, vec3(0.33)) * 1.6, col.g * 0.25, col.b * 0.2), uAlarm * 0.85);
@@ -343,7 +407,7 @@ void main() {
   col *= 1.0 - smoothstep(uFog.x, uFog.y, clip.w) * 0.6;    // far lights sink into haze
   vCol = col;
   float zf = pow(20.0 / max(clip.w, 0.5), 0.35);          // points grow slowly as the camera comes closer
-  float size = uSize * (1.0 + hiAmt * 1.1 + near * 0.9 + lens * 0.9 + wave * 1.4 + (ping + pingA) * 1.4 + rain * 0.9 + spore * 0.6 + sel * 2.4 + tr * 1.3 + wake * 0.8 + lensRing * 1.4 + hov * 0.4 + emIn * 0.6 + street * 0.5 + blink * 1.2) * zf * mix(1.0, 0.75 + 0.45 * fract(r.y * 41.0), onFab);
+  float size = uSize * (1.0 + hiAmt * 1.1 + near * 0.9 + lens * 0.9 + wave * 1.4 + (ping + pingA) * 1.4 + rain * 0.9 + spore * 0.6 + sel * 2.4 + tr * 1.3 + wake * 0.8 + lensRing * 1.4 + hov * 0.4 + emIn * 0.6 + street * 0.5 + blink * 1.2 + kyHi * 1.1 + kp * 1.1) * zf * mix(1.0, 0.75 + 0.45 * fract(r.y * 41.0), onFab);
   gl_PointSize = clamp(size * uDpr, 1.0, 9.0 * uDpr);
 }`;
 
@@ -539,7 +603,8 @@ export class Field extends EventTarget {
     this.prog = prog;
     this.u = {};
     for (const n of ["uPV", "uOff", "uTime", "uMotion", "uProg", "uStagger", "uSize", "uDpr", "uGain", "uHiOn", "uPulse", "uAlarm", "uIntro",
-      "uFrom", "uTo", "uMouse", "uCursor", "uFog", "uNoise", "uTrail", "uTrailN", "uLens", "uFocus", "uHi", "uAmb", "uDrops", "uSel", "uTouch", "uHov", "uEmph", "uStreets"]) this.u[n] = gl.getUniformLocation(prog, n);
+      "uFrom", "uTo", "uMouse", "uCursor", "uFog", "uNoise", "uTrail", "uTrailN", "uLens", "uFocus", "uHi", "uAmb", "uDrops", "uSel", "uTouch", "uHov", "uEmph", "uStreets",
+      "uKyo", "uStA", "uStB", "uKyoA", "uComet", "uCometT"]) this.u[n] = gl.getUniformLocation(prog, n);
     this.vao = gl.createVertexArray();
     this.hiTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.hiTex);
@@ -651,8 +716,28 @@ export class Field extends EventTarget {
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 0, 0);
     this.wordBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.wordBuf); gl.bufferData(gl.ARRAY_BUFFER, this.word, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
+    this.uploadKyoto();
     gl.bindVertexArray(null);
   }
+  uploadKyoto() {
+    const gl = this.gl;
+    gl.bindVertexArray(this.vao);
+    if (this.kyo) {
+      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, this.kyo.pos, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.SHORT, false, 0, 0);
+    } else { gl.disableVertexAttribArray(3); gl.vertexAttrib4f(3, 0, 0, 0, 0); }
+    gl.bindVertexArray(null);
+    this.dirty = true;
+  }
+  // The phone lens's Kyoto (kyoto.js): a light's place in the real city for every light, the middle of what the lens
+  // shows (metres east and north) and how many metres a unit of the scene is
+  setKyoto(k) {
+    this.kyo = { ...k, hi: null };
+    if (this.ready) this.uploadKyoto();
+  }
+  kyoWorld(x, y) { const k = this.kyo; return [(x - k.cx) / k.m, (y - k.cy) / k.m]; }
+  // a ring where an address is found in Kyoto (metres)
+  kyoPing(x, y) { const [wx, wy] = this.kyoWorld(x, y); this.drops.push({ x: wx, y: wy, t0: this.time, life: 2.6, w: 3 }); }
 
   buildGrid() {
     const cell = 0.06, grid = new Map();
@@ -1160,6 +1245,12 @@ export class Field extends EventTarget {
       const fp = this.focus;
       gl.uniform4f(u.uFocus, fp ? fp[0] : 0, fp ? fp[1] : 0, this.lensScale, fp ? 1 : 0);
       gl.uniform1f(u.uPulse, fp && !this.soft ? ((this.time - this.focusT) % 4.2) : 4.2);   // 4.2: the wave has gone
+      const ky = this.kyo, kh = ky?.hi;
+      gl.uniform4f(u.uKyo, ky ? ky.cx : 0, ky ? ky.cy : 0, ky ? 1 / ky.m : 1, ky ? ky.lift : 1);
+      const seg = (s) => { if (!s) return [0, 0, 0, 0]; const a = this.kyoWorld(s[0], s[1]), b = this.kyoWorld(s[2], s[3]); return [a[0], a[1], b[0], b[1]]; };
+      gl.uniform4fv(u.uStA, seg(kh?.a)); gl.uniform4fv(u.uStB, seg(kh?.b)); gl.uniform4fv(u.uComet, seg(kh?.comet));
+      gl.uniform4f(u.uKyoA, kh ? kh.reachA / ky.m : 0, kh ? kh.strA : 0, kh ? kh.reachB / ky.m : 0, kh ? kh.strB : 0);
+      gl.uniform2f(u.uCometT, kh ? kh.cometT : 0, kh ? kh.cometS : 0);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.hiTex); gl.uniform1i(u.uHi, 0);
       gl.bindVertexArray(this.vao);
       gl.drawArrays(gl.POINTS, 0, this.drawCount);
@@ -1195,7 +1286,7 @@ export class Field extends EventTarget {
       const vao = gl.createVertexArray();
       made.push(() => gl.deleteVertexArray(vao));
       gl.bindVertexArray(vao);
-      [2, 1, 2].forEach((n, i) => { buf(new Float32Array(n)); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 0, 0); });
+      [2, 1, 2, 4].forEach((n, i) => { buf(new Float32Array(n)); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 0, 0); });
       gl.useProgram(this.prog); gl.uniform1i(this.u.uHi, 0);
       gl.drawArrays(gl.POINTS, 0, 1);
       if (this.lineProg) {
@@ -1231,7 +1322,7 @@ export class Field extends EventTarget {
     const key = [this.ready ? 1 : 0, this.canvas.width, this.canvas.height, this.drawCount, this.sceneId, c.tx, c.ty, c.dist, c.pitch, c.yaw,
       c.offX, c.offY, f.prog, f.from, f.to, this.gain, this.hiOn, this.alarm, this.intro, this.noise, this.bordersOn, this.borders.size, vis,
       this.bloom ?? 0.6, ...this.amb, this.selShown, this.selStr, hv.a, hv.as, hv.b, hv.bs, ...this.emph, fp ? fp[0] : 0, fp ? fp[1] : 0,
-      this.lensScale, fg[0], fg[1], this.scene?.streets ?? 1];
+      this.lensScale, fg[0], fg[1], this.scene?.streets ?? 1, this.kyo?.hi?.id ?? -1, this.kyo ? 1 : 0];
     if (this.motion) key.push(m.wx, m.wy, m.ez, m.sx, m.sy, this.trail.length);
     return key;
   }

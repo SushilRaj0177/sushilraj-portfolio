@@ -11,7 +11,7 @@
   canvas { position: fixed; inset: 0; width: 1200px; height: 630px; }
   .veil { position: fixed; inset: 0; background: linear-gradient(90deg, rgba(2, 8, 7, .96) 0%, rgba(2, 8, 7, .8) 40%, rgba(2, 8, 7, 0) 60%); }
   .brand { position: fixed; left: 72px; top: 112px; font: 600 19px "IBM Plex Sans", sans-serif; letter-spacing: .26em; }
-  h1 { position: fixed; left: 72px; top: 170px; margin: 0; width: 580px; font: 500 66px/1.05 "Instrument Sans", sans-serif; letter-spacing: -.02em; }
+  h1 { position: fixed; left: 72px; top: 170px; margin: 0; width: 600px; font: 500 60px/1.08 "Instrument Sans", sans-serif; letter-spacing: -.02em; }
   h1 em { font-style: normal; color: #74f0c2; }
   p { position: fixed; left: 72px; top: 352px; margin: 0; white-space: nowrap; font-size: 20px; line-height: 1.5; color: #a7c1b6; }
   .url { position: fixed; left: 72px; top: 486px; font-size: 17px; color: #6f8a7f; letter-spacing: .01em; }
@@ -24,10 +24,10 @@
 <div id="win" style="position:fixed;left:520px;top:24px;right:24px;bottom:64px;pointer-events:none"></div>
 <div class="veil"></div>
 <div class="brand">JADEN</div>
-<h1>Knowing when you <em>don’t</em> know where.</h1>
-<p>Japanese addresses, verified against official registers,<br>and no guessing when it can’t tell.<br>Try it live in your browser.</p>
+<h1>Read and check<br>Japanese <em>addresses.</em></h1>
+<p>JADEN checks each part of a Japanese address<br>against official government data, and lists every<br>match when more than one place fits.</p>
 <div class="url">sushilraj.dev/jaden</div>
-<div class="tick">錦町1-2 · 93 possible places · not guessing</div>
+<div class="tick">錦町1-2 · a town in 93 municipalities</div>
 <script type="module">
   import { Field, FORM } from "../assets/field.js";
   const examples = await (await fetch("../data/examples.json")).json();

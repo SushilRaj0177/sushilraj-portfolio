@@ -952,6 +952,7 @@ html[lang="ja"] h3, html[lang="ja"] .big-verdict { word-break: auto-phrase; text
 }
 h2.title { font-weight: 500; font-variation-settings: normal; font-size: clamp(30px, 2.8vw, 46px); line-height: 1.14; letter-spacing: -.014em; }
 .display em, h2.title em, .chart-wrap h3 em { font-style: normal; font-weight: inherit; font-variation-settings: normal; }
+.chart-wrap h3 em { white-space: nowrap; }   /* town-only stays on one line */
 .big-verdict, .how-step h3, .chart-wrap h3, .paper-card h3 { font-weight: 500; font-variation-settings: normal; letter-spacing: -.01em; }
 .stat .v { font-weight: 500; font-variation-settings: normal; letter-spacing: -.02em; }
 .feat::after, .feat:hover::after { font-weight: 400; }
@@ -1270,6 +1271,17 @@ html[lang="ja"] .stag small { font-family: var(--font-jp); }
 .city .stag { translate: -50% -150%; font-size: 14px; color: var(--fg); }
 .city .stag small { color: var(--jade-300); }
 .street .stag { translate: 8px -50%; font-size: 11.5px; color: var(--fg-3); }
+/* the lens's Kyoto: the address beside its town (street, crossing, which way; the town and its ward), its two streets
+   named faintly down their lines, a north-south one written downward as on a Japanese map */
+.kyo .stag { text-shadow: 0 0 12px rgba(1, 7, 5, .98), 0 0 5px rgba(1, 7, 5, .95), 0 0 2px rgba(1, 7, 5, .9); transition: opacity .7s var(--ease-soft); }
+.kyo .stag:first-child { text-align: center; line-height: 1.35; }
+.kyo .stag:first-child span { display: block; font-size: 12.5px; color: var(--fg); }
+.kyo .stag:first-child b { font-weight: 500; font-size: 15px; color: var(--jade-100); }
+.kyo .stag:first-child small { display: inline; margin-left: .45em; font-size: 11px; color: var(--jade-300); }
+.kyo .stag:not(:first-child) { font-size: 11px; color: var(--fg-2); letter-spacing: .08em; }
+.kyo .stag.v { letter-spacing: 0; line-height: 1.12; text-align: center; }
+.kyo .stag.v i { display: block; font-style: normal; }
+.kyo .stag:not(:first-child).on { opacity: .8; }
 .street .stag.on { opacity: .55; }
 /* the skyline: each city's name over its tallest towers */
 .sky .stag { translate: -50% -100%; text-align: center; font-size: 13px; color: var(--fg); }
@@ -1484,13 +1496,13 @@ html[lang="ja"] .paper .cite-copy { font-family: var(--font-jp); }
   .pmenu-nav { display: flex; flex-direction: column; }
   .pmenu-nav a {
     display: flex; align-items: baseline; gap: 16px; padding: 7px 0; color: var(--fg); text-decoration: none;
-    font: 600 40px/1.06 var(--font-display); font-stretch: 86%; letter-spacing: -.03em;
+    font: 600 37.5px/1.06 var(--font-display); font-stretch: 86%; letter-spacing: -.03em;
     opacity: 0; transform: translateY(24px); transition: opacity .6s var(--ease-soft), transform .9s var(--ease-soft), color .4s;
   }
   .pmenu.open .pmenu-nav a { opacity: 1; transform: none; transition-delay: calc(var(--i) * 45ms + 60ms), calc(var(--i) * 45ms + 60ms), 0s; }
   .pmenu-nav a b { flex: none; min-width: 22px; font: 500 13px var(--font-sans); letter-spacing: .02em; font-variant-numeric: tabular-nums; color: var(--fg-3); }
   .pmenu-nav a.on, .pmenu-nav a.on b, .pmenu-nav a:active { color: var(--jade-300); }
-  html[lang="ja"] .pmenu-nav a { font: 500 31px/1.3 var(--font-jp-display); letter-spacing: .05em; }
+  html[lang="ja"] .pmenu-nav a { font: 500 29px/1.3 var(--font-jp-display); letter-spacing: .05em; }
   .pmenu-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; opacity: 0; transition: opacity .6s var(--ease-soft) .25s; }
   .pmenu.open .pmenu-foot { opacity: 1; }
   .pm-pill {
@@ -1513,8 +1525,8 @@ html[lang="ja"] .paper .cite-copy { font-family: var(--font-jp); }
     background: linear-gradient(to bottom, rgba(2, 8, 7, 0), rgba(2, 8, 7, .82) 96px, rgba(2, 8, 7, .94));
   }
   .hero .eyebrow { margin: 0 0 16px; gap: 6px 10px; font-size: 13px; }
-  .display { font-size: clamp(38px, 11.6vw, 52px); line-height: .99; letter-spacing: -.035em; font-weight: 600; font-stretch: 86%; max-width: none; }
-  html[lang="ja"] .display { font-size: clamp(27px, 7.7vw, 34px); line-height: 1.36; letter-spacing: .02em; font-weight: 600; }
+  .display { font-size: clamp(36px, 10.9vw, 49px); line-height: .99; letter-spacing: -.035em; font-weight: 600; font-stretch: 86%; max-width: none; }
+  html[lang="ja"] .display { font-size: clamp(25.5px, 7.2vw, 32px); line-height: 1.36; letter-spacing: .02em; font-weight: 600; }
   .hero .lede { display: none; }
   .hero .lede-short { display: block; margin: 16px 0 0; max-width: 34em; font-size: 15.5px; line-height: 1.55; color: var(--fg-2); }
   html[lang="ja"] .hero .lede-short { font-size: 14.5px; line-height: 1.85; }
@@ -1553,8 +1565,8 @@ html[lang="ja"] .paper .cite-copy { font-family: var(--font-jp); }
   .console-head { margin: 0 0 24px; }
   .console-head .sub { display: none; }
   .kicker { margin: 0 0 14px; font-size: 13.5px; }
-  h2.title { font-size: clamp(30px, 8.8vw, 38px); line-height: 1.05; letter-spacing: -.03em; font-weight: 600; font-stretch: 88%; max-width: none; }
-  html[lang="ja"] h2.title { font-size: clamp(23px, 6.5vw, 28px); line-height: 1.46; letter-spacing: .03em; font-weight: 600; max-width: none; }
+  h2.title { font-size: clamp(28px, 8.3vw, 36px); line-height: 1.05; letter-spacing: -.03em; font-weight: 600; font-stretch: 88%; max-width: none; }
+  html[lang="ja"] h2.title { font-size: clamp(21.5px, 6.1vw, 26.5px); line-height: 1.46; letter-spacing: .03em; font-weight: 600; max-width: none; }
   html:not([lang="ja"]) .console-head .title em { display: block; }
   .panel.glass { padding: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
   #toolTabs { flex-wrap: wrap; gap: 8px; padding: 0; overflow: visible; border-radius: 0; background: none; }
@@ -1633,9 +1645,9 @@ html[lang="ja"] .paper .cite-copy { font-family: var(--font-jp); }
   }
   .wave .stag { width: max-content; max-width: min(60vw, 232px); white-space: normal; text-wrap: balance; text-align: center; font-size: 14px; line-height: 1.4; translate: -50% calc(-100% - 12px); }
   .how-step h3, .how-step p, .step-visual { text-shadow: none; }
-  .how-step .num { display: block; font: 600 54px/.9 var(--font-display); font-stretch: 78%; letter-spacing: -.04em; color: var(--jade-300); }
-  .how-step h3 { margin: 14px 0 0; font: 600 28px/1.08 var(--font-display); font-stretch: 90%; letter-spacing: -.025em; }
-  html[lang="ja"] .how-step h3 { font: 600 23px/1.4 var(--font-jp-display); letter-spacing: .03em; }
+  .how-step .num { display: block; font: 600 51px/.9 var(--font-display); font-stretch: 78%; letter-spacing: -.04em; color: var(--jade-300); }
+  .how-step h3 { margin: 14px 0 0; font: 600 26px/1.08 var(--font-display); font-stretch: 90%; letter-spacing: -.025em; }
+  html[lang="ja"] .how-step h3 { font: 600 21.5px/1.4 var(--font-jp-display); letter-spacing: .03em; }
   .how-step h3 .jp-sub { font-size: 14px; margin-left: 8px; }
   .how-step p { margin: 12px 0 0; font-size: 15.5px; line-height: 1.6; }
   html[lang="ja"] .how-step p { font-size: 14.5px; line-height: 1.9; }
@@ -1659,8 +1671,8 @@ html[lang="ja"] .paper .cite-copy { font-family: var(--font-jp); }
   .stat:nth-child(2) { order: 2; background: var(--jade-300); color: var(--ink); }
   .stat:nth-child(4) { order: 3; }
   .stat:nth-child(3) { order: 4; grid-column: 1 / -1; }
-  .stat .v { font-size: 46px; font-weight: 600; font-stretch: 84%; letter-spacing: -.035em; }
-  .stat:nth-child(1) .v, .stat:nth-child(3) .v { font-size: 56px; }
+  .stat .v { font-size: 43px; font-weight: 600; font-stretch: 84%; letter-spacing: -.035em; }
+  .stat:nth-child(1) .v, .stat:nth-child(3) .v { font-size: 52.5px; }
   .stat:nth-child(2) .v, .stat:nth-child(2) .v small { color: var(--ink); }
   .stat p { margin-top: 12px; font-size: 14px; line-height: 1.5; }
   .stat:nth-child(2) p { color: rgba(4, 17, 13, .8); }
@@ -1673,8 +1685,8 @@ html[lang="ja"] .paper .cite-copy { font-family: var(--font-jp); }
   html[lang="ja"] .lens-cap { font-size: 12.5px; line-height: 1.8; }
   .chart-wrap.glass { display: flex; flex-direction: column; gap: 22px; margin-top: 0; padding: 24px 18px 20px; border-radius: 28px; background: var(--card); text-shadow: none; }
   .chart-wrap > div:not(.chart) { order: -1; }
-  .chart-wrap h3 { font-size: 26px; font-weight: 600; font-stretch: 90%; line-height: 1.1; letter-spacing: -.025em; }
-  html[lang="ja"] .chart-wrap h3 { font-size: 21px; line-height: 1.45; }
+  .chart-wrap h3 { font-size: 24.5px; font-weight: 600; font-stretch: 90%; line-height: 1.1; letter-spacing: -.025em; }
+  html[lang="ja"] .chart-wrap h3 { font-size: 19.5px; line-height: 1.45; }
   .chart-wrap .cap { font-size: 14px; line-height: 1.55; }
   .chart-wrap .honest { margin-top: 16px; padding: 14px 16px; border-radius: 18px; background: rgba(255, 181, 71, .09); font-size: 13.5px; line-height: 1.55; }
 
@@ -1684,8 +1696,8 @@ html[lang="ja"] .paper .cite-copy { font-family: var(--font-jp); }
   .feat.glass { display: grid; grid-template-columns: 40px minmax(0, 1fr); padding: 20px 0 22px; text-shadow: none; }
   .feat.glass > * { grid-column: 2; }
   .feat::after { position: static; grid-column: 1; grid-row: 1; padding-top: 5px; font: 500 13px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--jade-300); }
-  .feat h3 { padding-right: 0; font: 600 21px/1.2 var(--font-display); font-stretch: 92%; letter-spacing: -.015em; }
-  html[lang="ja"] .feat h3 { font: 600 18px/1.45 var(--font-jp); }
+  .feat h3 { padding-right: 0; font: 600 20px/1.2 var(--font-display); font-stretch: 92%; letter-spacing: -.015em; }
+  html[lang="ja"] .feat h3 { font: 600 17px/1.45 var(--font-jp); }
   .feat p { margin-top: 6px; font-size: 15px; line-height: 1.55; }
   .feat code { display: block; justify-self: start; max-width: 100%; margin-top: 12px; padding: 8px 12px; border-radius: 12px; background: var(--tone); color: var(--fg-2); font-size: 12.5px; }
   .feat-more { margin-top: 24px; font-size: 14.5px; line-height: 1.7; }
@@ -1713,7 +1725,7 @@ html[lang="ja"] .paper .cite-copy { font-family: var(--font-jp); }
   .paper .kicker { margin-bottom: 18px; }
   .paper-grid { gap: 40px; }
   .paper-main { padding: 26px 22px 22px; border-radius: 30px; background: var(--jade-100); color: var(--ink); text-shadow: none; }
-  .paper-title { font-size: 25px; line-height: 1.16; font-weight: 600; letter-spacing: -.02em; color: var(--ink); }
+  .paper-title { font-size: 23.5px; line-height: 1.16; font-weight: 600; letter-spacing: -.02em; color: var(--ink); }
   .paper .paper-main .meta { color: rgba(4, 17, 13, .62); }
   .paper .paper-main .abs { font-size: 15px; line-height: 1.6; color: rgba(4, 17, 13, .82); }
   .paper-main .links { gap: 6px 8px; margin-top: 24px; }
@@ -1722,7 +1734,7 @@ html[lang="ja"] .paper .cite-copy { font-family: var(--font-jp); }
   .paper-main .btn-ghost, .paper-main .btn-ghost:hover { color: var(--ink); padding: 0 12px; }
   .paper-side { padding: 0 2px; text-shadow: none; }
   .paper-figs { gap: 22px 18px; }
-  .paper-figs dt { font-size: 26px; font-weight: 600; font-stretch: 88%; }
+  .paper-figs dt { font-size: 24.5px; font-weight: 600; font-stretch: 88%; }
   .paper-figs dd { font-size: 13.5px; }
 
   /* ------------------------------------------------ the footer: the skyline in a frame, the credits, the name */

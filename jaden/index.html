@@ -45,17 +45,17 @@
   window.jadenFonts(l);
 })();
 </script>
-<title>JADEN — Japanese addresses, verified</title>
-<meta name="description" content="JADEN reads messy Japanese addresses, checks every part against Japan’s official registers, and says so when it can’t tell. Try the real engine, running in your browser.">
+<title>JADEN — Japanese address engine</title>
+<meta name="description" content="JADEN cleans up Japanese addresses and checks each part against official government data: the national town list, municipality codes and Japan Post’s postal codes. Try the Python package in your browser.">
 <link rel="canonical" href="https://sushilraj.dev/jaden/">
 <meta name="theme-color" content="#020807">
 <meta name="color-scheme" content="dark">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="sushilraj.dev">
 <meta property="og:url" content="https://sushilraj.dev/jaden/">
-<meta property="og:title" content="JADEN — knowing when you don’t know where">
-<meta property="og:description" content="An open-source engine that verifies Japanese addresses against official registers and refuses to guess. Try it live in your browser.">
-<meta property="og:image" content="https://sushilraj.dev/jaden/og.jpg?v=4">
+<meta property="og:title" content="JADEN — Japanese address engine">
+<meta property="og:description" content="An open-source Python package that reads Japanese addresses and checks them against official government data. Try it in your browser.">
+<meta property="og:image" content="https://sushilraj.dev/jaden/og.jpg?v=5">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="en_US">
@@ -69,15 +69,15 @@
 <link rel="preload" href="assets/fonts/plex-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <!-- the Japanese faces are asked for by the script at the top, as the device and the language need them -->
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;700&amp;family=M+PLUS+1:wght@100..900&amp;display=swap"></noscript>
-<link rel="stylesheet" href="assets/style.css?v=c43">
+<link rel="stylesheet" href="assets/style.css?v=c44">
 <noscript><style>.rv, .words, .words .w { opacity: 1 !important; transform: none !important; filter: none !important; }</style></noscript>
-<link rel="modulepreload" href="assets/app.js?v=c37">
-<link rel="modulepreload" href="assets/field.js?v=c29">
-<link rel="modulepreload" href="assets/i18n.js?v=c27">
-<link rel="modulepreload" href="assets/engine.js?v=c7">
+<link rel="modulepreload" href="assets/app.js?v=c38">
+<link rel="modulepreload" href="assets/field.js?v=c30">
+<link rel="modulepreload" href="assets/i18n.js?v=c28">
+<link rel="modulepreload" href="assets/engine.js?v=c8">
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "JADEN",
- "description": "Japanese address normalization and verification that declines to guess when an address is ambiguous.",
+ "description": "Normalizes Japanese addresses and checks them against the national town list, municipality codes and postal codes.",
  "codeRepository": "https://github.com/SushilRaj0177/JADEN", "programmingLanguage": "Python", "license": "https://opensource.org/licenses/MIT",
  "author": {"@type": "Person", "name": "Sushil Raj", "url": "https://sushilraj.dev"}}
 </script>
@@ -101,7 +101,7 @@
       </div>
     </div>
     <ul class="key-legend">
-      <li class="k-dot"><i></i><span data-i18n="key.dots">Every dot is one registered town or district — 191,100 across Japan.</span></li>
+      <li class="k-dot"><i></i><span data-i18n="key.dots">Each dot is one registered town (191,100 in all)</span></li>
       <li class="k-jade"><i></i><span data-i18n="key.jade">The place JADEN found</span></li>
       <li class="k-amber"><i></i><span data-i18n="key.amber">Places the address could be</span></li>
       <li class="k-red"><i></i><span data-i18n="key.red">Where a wrong code points</span></li>
@@ -122,7 +122,7 @@
   <nav class="nav" aria-label="Sections">
     <a href="#try" data-nav="try" data-i18n="nav.try">Try</a>
     <a href="#how" data-nav="how" data-i18n="nav.how">How it works</a>
-    <a href="#evidence" data-nav="evidence" data-i18n="nav.evidence">Evidence</a>
+    <a href="#evidence" data-nav="evidence" data-i18n="nav.evidence">Results</a>
     <a href="#features" data-nav="features" data-i18n="nav.features">Features</a>
     <a href="#use" data-nav="use" data-i18n="nav.use">Use it</a>
     <a href="#paper" data-nav="paper" data-i18n="nav.paper">Paper</a>
@@ -147,7 +147,7 @@
   <div class="pmenu-nav">
     <a href="#try" style="--i:0"><b>01</b><span data-i18n="nav.try">Try</span></a>
     <a href="#how" style="--i:1"><b>02</b><span data-i18n="nav.how">How it works</span></a>
-    <a href="#evidence" style="--i:2"><b>03</b><span data-i18n="nav.evidence">Evidence</span></a>
+    <a href="#evidence" style="--i:2"><b>03</b><span data-i18n="nav.evidence">Results</span></a>
     <a href="#features" style="--i:3"><b>04</b><span data-i18n="nav.features">Features</span></a>
     <a href="#use" style="--i:4"><b>05</b><span data-i18n="nav.use">Use it</span></a>
     <a href="#paper" style="--i:5"><b>06</b><span data-i18n="nav.paper">Paper</span></a>
@@ -174,13 +174,13 @@
           <feDisplacementMap in="grains" in2="noise" scale="22" xChannelSelector="R" yChannelSelector="G"><animate attributeName="scale" values="16;30;16" dur="7s" repeatCount="indefinite"/></feDisplacementMap>
         </filter>
       </svg>
-      <h1 id="hero-title" class="display words split" data-split="en" data-i18n-html="hero.title"><span class="w" style="--i:0">Knowing</span> <span class="w" style="--i:1">when</span> <span class="w" style="--i:2">you</span> <em data-dust="don’t"><span class="w" style="--i:3">don’t</span></em> <span class="w" style="--i:4">know</span> <span class="w" style="--i:5">where.</span></h1>
-      <p class="lede rv" style="--d:250" data-i18n="hero.lede">JADEN reads messy Japanese addresses and checks every part of them against Japan’s official registers. When the evidence settles the place, it answers. When it doesn’t, it says so — and shows you every place it could be.</p>
-      <p class="lede lede-short rv" style="--d:250" data-i18n="hero.lede.short">JADEN reads messy Japanese addresses and checks every part against Japan’s official registers. It answers only when the evidence settles the place.</p>
+      <h1 id="hero-title" class="display words split" data-split="en" data-i18n-html="hero.title"><span class="w" style="--i:0">Read</span> <span class="w" style="--i:1">and</span> <span class="w" style="--i:2">check</span> <span class="w" style="--i:3">Japanese</span> <em data-dust="addresses."><span class="w" style="--i:4">addresses.</span></em></h1>
+      <p class="lede rv" style="--d:250" data-i18n="hero.lede">JADEN cleans up a Japanese address and checks its prefecture, municipality, town and 丁目 against official government data. If one place fits, it returns that place. If several fit, it lists them all.</p>
+      <p class="lede lede-short rv" style="--d:250" data-i18n="hero.lede.short">JADEN cleans up a Japanese address and checks each part against official government data. If several places fit, it lists them all.</p>
       <div class="ticker rv" style="--d:400" id="ticker" aria-hidden="true">
         <div class="ticker-row"><span class="ticker-tag" data-i18n="hero.in">Input</span><span class="ticker-in" id="tickIn" lang="ja">〒105-0011 東京都港区芝公園４－２－８</span></div>
         <div class="ticker-row"><span class="ticker-tag" data-i18n="hero.out">JADEN</span><span class="ticker-out" id="tickOut" lang="ja">東京都港区芝公園4丁目2番8号</span><span class="pill ok" id="tickStatus">Verified</span></div>
-        <p class="ticker-note" id="tickNote">Full-width digits, a postal mark and a stray dash — cleaned, then verified down to the <b>丁目</b>.</p>
+        <p class="ticker-note" id="tickNote">Full-width digits, a postal mark and a stray dash, cleaned up and checked down to the <b>丁目</b>.</p>
         <div class="ticker-bar"><i id="tickBar"></i></div>
       </div>
       <div class="cta rv" style="--d:550">
@@ -191,7 +191,7 @@
         <li><b>191,100</b><span data-i18n="fact.towns">registered towns</span></li>
         <li><b>1,918</b><span data-i18n="fact.munis">municipalities</span></li>
         <li><b>124,527</b><span data-i18n="fact.postal">postal records</span></li>
-        <li><b>0</b><span data-i18n="fact.sent">addresses sent to a server</span></li>
+        <li><b>1,829</b><span data-i18n="fact.former">former municipality names</span></li>
       </ul>
     </div>
     <div class="scroll-cue" aria-hidden="true"><i></i><span data-i18n="hero.scroll">Scroll</span></div>
@@ -212,8 +212,8 @@
       <div class="console-main">
         <div class="console-head">
           <p class="kicker" data-i18n="con.kicker">01 — Try it</p>
-          <h2 id="try-title" class="title" data-i18n-html="con.title">Type any Japanese address. It all runs <em>on your device.</em></h2>
-          <p class="sub" data-i18n="con.sub">This is the real engine — the same Python package you can pip install — running in your browser. Pick an example or type your own.</p>
+          <h2 id="try-title" class="title" data-i18n-html="con.title">Seven tools, running <em>in your browser.</em></h2>
+          <p class="sub" data-i18n="con.sub">The tools below run the JADEN Python package in your browser, the same package you install with pip. Pick an example or type an address.</p>
         </div>
         <div class="panel glass">
           <div class="tabs" role="tablist" aria-label="Tools" id="toolTabs">
@@ -228,7 +228,7 @@
 
           <div class="tool-panel" id="toolPanel" role="tabpanel" aria-labelledby="tab-normalize">
           <form class="tool" id="tool-normalize" data-tool="normalize" autocomplete="off">
-            <p class="tool-desc" data-i18n="desc.normalize">Clean it, split it into parts, verify each part against the registers, and say how sure.</p>
+            <p class="tool-desc" data-i18n="desc.normalize">Clean it up, split it into parts and check each part against official data.</p>
             <div class="field-row">
               <input class="input" id="q-normalize" name="q" spellcheck="false" lang="ja" aria-label="Address" data-i18n-attr="placeholder:ph.normalize" placeholder="e.g. 港区芝公園4-2-8" role="combobox" aria-expanded="false" aria-controls="suggestList" aria-autocomplete="list">
               <button class="go" type="submit" data-i18n="btn.check">Check</button>
@@ -240,7 +240,7 @@
           </form>
 
           <form class="tool" id="tool-resolve" data-tool="resolve" hidden>
-            <p class="tool-desc" data-i18n="desc.resolve">For an address with no city: every municipality it could be, with a calibrated probability.</p>
+            <p class="tool-desc" data-i18n="desc.resolve">For an address with no city: the municipalities it could be in, each with a calibrated probability. JADEN answers when the top one passes a threshold set for about 1% wrong answers.</p>
             <div class="field-row">
               <input class="input" name="q" spellcheck="false" lang="ja" aria-label="Address without a municipality" data-i18n-attr="placeholder:ph.resolve" placeholder="e.g. 錦町1-2">
               <button class="go" type="submit" data-i18n="btn.check">Check</button>
@@ -276,7 +276,7 @@
           </form>
 
           <form class="tool" id="tool-history" data-tool="history" hidden>
-            <p class="tool-desc" data-i18n="desc.history">Follow a retired municipality code — or an address — through Japan’s mergers.</p>
+            <p class="tool-desc" data-i18n="desc.history">Trace a retired municipality code or an old address through Japan’s municipal mergers.</p>
             <div class="field-row">
               <input class="input" name="q" spellcheck="false" lang="ja" aria-label="Code or address" data-i18n-attr="placeholder:ph.history" placeholder="e.g. 112267 or an address">
               <button class="go" type="submit" data-i18n="btn.look">Look up</button>
@@ -312,15 +312,15 @@
     <div class="cover">
       <div class="cover-win" aria-hidden="true"></div>
       <p class="kicker" data-i18n="how.kicker">02 — How it works</p>
-      <h2 id="how-title" class="title" data-i18n-html="how.title">Five steps, and a refusal to <em>guess.</em></h2>
+      <h2 id="how-title" class="title" data-i18n-html="how.title">Each address goes through <em>five steps.</em></h2>
     </div>
     <div class="how-grid">
       <ol class="how-steps">
-        <li class="how-step on" data-step="1"><span class="num">01</span><h3><span data-i18n="how.s1.t">Clean</span><span class="jp-sub" lang="ja">整える</span></h3><p data-i18n="how.s1.p">Full-width characters, a dozen kinds of dashes, postal marks, kanji numerals and variant kanji are folded into one form — without touching place names that contain numbers, like 六本木 or 八王子.</p></li>
-        <li class="how-step" data-step="2"><span class="num">02</span><h3><span data-i18n="how.s2.t">Parse</span><span class="jp-sub" lang="ja">分ける</span></h3><p data-i18n="how.s2.p">A finite-state parser splits the text into prefecture, municipality, town, 丁目, block and number — and understands Kyoto’s street directions and Sapporo’s 条・丁目 grid.</p></li>
+        <li class="how-step on" data-step="1"><span class="num">01</span><h3><span data-i18n="how.s1.t">Clean</span><span class="jp-sub" lang="ja">整える</span></h3><p data-i18n="how.s1.p">Full-width characters, a dozen kinds of dash, postal marks, kanji numerals and variant kanji are converted to one standard form. Place names that contain numerals, like 六本木 or 八王子, are left as they are.</p></li>
+        <li class="how-step" data-step="2"><span class="num">02</span><h3><span data-i18n="how.s2.t">Parse</span><span class="jp-sub" lang="ja">分ける</span></h3><p data-i18n="how.s2.p">A finite-state parser splits the text into prefecture, municipality, town, 丁目, block and number. It also reads Kyoto’s street directions and Sapporo’s 条・丁目 grid.</p></li>
         <li class="how-step" data-step="3"><span class="num">03</span><h3><span data-i18n="how.s3.t">Verify</span><span class="jp-sub" lang="ja">確かめる</span></h3><p data-i18n="how.s3.p">Every part is checked against official data: 1,918 municipality codes and their check digits, 191,100 registered towns and 丁目, and Japan Post’s 124,527 postal records.</p></li>
-        <li class="how-step" data-step="4"><span class="num">04</span><h3><span data-i18n="how.s4.t">Decide</span><span class="jp-sub" lang="ja">判定する</span></h3><p data-i18n="how.s4.p">If the evidence leaves one place, JADEN answers. If it leaves several, it says “ambiguous” and lists them all. It never quietly picks one.</p></li>
-        <li class="how-step" data-step="5"><span class="num">05</span><h3><span data-i18n="how.s5.t">Weigh</span><span class="jp-sub" lang="ja">確率を出す</span></h3><p data-i18n="how.s5.p">For an address with no city, a calibrated model gives every candidate a probability. JADEN answers only when the best one clears a bar set for a 1% error rate.</p></li>
+        <li class="how-step" data-step="4"><span class="num">04</span><h3><span data-i18n="how.s4.t">Decide</span><span class="jp-sub" lang="ja">判定する</span></h3><p data-i18n="how.s4.p">If one place matches, JADEN returns it. If several match, it marks the result “ambiguous” and lists them all.</p></li>
+        <li class="how-step" data-step="5"><span class="num">05</span><h3><span data-i18n="how.s5.t">Weigh</span><span class="jp-sub" lang="ja">確率を出す</span></h3><p data-i18n="how.s5.p">With no city written, a calibrated model gives each candidate a probability. JADEN answers when the top one passes a threshold set for a 1% error rate.</p></li>
       </ol>
       <div class="how-visual">
         <div class="stage glass" id="stage" aria-hidden="true">
@@ -333,23 +333,23 @@
 
   <!-- ======================================================================== evidence -->
   <section class="evidence" id="evidence" data-scene="sea" aria-labelledby="ev-title">
-    <p class="kicker" data-i18n="ev.kicker">03 — Evidence</p>
-    <h2 id="ev-title" class="title" data-i18n-html="ev.title">Tested on millions of real addresses — with the rules <em>written down first.</em></h2>
-    <p class="sub" data-i18n="ev.sub">Two blind tests were pre-registered: the data, the measures and the predictions were published before JADEN saw the data. Every result is reported, including the predictions that failed.</p>
+    <p class="kicker" data-i18n="ev.kicker">03 — Results</p>
+    <h2 id="ev-title" class="title" data-i18n-html="ev.title">Tested on <em>real addresses.</em></h2>
+    <p class="sub" data-i18n="ev.sub">The two blind tests were pre-registered: the test data, the measures and the predictions were committed before JADEN was run on the data. The paper reports every result, including the predictions that did not hold.</p>
     <div class="stats">
       <article class="stat glass rv"><div class="v"><span data-count="99.98" data-dec="2">99.98</span><small>%</small></div><p data-i18n-html="ev.s1">of <b>5,049,462</b> registered company addresses placed in the right municipality.</p><span class="src" data-i18n="ev.s1.src">National Tax Agency corporate register, 2026</span></article>
-      <article class="stat glass rv" style="--d:100"><div class="v">0</div><p data-i18n-html="ev.s2">wrong answers on <b>524,619</b> full addresses across the two blind tests.</p><span class="src" data-i18n="ev.s2.src">MLIT welfare facilities (2023) · MHLW medical facilities (2026)</span></article>
-      <article class="stat glass rv" style="--d:200"><div class="v">0.28<small>–</small>0.38<small>%</small></div><p data-i18n-html="ev.s3">wrong among JADEN’s answers when the city is left out — against <b>21–23%</b> for the most-used alternative.</p><span class="src" data-i18n="ev.s3.src">Blind tests 1 and 2, town-only input</span></article>
-      <article class="stat glass rv" style="--d:300"><div class="v">91<small>–</small>99<small>%</small></div><p data-i18n-html="ev.s4">of addresses written with since-merged municipalities placed correctly — about <b>1%</b> of answers wrong, or fewer.</p><span class="src" data-i18n="ev.s4.src">MLIT public facilities (2006) · welfare facilities (2011)</span></article>
+      <article class="stat glass rv" style="--d:100"><div class="v">524,619</div><p data-i18n-html="ev.s2">full addresses in the two blind tests. <b>99.97%</b> were placed in the right municipality, none in a wrong one.</p><span class="src" data-i18n="ev.s2.src">MLIT welfare facilities (2023) · MHLW medical facilities (2026)</span></article>
+      <article class="stat glass rv" style="--d:200"><div class="v">0.28<small>–</small>0.38<small>%</small></div><p data-i18n-html="ev.s3">of JADEN’s answers were wrong when the city was left out. On the same addresses, jageocoder was wrong on <b>21–23%</b> of its answers.</p><span class="src" data-i18n="ev.s3.src">Blind tests 1 and 2, town-only input</span></article>
+      <article class="stat glass rv" style="--d:300"><div class="v">91<small>–</small>99<small>%</small></div><p data-i18n-html="ev.s4">of addresses written with a municipality that has since merged were placed correctly. At most <b>1%</b> of the answers were wrong.</p><span class="src" data-i18n="ev.s4.src">MLIT public facilities (2006) · welfare facilities (2011)</span></article>
     </div>
     <div class="ev-portal" aria-hidden="true"></div>
-    <p class="lens-cap" data-i18n="lens.cap">Kyoto’s grid, where an address is a street, a crossing and a direction.</p>
+    <p class="lens-cap" data-i18n="lens.cap">Central Kyoto, drawn from GSI map data. An address here gives a street, the street it crosses, a direction and the town.</p>
     <div class="chart-wrap glass rv">
       <div class="chart" id="chart" role="img" aria-label="Share of inputs answered against wrong answers among them, for JADEN and jageocoder"></div>
       <div>
-        <h3 data-i18n-html="ev.chart.t">Answer less. Be wrong <em>far</em> less.</h3>
-        <p class="cap" data-i18n="ev.chart.cap">Town-only addresses from blind test 1 (39,577-address sample). JADEN’s rules answer 53% at 0.34% wrong; its calibrated threshold answers 61% at 1.0%. Pushed to answer more, it is no better than the alternative.</p>
-        <p class="honest" data-i18n-html="ev.honest"><b>An honest caveat.</b> When the alternative (jageocoder) is also allowed to decline on ambiguous matches, it beats JADEN at the coverage it reaches. JADEN’s edge is a controllable, calibrated operating point near 1% error — not better ranking. The paper says so.</p>
+        <h3 data-i18n-html="ev.chart.t">Coverage and error on <em>town-only</em> addresses.</h3>
+        <p class="cap" data-i18n="ev.chart.cap">Town-only addresses from blind test 1 (a sample of 39,577). JADEN’s rules answer 53% with 0.34% wrong; the calibrated threshold answers 61% with 1.0% wrong. Set to answer more than that, JADEN does no better than jageocoder.</p>
+        <p class="honest" data-i18n-html="ev.honest"><b>A limitation.</b> If jageocoder is also allowed to skip ambiguous matches, it is more accurate than JADEN at the coverage it reaches. What JADEN adds is a calibrated threshold that can be set near 1% error. The paper reports this as well.</p>
       </div>
     </div>
   </section>
@@ -357,14 +357,14 @@
   <!-- ======================================================================== features -->
   <section class="features" id="features" data-scene="feat" aria-labelledby="ft-title">
     <p class="kicker" data-i18n="ft.kicker">04 — Features</p>
-    <h2 id="ft-title" class="title" data-i18n-html="ft.title">One engine for every <em>address job.</em></h2>
+    <h2 id="ft-title" class="title" data-i18n-html="ft.title">What the package can do.</h2>
     <div class="feat-grid" id="featGrid">
       <article class="feat glass rv"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 27s9-8.2 9-15a9 9 0 10-18 0c0 6.8 9 15 9 15z"/><path d="M11 12l3 3 5-6"/></svg><h3 data-i18n="f1.t">Verify to the 丁目</h3><p data-i18n="f1.p">Municipality, town and 丁目 checked against official data, offline.</p><code lang="ja">港区芝公園4-2-8 <span class="k">→</span> 東京都港区芝公園4丁目2番8号</code></article>
-      <article class="feat glass rv" style="--d:60"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="22" height="22" rx="4" stroke-dasharray="3 3"/><path d="M15 10v10M10 15h10"/></svg><h3 data-i18n="f2.t">Fill in a missing city</h3><p data-i18n="f2.p">The town often decides the city or ward — or proves it can’t.</p><code lang="ja">寺町通御池上る上本能寺前町488 <span class="k">→</span> 中京区</code></article>
+      <article class="feat glass rv" style="--d:60"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="22" height="22" rx="4" stroke-dasharray="3 3"/><path d="M15 10v10M10 15h10"/></svg><h3 data-i18n="f2.t">Fill in a missing city</h3><p data-i18n="f2.p">The town name is often enough to tell the city or ward. When it isn’t, you get the list of candidates.</p><code lang="ja">寺町通御池上る上本能寺前町488 <span class="k">→</span> 中京区</code></article>
       <article class="feat glass rv" style="--d:120"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20l5-13 5 13M7 15h6"/><path d="M17 23c2-2 4 2 6 0s4 2 5 0"/><path d="M19 9h7M22.5 9v8"/></svg><h3 data-i18n="f3.t">Typos and variants</h3><p data-i18n="f3.p">霞ヶ関 = 霞が関 = 霞ケ関. One-character typos are flagged or fixed.</p><code lang="ja">芝公圓 <span class="k">→</span> 芝公園</code></article>
-      <article class="feat glass rv" style="--d:60"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="11.5" cy="15" r="7.5"/><circle cx="18.5" cy="15" r="7.5"/></svg><h3 data-i18n="f6.t">Match and dedupe (名寄せ)</h3><p data-i18n="f6.p">The same place written two ways, found across files of any size.</p><code lang="ja">港区芝公園四丁目２番８号 <span class="k">=</span> 東京都港区芝公園4-2-8</code></article>
-      <article class="feat glass rv" style="--d:180"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M5 25h20"/><path d="M8 25V14M13 25V8M18 25V17M23 25V20"/><path d="M4 10h22" stroke-dasharray="2 2.5"/></svg><h3 data-i18n="f12.t">Calibrated probabilities</h3><p data-i18n="f12.p">For a missing city: every candidate with a probability, and an answer only above the bar.</p><code lang="ja">錦町1-2 <span class="k">→</span> 立川市 23% · <span class="k">no answer</span></code></article>
-      <article class="feat glass rv"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 11A10.5 10.5 0 1015 4.5"/><path d="M5 4.5v6.5h6.5"/><path d="M15 9.5V15l4 2.5"/></svg><h3 data-i18n="f13.t">Municipal history</h3><p data-i18n="f13.p">Retired codes and pre-merger names, mapped to today.</p><code lang="ja">112267 鳩ヶ谷市 <span class="k">→</span> 112038 川口市</code></article>
+      <article class="feat glass rv" style="--d:60"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="11.5" cy="15" r="7.5"/><circle cx="18.5" cy="15" r="7.5"/></svg><h3 data-i18n="f6.t">Match and dedupe (名寄せ)</h3><p data-i18n="f6.p">Finds records that are the same place written two ways, in files of any size.</p><code lang="ja">港区芝公園四丁目２番８号 <span class="k">=</span> 東京都港区芝公園4-2-8</code></article>
+      <article class="feat glass rv" style="--d:180"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M5 25h20"/><path d="M8 25V14M13 25V8M18 25V17M23 25V20"/><path d="M4 10h22" stroke-dasharray="2 2.5"/></svg><h3 data-i18n="f12.t">Calibrated probabilities</h3><p data-i18n="f12.p">For a missing city: each candidate with a probability, and an answer when the top one passes the threshold.</p><code lang="ja">錦町1-2 <span class="k">→</span> 立川市 23% · <span class="k">no answer</span></code></article>
+      <article class="feat glass rv"><svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 11A10.5 10.5 0 1015 4.5"/><path d="M5 4.5v6.5h6.5"/><path d="M15 9.5V15l4 2.5"/></svg><h3 data-i18n="f13.t">Municipal history</h3><p data-i18n="f13.p">Maps retired codes and pre-merger names to today’s municipalities.</p><code lang="ja">112267 鳩ヶ谷市 <span class="k">→</span> 112038 川口市</code></article>
     </div>
     <p class="feat-more rv"><b data-i18n="ft.more">Also</b> <span id="featMore"></span></p>
   </section>
@@ -374,9 +374,9 @@
     <div class="use-grid">
       <div>
         <p class="kicker" data-i18n="use.kicker">05 — Use it</p>
-        <h2 id="use-title" class="title" data-i18n-html="use.title">Python 3.10+. No dependencies. <em>Works offline.</em></h2>
-        <p class="sub" data-i18n="use.sub">Everything on this page is in the package: a library, a command line, a JSON API server and an MCP server for AI assistants. The data ships with it.</p>
-        <div class="badges"><span class="pill ok" data-i18n="use.b1">MIT licence</span><span class="pill ok" data-i18n="use.b2">Zero dependencies</span><span class="pill ok" data-i18n="use.b3">1,156 tests</span><span class="pill ok" data-i18n="use.b4">Offline</span></div>
+        <h2 id="use-title" class="title" data-i18n-html="use.title">Install it with pip and use it offline.</h2>
+        <p class="sub" data-i18n="use.sub">Everything on this page is in the package: a library, a command line, a JSON API server and an MCP server for AI assistants. It needs Python 3.10 or later, and the data comes with it.</p>
+        <div class="badges"><span class="pill ok" data-i18n="use.b1">MIT licence</span><span class="pill ok" data-i18n="use.b2">No dependencies</span><span class="pill ok" data-i18n="use.b3">1,218 tests</span><span class="pill ok" data-i18n="use.b4">Offline</span></div>
         <div class="install">
           <span class="lbl2" data-i18n="use.install">Install</span>
           <div class="copy-line"><code id="pipLine">pip install git+<wbr>https://<wbr>github.com/<wbr>SushilRaj0177/<wbr>JADEN</code><button class="copy" type="button" data-copy="#pipLine" data-i18n="use.copy">Copy</button></div>
@@ -401,7 +401,7 @@ v = jaden.validate(<span class="s">"錦町1-2"</span>)
 
 p = jaden.resolve(<span class="s">"錦町1-2"</span>)
 <span class="kw">print</span>(p.answered, p.candidates[0].name)
-<span class="c"># False 東京都立川市  (23%, below the bar: no answer)</span></pre>
+<span class="c"># False 東京都立川市  (23%, below the threshold, so no answer)</span></pre>
 <pre id="code-cli" role="tabpanel" tabindex="0" aria-labelledby="ctab-cli" lang="ja" hidden><span class="c">$</span> <span class="o">jaden normalize</span> <span class="s">"港区芝公園4-2-8"</span>
 Prefecture: 東京都
 City:       港区
@@ -451,7 +451,7 @@ compare_addresses   suggest_addresses
       <div class="paper-main rv">
         <h2 id="paper-title" class="paper-title" lang="en">Knowing When You Do Not Know Where: Selective, Registry-Verified Municipality Resolution for Japanese Addresses</h2>
         <p class="meta" data-i18n="paper.meta">Sushil Raj · November 2026 · preprint, not yet peer-reviewed</p>
-        <p class="abs" data-i18n="paper.abs">About one in twenty hand-typed Japanese addresses leaves out its municipality, and the district that remains often exists in many places. The paper treats municipality resolution as selective prediction — answer only when the evidence settles it — and tests JADEN in two pre-registered blind tests and two further pre-registered studies.</p>
+        <p class="abs" data-i18n="paper.abs">About one in twenty hand-typed Japanese addresses leaves out the municipality, and the town name that remains often exists in many places. The paper treats finding the municipality as selective prediction, where the system answers only when the evidence is strong enough, and tests JADEN in two pre-registered blind tests and two further pre-registered studies.</p>
         <div class="links">
           <a class="btn btn-jade" href="https://github.com/SushilRaj0177/JADEN/blob/main/paper/arxiv/jaden.pdf" target="_blank" rel="noopener"><span data-i18n="paper.read">Read the paper (PDF)</span><span class="arrow" aria-hidden="true">↗</span></a>
           <a class="btn btn-ghost" href="https://github.com/SushilRaj0177/JADEN/tree/main/benchmarks" target="_blank" rel="noopener"><span data-i18n="paper.data">Protocols and results</span><span class="arrow" aria-hidden="true">↗</span></a>
@@ -461,7 +461,7 @@ compare_addresses   suggest_addresses
         <p class="sec-label" data-i18n="paper.in">In the paper</p>
         <dl class="paper-figs">
           <div><dt data-i18n="paper.f3.n">527,900</dt><dd data-i18n="paper.f3">facility addresses in two blind tests, none of them seen while JADEN was built</dd></div>
-          <div><dt data-i18n="paper.f1.n">10 of 22</dt><dd data-i18n="paper.f1">pre-registered hypotheses held, and every one is reported</dd></div>
+          <div><dt data-i18n="paper.f1.n">10 of 22</dt><dd data-i18n="paper.f1">pre-registered hypotheses held. The paper reports all 22.</dd></div>
           <div><dt data-i18n="paper.f2.n">5.8 million</dt><dd data-i18n="paper.f2">records in four public registers, checked for codes that contradict their own address</dd></div>
           <div><dt data-i18n="paper.f4.n">9,878</dt><dd data-i18n="paper.f4">addresses written with municipalities that no longer exist</dd></div>
         </dl>
@@ -487,13 +487,13 @@ compare_addresses   suggest_addresses
 </nav>
 
 <footer data-scene="fabric" id="footer">
-  <div class="fabric-stage"><p class="sky-cap" data-i18n="sky.cap">Every registered town in Japan, standing as tall as its neighbourhood is crowded.</p></div>
+  <div class="fabric-stage"><p class="sky-cap" data-i18n="sky.cap">Every registered town in Japan. Height shows how many other towns are nearby.</p></div>
   <div class="foot-grid">
     <div class="foot-about">
       <h3 data-i18n="foot.about">About</h3>
       <p data-i18n-html="foot.made">JADEN is made by <a href="https://sushilraj.dev">Sushil Raj</a>.</p>
       <p data-i18n="foot.oss">Open source under the MIT licence.</p>
-      <p data-i18n="foot.jade">Why jade? It’s in the name — and jadeite (ヒスイ) is Japan’s national stone.</p>
+      <p data-i18n="foot.jade">Why jade? It’s in the name, and jadeite (ヒスイ) is Japan’s national stone.</p>
     </div>
     <div>
       <h3 data-i18n="foot.links">Links</h3>
@@ -507,17 +507,17 @@ compare_addresses   suggest_addresses
     </div>
     <div>
       <h3 data-i18n="foot.tech">How this page works</h3>
-      <p data-i18n="foot.tech.p">JADEN runs in your browser with Pyodide (Python on WebAssembly). No cookies, no analytics, and nothing you type leaves your device.</p>
+      <p data-i18n="foot.tech.p">JADEN runs in your browser with Pyodide (Python on WebAssembly), so what you type is checked on your device. The page uses no cookies or analytics.</p>
     </div>
     <div>
       <h3 data-i18n="foot.data">Data</h3>
-      <p class="credits" lang="ja" data-i18n="foot.credits">「大字・町丁目レベル位置参照情報」国土交通省 (2025, 19.0b); 郵便番号データ 日本郵便; 全国地方公共団体コード 総務省; 「国土数値情報（行政区域）」国土交通省. Processed by the author.</p>
+      <p class="credits" lang="ja" data-i18n="foot.credits">「大字・町丁目レベル位置参照情報」国土交通省 (2025, 19.0b); 郵便番号データ 日本郵便; 全国地方公共団体コード 総務省; 「国土数値情報（行政区域）」国土交通省; 地理院タイル（ベクトルタイル）国土地理院; Kyoto’s street names © OpenStreetMap contributors. Processed by the author.</p>
     </div>
   </div>
   <div class="foot-bottom"><span id="buildInfo">JADEN</span><a href="#top" data-i18n="foot.top">Back to top</a></div>
   <p class="foot-mark" aria-hidden="true">JADEN</p>
 </footer>
 
-<script type="module" src="assets/app.js?v=c37"></script>
+<script type="module" src="assets/app.js?v=c38"></script>
 </body>
 </html>
