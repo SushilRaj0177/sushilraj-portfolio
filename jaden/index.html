@@ -69,12 +69,13 @@
 <link rel="preload" href="assets/fonts/plex-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <!-- the Japanese faces are asked for by the script at the top, as the device and the language need them -->
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;700&amp;family=M+PLUS+1:wght@100..900&amp;display=swap"></noscript>
-<link rel="stylesheet" href="assets/style.css?v=c44">
+<link rel="stylesheet" href="assets/style.css?v=c45">
 <noscript><style>.rv, .words, .words .w { opacity: 1 !important; transform: none !important; filter: none !important; }</style></noscript>
-<link rel="modulepreload" href="assets/app.js?v=c38">
-<link rel="modulepreload" href="assets/field.js?v=c30">
-<link rel="modulepreload" href="assets/i18n.js?v=c28">
+<link rel="modulepreload" href="assets/app.js?v=c39">
+<link rel="modulepreload" href="assets/field.js?v=c31">
+<link rel="modulepreload" href="assets/i18n.js?v=c29">
 <link rel="modulepreload" href="assets/engine.js?v=c8">
+<link rel="modulepreload" href="assets/press.js?v=c1">
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "JADEN",
  "description": "Normalizes Japanese addresses and checks them against the national town list, municipality codes and postal codes.",
@@ -154,7 +155,7 @@
   </div>
   <div class="pmenu-foot">
     <button class="pm-pill" id="pmLang" type="button" lang="ja" data-i18n="lang.switch">日本語</button>
-    <a class="pm-pill" href="https://github.com/SushilRaj0177/JADEN" target="_blank" rel="noopener">GitHub<span aria-hidden="true">↗</span></a>
+    <a class="pm-pill" href="https://github.com/SushilRaj0177/JADEN" target="_blank" rel="noopener">GitHub<span data-arrow aria-hidden="true">↗</span></a>
     <a class="pm-back" href="https://sushilraj.dev/" data-i18n="back">← sushilraj.dev</a>
   </div>
 </nav>
@@ -342,8 +343,24 @@
       <article class="stat glass rv" style="--d:200"><div class="v">0.28<small>–</small>0.38<small>%</small></div><p data-i18n-html="ev.s3">of JADEN’s answers were wrong when the city was left out. On the same addresses, jageocoder was wrong on <b>21–23%</b> of its answers.</p><span class="src" data-i18n="ev.s3.src">Blind tests 1 and 2, town-only input</span></article>
       <article class="stat glass rv" style="--d:300"><div class="v">91<small>–</small>99<small>%</small></div><p data-i18n-html="ev.s4">of addresses written with a municipality that has since merged were placed correctly. At most <b>1%</b> of the answers were wrong.</p><span class="src" data-i18n="ev.s4.src">MLIT public facilities (2006) · welfare facilities (2011)</span></article>
     </div>
-    <div class="ev-portal" aria-hidden="true"></div>
-    <p class="lens-cap" data-i18n="lens.cap">Central Kyoto, drawn from GSI map data. An address here gives a street, the street it crosses, a direction and the town.</p>
+    <div class="kyo-scene" id="kyoto">
+      <div class="kyo-win">
+        <div class="kyo-read">
+          <p class="kyo-lede" data-i18n="kyo.lede">In Kyoto an address names a street, the street it crosses, which way to go from there, and the town.</p>
+          <p class="kyo-addr read">
+            <span class="kp" data-p="s"><b lang="ja">烏丸通</b><small data-i18n="kyo.l.s">street</small></span>
+            <span class="kp" data-p="x"><b lang="ja">御池</b><small data-i18n="kyo.l.x">crossing</small></span>
+            <span class="kp" data-p="d"><b lang="ja">上る</b><small data-i18n="kyo.d.n">north</small></span>
+            <span class="kp" data-p="t"><b lang="ja">金吹町</b><small data-i18n="kyo.l.t">town</small></span>
+            <span class="kp" data-p="w"><b lang="ja">中京区</b><small data-i18n="kyo.l.w">ward</small></span>
+          </p>
+          <div class="kyo-foot">
+            <button class="kyo-next" type="button"><span data-i18n="kyo.next">Another address</span><i data-arrow aria-hidden="true">→</i></button>
+            <span class="kyo-src" data-i18n="kyo.src">Map data: GSI</span>
+          </div>
+        </div>
+      </div>
+    </div>
     <div class="chart-wrap glass rv">
       <div class="chart" id="chart" role="img" aria-label="Share of inputs answered against wrong answers among them, for JADEN and jageocoder"></div>
       <div>
@@ -518,6 +535,6 @@ compare_addresses   suggest_addresses
   <p class="foot-mark" aria-hidden="true">JADEN</p>
 </footer>
 
-<script type="module" src="assets/app.js?v=c38"></script>
+<script type="module" src="assets/app.js?v=c39"></script>
 </body>
 </html>

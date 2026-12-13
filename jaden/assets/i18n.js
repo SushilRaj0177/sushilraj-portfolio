@@ -102,7 +102,10 @@ export const STRINGS = {
     "how.src.mic": "MIC municipality code · check digit {d} ✓", "how.src.town": "MLIT registered towns ✓", "how.src.chome": "MLIT 丁目 list ✓", "how.src.postal": "Japan Post postal data ✓",
     "how.d.ok": "One match: answer.", "how.d.amb": "93 matches: list them all.", "how.d.bad": "No match: reject.",
     "how.w.bar": "Answers above {t}", "ft.more": "Also", "hud.of": "one of {n} towns in {m}", "sky.towns": "{n} towns round it", "sky.cap": "Every registered town in Japan. Height shows how many other towns are nearby.",
-    "lens.cap": "Central Kyoto, drawn from GSI map data. An address here gives a street, the street it crosses, a direction and the town.",
+    "kyo.lede": "In Kyoto an address names a street, the street it crosses, which way to go from there, and the town.",
+    "kyo.l.s": "street", "kyo.l.x": "crossing", "kyo.l.t": "town", "kyo.l.w": "ward",
+    "kyo.d.n": "north", "kyo.d.s": "south", "kyo.d.e": "east", "kyo.d.w": "west",
+    "kyo.next": "Another address", "kyo.src": "Map data: GSI",
 
     "ev.kicker": "03 — Results",
     "ev.title": "Tested on <em>real addresses.</em>",
@@ -295,7 +298,10 @@ export const STRINGS = {
     "how.src.mic": "総務省 団体コード・検査数字 {d} ✓", "how.src.town": "国土交通省 登録町字 ✓", "how.src.chome": "国土交通省 丁目一覧 ✓", "how.src.postal": "日本郵便 郵便番号データ ✓",
     "how.d.ok": "一致は一か所：回答する。", "how.d.amb": "93 か所が一致：すべて示す。", "how.d.bad": "該当なし：退ける。",
     "how.w.bar": "{t} を超えると回答", "ft.more": "ほかにも", "hud.of": "{m}の {n} 町字のひとつ", "sky.towns": "周辺 {n} 町字", "sky.cap": "日本のすべての町字を、まわりの町字の多さに応じた高さで立てています。",
-    "lens.cap": "京都の中心部（国土地理院の地図データから）。ここでは住所を、通り・交わる通り・方角・町名で書きます。",
+    "kyo.lede": "京都の住所は、通り、交わる通り、そこから進む方角、そして町名で書きます。",
+    "kyo.l.s": "通り", "kyo.l.x": "交わる通り", "kyo.l.t": "町名", "kyo.l.w": "区",
+    "kyo.d.n": "北へ", "kyo.d.s": "南へ", "kyo.d.e": "東へ", "kyo.d.w": "西へ",
+    "kyo.next": "次の住所", "kyo.src": "地図：国土地理院",
 
     "ev.kicker": "03 — 検証",
     "ev.title": "<em>実在の住所</em>での検証",

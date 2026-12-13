@@ -1,12 +1,14 @@
 // sushilraj.dev/jaden — the page around the engine.
-import { STRINGS, format } from "./i18n.js?v=c28";
-import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c30";
+import { STRINGS, format } from "./i18n.js?v=c29";
+import { Field, FORM, geoToWorld, drawStatic } from "./field.js?v=c31";
 import { Engine } from "./engine.js?v=c8";
+import { pressFx } from "./press.js?v=c1";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+pressFx({ reduced });
 const touch = matchMedia("(hover: none)").matches;
 // a phone's width, kept up to date by its resize; read from a variable because on a phone innerWidth makes the
 // browser lay out the page first, and this is asked many times a frame
@@ -128,6 +130,7 @@ const canvas = $("#field");
 let field = null;
 try { field = new Field(canvas, { reducedMotion: reduced }); }
 catch { document.documentElement.classList.add("no-webgl"); drawStatic(canvas, "data/field.json").catch(() => {}); }
+if (field && !field.motion) document.documentElement.classList.add("map-still");   // style.css: what is not held then
 
 // the scenes' slow turning: still where the map is (field.js: a software renderer)
 const sceneNow = () => (field?.soft ? 0 : performance.now());
@@ -154,7 +157,7 @@ let heroState = null, consoleState = null, featState = null, sceneName = "hero",
 // On a phone the map is seen only through windows cut in the dark page (style.css: "The phone"). Each scene is framed
 // in its own window, and whole even where the window runs off the screen, so the picture scrolls with the page like a
 // photograph printed in it.
-const WIN = { hero: $(".hero-window"), wide: $(".map-window"), card: $(".map-card"), cover: $(".cover-win"), lens: $(".ev-portal"), stage: $(".fabric-stage") };
+const WIN = { hero: $(".hero-window"), wide: $(".map-window"), card: $(".map-card"), cover: $(".cover-win"), lens: $(".kyo-win"), stage: $(".fabric-stage") };
 const SCENES = {
   hero: { form: FORM.MAP, window: WIN.hero, get fullWindow() { return narrow(); }, pitch: 0.6, yaw: (a) => yawFor(a) + 0.05 * Math.sin(sceneNow() / 11000), fit: () => heroState?.fit || "japan", gain: 1, inset: () => keyInset(), borders: true },
   console: { form: FORM.MAP, get window() { return narrow() ? WIN.card : WIN.wide; }, get fullWindow() { return narrow(); }, pitch: 0.5, yaw: () => 0.06 * Math.sin(sceneNow() / 9000), fit: () => consoleState?.fit || "japan", gain: 1, minDist: 0.9, inset: () => keyInset(), borders: true },
@@ -165,10 +168,11 @@ const SCENES = {
   // (where the words fill the width, a phone or a tablet, the city and its avenues run quiet instead of as bright seams
   // through them)
   // (on a wide screen too the avenues keep their light low enough that the chart and its words read over them)
-  // (on a phone it is seen through a round lens in the page)
-  // (on a phone, once it has come, the lens looks at Kyoto as it is: kyoto.js)
+  // (on a phone it fills the screen, held while the page scrolls on; once it has come, it is Kyoto as it is, the view
+  // coming down into its streets as the page goes: kyoto.js, kyoCam)
   sea: { get form() { return kyotoOn() ? FORM.KYOTO : FORM.SEA; }, get window() { return narrow() ? WIN.lens : null; }, get fullWindow() { return narrow(); },
-    get pitch() { return kyotoOn() ? KYO.pitch : narrow() ? 0.85 : 1.0; }, yaw: 0, get dist() { return kyotoOn() ? KYO.dist : narrow() ? 38 : 15; },
+    get pitch() { return kyotoOn() ? kyoCam().pitch : narrow() ? 0.85 : 1.0; }, get yaw() { return kyotoOn() ? kyoCam().yaw : 0; },
+    get dist() { return kyotoOn() ? kyoCam().dist : narrow() ? 38 : 15; }, get drop() { return narrow() ? -0.08 : 0; },
     get fit() { return kyotoOn() ? kyoFit() : { cx: 0, cy: -5 }; }, get gain() { return kyotoOn() ? KYO.gain : narrow() ? 1.4 : innerWidth <= 1020 ? 0.62 : 1.3; },
     get streets() { return narrow() ? 0.8 : innerWidth <= 1020 ? 0.3 : 0.55; }, amb: "rain", fog: [1.8, 3.6] },
   quiet: { form: FORM.MAP, window: null, pitch: 0, yaw: 0, fit: "japan", gain: 0.5, margin: 1.02 },
@@ -718,7 +722,7 @@ function render(tool, out, opts = {}, quiet = false) {
     resultEl.innerHTML = r.html;
     consoleState = r.state;
     if (consoleState?.hi?.length || consoleState?.callouts?.length) {
-      resultEl.querySelector(".res-head")?.insertAdjacentHTML("beforeend", `<button class="seemap" type="button" data-seemap>${esc(t("r.seemap"))} ↑</button>`);
+      resultEl.querySelector(".res-head")?.insertAdjacentHTML("beforeend", `<button class="seemap" type="button" data-seemap>${esc(t("r.seemap"))} <span data-arrow aria-hidden="true">↑</span></button>`);
     }
     if (quiet && consoleState) consoleState.alarm = false;
   }
@@ -1627,7 +1631,7 @@ function updateWave() {
 }
 
 // The city: Kyoto's streets by name, and each address placed the Kyoto way: on a street, past a crossing, which way.
-// (a wide screen's city is drawn, not mapped; a phone's lens looks at the real one, below)
+// (a wide screen's city is drawn, not mapped; a phone looks at the real one, below)
 const KYOTO_NS = ["大宮", "黒門", "猪熊", "葭屋町", "堀川", "醒ヶ井", "油小路", "小川", "西洞院", "釜座", "新町", "衣棚", "室町", "両替町", "烏丸",
   "車屋町", "東洞院", "間之町", "高倉", "堺町", "柳馬場", "富小路", "麩屋町", "御幸町", "寺町", "河原町", "木屋町", "川端"];     // west to east
 const KYOTO_EW = ["丸太町", "竹屋町", "夷川", "二条", "押小路", "御池", "姉小路", "三条", "六角", "蛸薬師", "錦小路", "四条", "綾小路", "仏光寺",
@@ -1637,16 +1641,11 @@ const gx = (i) => ((i + 0.5) / 44 - 0.5) * 36, gy = (j) => ((j + 0.5) / 30 - 0.5
 const cityZ = (x, y, t) => Math.sin(x * 0.32 + t * 0.55) * Math.cos(y * 0.27 + t * 0.38) * 0.75 + Math.sin(Math.hypot(x, y + 8) * 0.45 - t * 0.7) * 0.35;
 const cityTags = tagSet("city"), streetTags = tagSet("street"), kyoTags = tagSet("city kyo");
 let cityTag = null;
-// inside the lens, by a margin, on a phone (style.css: the evidence looks through a round lens at Kyoto)
-function inLens(x, y, margin) {
-  const L = WIN.lens?.getBoundingClientRect();
-  return !!L && Math.hypot(x - (L.left + L.width / 2), y - (L.top + L.height / 2)) < L.width / 2 - margin;
-}
 function placeAddress(d) {
   if (d.kx == null || (cityTag && performance.now() - cityTag.at < 3200)) return;
-  if (narrow()) {                                             // where the lens can show it, nearer its middle
-    const p = field.toScreen(d.x, d.y, 0);
-    if (!p || !inLens(p.x, p.y, (WIN.lens?.offsetWidth || 300) * 0.22)) return;
+  if (narrow()) {                                             // where the window shows it, away from its edges
+    const p = field.toScreen(d.x, d.y, 0), F = WIN.lens && kyoFree();
+    if (!p || !F || p.x < F.x0 + 60 || p.x > F.x1 - 60 || p.y < F.y0 + 60 || p.y > F.y1 - 40) return;
   } else if (d.x < 1) return;                                 // beside the words, not under them
   const ns = nsAt(d.kx), ew = ewAt(d.ky), dir = ["上る", "下る", "東入る", "西入る"][Math.floor(Math.random() * 4)];
   const text = dir === "上る" || dir === "下る" ? `${ns}通${ew}${dir}` : `${ew}通${ns}${dir}`;
@@ -1673,16 +1672,15 @@ function clearOfWords(el, words) {
 }
 function updateCity() {
   if (sceneName === "sea" && kyotoOn()) { streetTags.hide(); return updateKyoto(); }
-  kyoTags.hide();
+  kyoTags.hide(); lmTags.hide();
   if (sceneName !== "sea" || !settled(FORM.SEA)) { cityTags.hide(); streetTags.hide(); return; }
   const t = field.clock * field.motion;
-  if (narrow()) {                                             // the lens: the address placed, wholly inside it
+  if (narrow()) {                                             // the window: the address placed, wholly inside it
     streetTags.hide();
     const el = cityTags.get(0), live = cityTag && performance.now() - cityTag.at < 3000;
     const p = live && field.toScreen(cityTag.x, cityTag.y, cityZ(cityTag.x, cityTag.y, t));
     if (p) place(el, p);
-    const r = p && el.getBoundingClientRect();
-    el.classList.toggle("on", !!(r && r.width && [[r.left, r.top], [r.right, r.top], [r.left, r.bottom], [r.right, r.bottom]].every(([x, y]) => inLens(x, y, 14))));
+    el.classList.toggle("on", !!(p && inFree(el.getBoundingClientRect(), kyoFree(), 4)));
     return;
   }
   const words = evWords();
@@ -1702,34 +1700,76 @@ function updateCity() {
   });
 }
 
-// ------------------------------------------------------------------------------------------------ the lens's Kyoto
-// On a phone the lens looks at Kyoto as it is (kyoto.js: the 国土地理院 map, a light for every lamp, window and car), and
-// reads real addresses on it the Kyoto way. Each names a street, the crossing nearest the place, and which way to go
-// from there: 上る north, 下る south, 東入る east, 西入る west. The street lights from the crossing outward, the crossing
-// street more faintly, a light runs the way the address says, and the town is named where it lies, with its ward. The
-// addresses are real places (the towns of the Gion festival's floats, the city hall, Rokkakudo…), each one checked by
-// JADEN and placed on the street by the town's registered point.
-const KYO = { cx: -20, cy: 80, m: 225, lift: 1.6, pitch: 0.62, dist: 38, gain: 1.05 };   // what the lens frames (metres)
+// ------------------------------------------------------------------------------------------------ Kyoto
+// On a phone the evidence opens onto Kyoto at night across the whole screen (kyoto.js: the 国土地理院 map, a light for
+// every lamp, window and car), held there while the page scrolls on: the view comes down from over the city, read like
+// a map, into its streets, the buildings standing up as it comes. On it real addresses are read the Kyoto way. Each
+// names a street, the crossing nearest the place, and which way to go from there: 上る north, 下る south, 東入る east,
+// 西入る west. The street lights from the crossing outward, the crossing street more faintly, a light runs the way the
+// address says, and the town lights, both sides of its stretch of street as a Kyoto town is, under a column of light;
+// at the foot of the screen the address is read with it, part by part. The addresses are real places (the towns of the
+// Gion festival's floats, the city hall, Rokkakudō…), each one checked by JADEN and placed by the town's registered
+// point.
+const KYO = { cx: -20, cy: 80, m: 225, gain: 1.05 };          // the city's middle (metres east and north) and a unit
+const KYO_BOX = $(".kyo-scene");
 let kyo = null, kyoLoading = false;
 const kyotoOn = () => !!kyo && narrow();
+const lerp = (a, b, u) => a + (b - a) * u;
+const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+// how far the page has carried the view down into the city, 0 over it to 1 among its streets (a still map: part way)
+function kyoProgress() {
+  if (!field?.motion) return 0.45;
+  const r = KYO_BOX?.getBoundingClientRect(), span = r ? r.height - (WIN.lens?.offsetHeight || innerHeight) : 0;
+  if (!r || span < 40) return 0.45;
+  return Math.min(1, Math.max(0, -r.top / span));
+}
+// the view at that point: how steeply it looks, from how far, turned how much, how near the address it leans, and how
+// much taller than true the city stands (asked several times a frame, worked out once)
+let kyoCamV = null, kyoCamAt = -1;
+function kyoCam() {
+  const now = performance.now();
+  if (kyoCamV && now - kyoCamAt < 4) return kyoCamV;
+  const u = ease(kyoProgress());
+  kyoCamAt = now;
+  return (kyoCamV = { pitch: lerp(0.05, 1.2, u), dist: lerp(30, 5.4, Math.pow(u, 0.7)), yaw: lerp(0, -0.26, u), lean: lerp(0.25, 0.95, u), lift: lerp(1.3, 3.6, u) });
+}
 function kyoFit() {
-  const f = kyo?.fit || [KYO.cx, KYO.cy];
-  return { cx: (f[0] - KYO.cx) / KYO.m, cy: (f[1] - KYO.cy) / KYO.m };
+  const c = kyoCam(), a = kyo?.addr[kyo.k];
+  const fx = a ? (a.c[0] + a.q[0]) / 2 : KYO.cx, fy = a ? (a.c[1] + a.q[1]) / 2 : KYO.cy;
+  return { cx: (lerp(KYO.cx, fx, c.lean) - KYO.cx) / KYO.m, cy: (lerp(KYO.cy, fy, c.lean) - KYO.cy) / KYO.m };
 }
 async function loadKyoto() {
   if (kyo || kyoLoading || !field?.ready || !narrow()) return;
   kyoLoading = true;
   try {
-    const { buildKyoto } = await import("./kyoto.js?v=c1");
+    const { buildKyoto } = await import("./kyoto.js?v=c2");
     const k = await buildKyoto(field.count, "data/", () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((r) => setTimeout(r, 0))));
-    field.setKyoto({ pos: k.pos, cx: KYO.cx, cy: KYO.cy, m: KYO.m, lift: KYO.lift });
-    kyo = { addr: k.addr, k: -1, at: -1e9, order: [], fit: null };
+    field.setKyoto({ pos: k.pos, cx: KYO.cx, cy: KYO.cy, m: KYO.m, lift: kyoCam().lift });
+    kyo = { addr: k.addr, lm: k.lm, k: -1, at: -1e9, order: [], skip: 0 };
     if (sceneName === "sea") field.setForm(FORM.KYOTO);
   } catch { /* the drawn city stays */ }
   kyoLoading = false;
 }
-const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
-const KYO_T = 7.2;                                            // seconds an address is shown
+const KYO_T = 8;                                              // seconds an address is shown
+// the address at the foot of the screen: its parts, and when each is read (seconds into the address)
+const KP = ["s", "x", "d", "t", "w"], KP_AT = [0.1, 0.45, 1.0, 2.0, 2.35], KDIR = { "上る": "n", "下る": "s", "東入る": "e", "西入る": "w" };
+const kyRead = { box: $(".kyo-addr"), parts: Object.fromEntries($$(".kyo-addr .kp").map((el) => [el.dataset.p, el])), stage: null };
+function kyoReadSet(a) {
+  const P = kyRead.parts, text = { s: a.n[0], x: a.x, d: a.d, t: a.t, w: a.w };
+  for (const p of KP) if (P[p]) P[p].firstElementChild.textContent = text[p];
+  const g = P.d?.lastElementChild;
+  if (g) { g.dataset.i18n = `kyo.d.${KDIR[a.d] || "n"}`; g.textContent = t(g.dataset.i18n); }
+}
+// n: how many parts have been read, less one (-1 none yet; -2 the address going)
+function kyoReadStage(n) {
+  if (kyRead.stage === n || !kyRead.box) return;
+  kyRead.stage = n;
+  const box = kyRead.box;
+  box.classList.remove("read");
+  box.classList.toggle("gone", n === -2);
+  box.classList.toggle("done", n >= KP.length - 1);
+  KP.forEach((p, i) => { const el = kyRead.parts[p]; el?.classList.toggle("on", n >= i); el?.classList.toggle("now", n >= 0 && i === Math.min(n, 3)); });
+}
 function nextKyoto(now) {
   const A = kyo.addr;
   if (!kyo.order.length) {                                    // each address once, in an order of their own, before any again
@@ -1739,62 +1779,97 @@ function nextKyoto(now) {
   const prev = A[kyo.k];
   let k = kyo.order.pop();
   if (prev && A[k].c[0] === prev.c[0] && A[k].c[1] === prev.c[1] && kyo.order.length) { kyo.order.unshift(k); k = kyo.order.pop(); }
-  kyo.k = k; kyo.at = now; kyo.pinged = 0;
+  kyo.k = k; kyo.at = now; kyo.pinged = 0; kyo.skip = 0;
   const a = A[k];
-  kyo.fit = [KYO.cx + (a.c[0] - KYO.cx) * 0.3, KYO.cy + (a.c[1] - KYO.cy) * 0.3];   // the view leans toward it
-  const el = kyoTags.get(0);
-  el.innerHTML = `<span lang="ja">${esc(a.s)}</span><b lang="ja">${esc(a.t)}</b><small lang="ja">${esc(a.w)}</small>`;
+  kyoTags.get(0).innerHTML = `<b lang="ja">${esc(a.t)}</b>`;
   // a north-south street is written downward, a character a line (the page's Japanese face has no vertical metrics)
   const name = (el, n, seg) => { el.innerHTML = seg[0] === seg[2] ? [...n].map((c) => `<i>${esc(c)}</i>`).join("") : esc(n); };
   name(kyoTags.get(1), a.n[0], a.a); name(kyoTags.get(2), a.n[1], a.b);
   for (let i = 0; i < 3; i++) kyoTags.get(i).classList.remove("on");
+  kyoReadSet(a);
+  kyoReadStage(-1);
 }
-// a point of the city on the screen (metres)
+// another address, at a tap: the one being read goes out quickly first
+function kyoSkip() {
+  if (!kyotoOn()) return loadKyoto();
+  if (!settled(FORM.KYOTO) || kyo.skip) return;
+  kyo.skip = performance.now() / 1000;
+}
+$(".kyo-next")?.addEventListener("click", kyoSkip);
+WIN.lens?.addEventListener("click", (e) => {
+  if (e.target.closest(".kyo-read")) return;
+  if (kyotoOn() && field.motion) field.touchAt(e.clientX, e.clientY);     // a ring runs out from the finger
+  kyoSkip();
+});
+// a point of the city on the screen (metres; a height in metres of the city, which stands taller than true)
 function kyoScreen(x, y, z = 0) {
   const [wx, wy] = field.kyoWorld(x, y);
-  return field.toScreen(wx, wy, z * KYO.lift / KYO.m);
+  return field.toScreen(wx, wy, z * (field.kyo?.lift ?? 1) / KYO.m);
 }
-const inLensBox = (r, m) => r.width && [[r.left, r.top], [r.right, r.top], [r.left, r.bottom], [r.right, r.bottom]].every(([x, y]) => inLens(x, y, m));
+// where the city's labels may stand: in the window, on the screen, below the bar and above the address at the foot
+function kyoFree() {
+  const r = WIN.lens.getBoundingClientRect(), rd = $(".kyo-read")?.getBoundingClientRect();
+  return { x0: Math.max(r.left, 0) + 14, x1: Math.min(r.right, innerWidth) - 14, y0: Math.max(r.top, bar.getBoundingClientRect().bottom) + 12,
+    y1: Math.min(r.bottom, innerHeight, rd?.width ? rd.top : Infinity) - 10 };
+}
+const inFree = (r, F, m = 0) => !!r.width && r.left >= F.x0 + m && r.right <= F.x1 - m && r.top >= F.y0 + m && r.bottom <= F.y1 - m;
 const hit = (a, b, pad) => a.left < b.right + pad && b.left < a.right + pad && a.top < b.bottom + pad && b.top < a.bottom + pad;
 // a tag at a point, standing off it the way given (the anchor: which of its edges sits on the point)
 function kyoPut(el, p, ax, ay) { el.style.translate = `${(-ax * 100).toFixed(0)}% ${(-ay * 100).toFixed(0)}%`; place(el, p); }
+const lmTags = tagSet("kyo-lm");
 function updateKyoto() {
-  if (!settled(FORM.KYOTO)) { kyoTags.hide(); if (field.kyo) field.kyo.hi = null; return; }
+  if (!settled(FORM.KYOTO)) { kyoTags.hide(); lmTags.hide(); if (field.kyo) field.kyo.hi = null; return; }
   const now = performance.now() / 1000, still = !field.motion;
+  field.kyo.lift = kyoCam().lift;
   if (kyo.k < 0 || now - kyo.at > (still ? 9 : KYO_T)) nextKyoto(now);
   const a = kyo.addr[kyo.k], t = still ? 3 : now - kyo.at;
-  const out = still ? 1 : 1 - ease((t - (KYO_T - 1.3)) / 1.1);  // everything goes before the next
+  let out = still ? 1 : 1 - ease((t - (KYO_T - 1.3)) / 1.1);  // everything goes before the next
+  if (kyo.skip) {
+    const f = 1 - (now - kyo.skip) / 0.35;
+    if (f <= 0) { nextKyoto(now); return updateKyoto(); }
+    out = Math.min(out, f);
+  }
   const reach = 620;
   field.kyo.hi = {
-    id: kyo.k, a: a.a, b: a.b, comet: [a.c[0], a.c[1], a.q[0], a.q[1]],
+    id: kyo.k, a: a.a, b: a.b, comet: [a.c[0], a.c[1], a.q[0], a.q[1]], town: a.u,
     reachA: reach * ease(t / 1.1), strA: ease(t / 0.35) * out,
     reachB: reach * ease((t - 0.35) / 1.1), strB: ease((t - 0.35) / 0.35) * out,
     cometT: ease((t - 1.0) / 1.2), cometS: (t > 1.0 ? 1 : 0) * out,
+    // the column stands only where the view is low enough to see it stand: from straight above it would be a blaze
+    townS: ease((t - 1.9) / 0.7) * out, townW: 46, beamS: ease((t - 2.0) / 0.6) * out * ease((kyoCam().pitch - 0.3) / 0.5), beamH: 330 * ease((t - 1.95) / 1.3),
   };
   if (!still && kyo.pinged === 0 && t > 0.15) { field.kyoPing(a.c[0], a.c[1]); kyo.pinged = 1; }
   if (!still && kyo.pinged === 1 && t > 2.2) { field.kyoPing(a.q[0], a.q[1]); kyo.pinged = 2; }
+  kyoReadStage(out < 0.6 ? -2 : KP_AT.filter((x) => t >= x).length - 1);
   const [tA, tB, tC] = [0, 1, 2].map((i) => kyoTags.get(i));
-  // the address stands off its town on the far side from the crossing, as the address goes
   const C = kyoScreen(a.c[0], a.c[1]), Q = kyoScreen(a.q[0], a.q[1]);
-  if (!C || !Q) return kyoTags.hide();
-  const dx = Q.x - C.x, dy = Q.y - C.y, vert = Math.abs(dy) >= Math.abs(dx);
-  const ax = vert ? 0.5 : dx > 0 ? 0 : 1, ay = vert ? (dy < 0 ? 1 : 0) : 0.5;
-  kyoPut(tA, { x: Q.x + (vert ? 0 : Math.sign(dx) * 12), y: Q.y + (vert ? Math.sign(dy) * 12 : 0) }, ax, ay);
-  const rA = tA.getBoundingClientRect(), showA = t > 2.0 && out > 0.6 && inLensBox(rA, 8);
+  if (!C || !Q) { kyoTags.hide(); lmTags.hide(); return; }
+  const F = kyoFree();
+  // the town named over its column of light, where the view is low enough to see the column stand; from above, beside
+  // the town on the far side from the crossing, as the address goes
+  const [qx, qy] = field.kyoWorld(a.q[0], a.q[1]), T = field.toScreen(qx, qy, (field.kyo.hi.beamH || 330) / KYO.m);
+  if (T && field.kyo.hi.beamS > 0.2 && Q.y - T.y > 56) kyoPut(tA, { x: T.x, y: Math.max(T.y - 6, F.y0 + 30) }, 0.5, 1);
+  else {
+    const dx = Q.x - C.x, dy = Q.y - C.y, vert = Math.abs(dy) >= Math.abs(dx);
+    kyoPut(tA, { x: Q.x + (vert ? 0 : Math.sign(dx) * 12), y: Q.y + (vert ? Math.sign(dy) * 12 : 0) }, vert ? 0.5 : dx > 0 ? 0 : 1, vert ? (dy < 0 ? 1 : 0) : 0.5);
+  }
+  const rA = tA.getBoundingClientRect(), showA = t > 2.0 && out > 0.6 && inFree(rA, F, 0);
   tA.classList.toggle("on", showA);
-  // the two streets named down their lines, where they fit in the lens and clear of the address: the north-south one
-  // written downward, as on a Japanese map
+  // the column of light, which no name may cover
+  const beam = T && field.kyo.hi.beamS > 0.05 && Q.y - T.y > 8 ? { left: T.x - 9, right: T.x + 9, top: T.y, bottom: Q.y, width: 18 } : null;
+  // the two streets named down their lines, where they fit and clear of the town: the north-south one written
+  // downward, as on a Japanese map
   const nameStreet = (el, seg, when, sides) => {
     const ns = seg[0] === seg[2];
     el.classList.toggle("v", ns);
-    for (const side of sides) for (const d of [430, 330, 240, 170]) {
+    for (const side of sides) for (const d of [430, 330, 240, 170, 110]) {
       const u = ns ? a.c[1] + side * d : a.c[0] + side * d;
       if (u < (ns ? seg[1] : seg[0]) || u > (ns ? seg[3] : seg[2])) continue;
       const P = ns ? kyoScreen(seg[0], u) : kyoScreen(u, seg[1]);
       if (!P) continue;
       kyoPut(el, ns ? { x: P.x + 9, y: P.y } : { x: P.x, y: P.y - 8 }, ns ? 0 : 0.5, ns ? 0.5 : 1);
       const r = el.getBoundingClientRect();
-      if (inLensBox(r, 8) && !(showA && hit(r, rA, 6)) && !(el === tC && tB.classList.contains("on") && hit(r, tB.getBoundingClientRect(), 6))) {
+      if (inFree(r, F, 0) && !(showA && hit(r, rA, 6)) && !(beam && hit(r, beam, 4)) && !(el === tC && tB.classList.contains("on") && hit(r, tB.getBoundingClientRect(), 6))) {
         el.classList.toggle("on", when);
         return;
       }
@@ -1804,6 +1879,23 @@ function updateKyoto() {
   const away = (seg) => { const ns = seg[0] === seg[2], q = ns ? a.q[1] - a.c[1] : a.q[0] - a.c[0]; return q > 0 ? [-1, 1] : q < 0 ? [1, -1] : [1, -1]; };
   nameStreet(tB, a.a, t > 0.6 && out > 0.6, away(a.a));
   nameStreet(tC, a.b, t > 1.0 && out > 0.6, [1, -1]);
+  // the places a visitor might know, named quietly where they lie, clear of the address and its streets
+  const avoid = [tA, tB, tC].filter((el) => el.classList.contains("on")).map((el) => el.getBoundingClientRect());
+  if (beam) avoid.push(beam);
+  (kyo.lm || []).forEach(([ja, en, x, y], i) => {
+    const el = lmTags.get(i);
+    if (el.dataset.lang !== lang) {
+      el.innerHTML = `<span lang="ja">${esc(ja)}</span>${lang === "ja" ? "" : `<small>${esc(en)}</small>`}`;
+      el.dataset.lang = lang; el.dataset.w = el.offsetWidth; el.dataset.h = el.offsetHeight;
+    }
+    const P = kyoScreen(x, y, 0), w = +el.dataset.w, h = +el.dataset.h;
+    if (!P || !w) return el.classList.remove("on");
+    place(el, P);
+    const r = { left: P.x - w / 2, right: P.x + w / 2, top: P.y - h / 2, bottom: P.y + h / 2, width: w };
+    const on = out > 0.3 && inFree(r, F, 4) && !avoid.some((q) => hit(r, q, 12));
+    el.classList.toggle("on", on);
+    if (on) avoid.push(r);                                    // and not over each other
+  });
 }
 
 // The skyline: its cities named, with how many registered towns stand round them
@@ -1974,11 +2066,23 @@ let portal = null, clipNow = "";
 // out the style of every element again, every frame the page scrolls
 const CLIPPED = $$(".maplabels, .callouts, .scenelabels, .hud");
 const setClip = (v) => { for (const el of CLIPPED) v ? el.style.setProperty("--pclip", v) : el.style.removeProperty("--pclip"); };
+// A window still opening as it scrolls in (the card's doors, the river's shutters: style.css, "the page moves as it is
+// read") shows the map only where it is open, so what rides the map keeps to the opening too.
+const OPENING = new Map();
+function opened(win) {
+  let a = OPENING.get(win);
+  if (!a || a.playState === "idle") { a = win.getAnimations?.({ subtree: true }).find((x) => /^sc(Doors|Shut)$/.test(x.animationName)) || null; OPENING.set(win, a); }
+  const p = a?.effect?.getComputedTiming().progress;
+  return a && p != null ? Math.min(1, Math.max(0, p)) : 1;
+}
 function portalClip() {
   if (!portal || !narrow()) return;
   const r = portal.clip.getBoundingClientRect(), W = innerWidth, H = innerHeight, px = (v) => `${Math.max(0, v).toFixed(1)}px`;
-  const v = portal.clip === WIN.lens ? `circle(${(r.width / 2).toFixed(1)}px at ${(r.left + r.width / 2).toFixed(1)}px ${(r.top + r.height / 2).toFixed(1)}px)`
-    : `inset(${px(r.top)} ${px(W - r.right)} ${px(H - r.bottom)} ${px(r.left)} round ${portal.clip === WIN.card ? 30 : 0}px)`;
+  let { top, right, bottom, left } = r;
+  const o = portal.clip === WIN.card || portal.clip === WIN.cover ? opened(portal.clip) : 1;
+  if (o < 1 && portal.clip === WIN.card) { const g = (r.width * (1 - o)) / 2; left += g; right -= g; }   // the doors part from the middle
+  else if (o < 1) { const g = (r.height * (1 - o)) / 2; top += g; bottom -= g; }                        // the shutters part from the middle
+  const v = `inset(${px(top)} ${px(W - right)} ${px(H - bottom)} ${px(left)} round ${portal.clip === WIN.card ? 30 : 0}px)`;
   if (v !== clipNow) { clipNow = v; setClip(v); }
 }
 function holdField(on) {
@@ -2030,7 +2134,7 @@ addEventListener("scroll", () => {
 addEventListener("resize", () => {
   phoneAsk(); stickDeck();
   if (field && sceneName === "sea") field.setForm(SCENES.sea.form);
-  if (narrow() && !kyo && field?.ready && WIN.lens) { const r = WIN.lens.getBoundingClientRect(); if (r.bottom > -2 * innerHeight && r.top < 3 * innerHeight) loadKyoto(); }
+  if (narrow() && !kyo && field?.ready && KYO_BOX) { const r = KYO_BOX.getBoundingClientRect(); if (r.bottom > -2 * innerHeight && r.top < 3 * innerHeight) loadKyoto(); }
 });
 phoneAsk();
 
@@ -2124,9 +2228,9 @@ async function boot() {
     field.onDrop = placeAddress;
     field.addEventListener("ready", () => {
       buildPrefLabels();
-      // the lens's Kyoto comes when the lens is a screen or two away, on a phone
-      const lensNear = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting) && narrow()) { lensNear.disconnect(); loadKyoto(); } }, { rootMargin: "150% 0px 150% 0px" });
-      if (WIN.lens) lensNear.observe(WIN.lens);
+      // Kyoto comes when it is a screen or two away, on a phone
+      const kyoNear = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting) && narrow()) { kyoNear.disconnect(); loadKyoto(); } }, { rootMargin: "150% 0px 150% 0px" });
+      if (KYO_BOX) kyoNear.observe(KYO_BOX);
       setTimeout(() => field.loadNames("13"), 2500);          // Tokyo's towns are named on most of the examples
       // results shown before the map existed are worked out again now that municipalities can be placed
       if (lastRender?.tool) render(lastRender.tool, lastRender.out, lastRender.opts, true);

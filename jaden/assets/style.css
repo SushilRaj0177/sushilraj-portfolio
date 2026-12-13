@@ -1417,14 +1417,14 @@ html[lang="ja"] .paper .cite-copy { font-family: var(--font-jp); }
 
 /* =============================================================================================================
    The phone (to 720px). A dark feed, and the map seen only through windows cut in it: the opening is all window, the
-   tools hold a card of map, How it works opens on a cover, the evidence looks through a lens at Kyoto, and the footer
+   tools hold a card of map, How it works opens on a cover, the evidence opens onto Kyoto at night, and the footer
    frames the skyline. Between the windows the page is solid dark, and the map, out of sight, rests.
    A window is a clear box whose shadow is the dark (box-shadow: 0 0 0 4000px), its section clipping the shadow; the
    words over it sit a layer above.
    ============================================================================================================= */
 
 /* the phone's own parts, which a wider screen never shows */
-.marquee, .map-card, .cover-win, .ev-portal, .lens-cap, .bar-try, .menu-btn, .pmenu, .engine-line, .foot-mark, .res-more, .lede-short { display: none; }
+.marquee, .map-card, .cover-win, .kyo-scene, .bar-try, .menu-btn, .pmenu, .engine-line, .foot-mark, .res-more, .lede-short { display: none; }
 .cover, .res-fold { display: contents; }
 
 @media (max-width: 720px) {
@@ -1661,9 +1661,9 @@ html[lang="ja"] .paper .cite-copy { font-family: var(--font-jp); }
   .step-visual .decide .case { padding: 8px 0; }
   .step-visual .decide .case b { font-size: 16px; }
 
-  /* ------------------------------------------------ the evidence: four numbers as tiles, a lens on Kyoto, the chart */
+  /* ------------------------------------------------ the evidence: four numbers as tiles, Kyoto, the chart */
   .evidence { padding: 72px var(--gutter) 52px; overflow: clip; }
-  .evidence > :not(.ev-portal) { position: relative; z-index: 1; }
+  .evidence > :not(.kyo-scene) { position: relative; z-index: 1; }
   .evidence .sub, .use .sub { margin-top: 16px; font-size: 15.5px; line-height: 1.6; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; row-gap: 10px; margin-top: 34px; text-shadow: none; }
   .stat.glass { display: flex; flex-direction: column; grid-row: auto; padding: 20px 18px 18px; border-radius: 26px; background: var(--card); }
@@ -1679,10 +1679,41 @@ html[lang="ja"] .paper .cite-copy { font-family: var(--font-jp); }
   .stat:nth-child(2) p b { color: var(--ink); }
   .stat .src { margin-top: auto; padding-top: 12px; font-size: 12px; }
   .stat:nth-child(2) .src { color: rgba(4, 17, 13, .62); }
-  .ev-portal { display: block; position: relative; z-index: 0; width: min(100%, 380px); aspect-ratio: 1; margin: 36px auto; border-radius: 50%; box-shadow: var(--portal); pointer-events: none; }
-  .ev-portal::after { content: ""; position: absolute; inset: -1px; border-radius: 50%; box-shadow: inset 0 0 40px 16px var(--void); }
-  .lens-cap { display: block; max-width: 30em; margin: -22px auto 40px; text-align: center; font-size: 13px; line-height: 1.55; color: var(--fg-3); }
-  html[lang="ja"] .lens-cap { font-size: 12.5px; line-height: 1.8; }
+  /* Kyoto at night across the whole screen, held there while the page goes on scrolling and the view comes down from
+     over the city into its streets (app.js: kyoCam); the address being read stands at the foot */
+  .kyo-scene { display: block; position: relative; z-index: 0; height: 220svh; margin: 34px calc(var(--gutter) * -1) 20px; }
+  .kyo-win { position: sticky; top: 0; height: 100svh; min-height: 540px; box-shadow: var(--portal); -webkit-tap-highlight-color: transparent; }
+  .kyo-win::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(to bottom, var(--void), rgba(2, 8, 7, 0) 17%, rgba(2, 8, 7, 0) 50%, rgba(2, 8, 7, .74) 70%, rgba(2, 8, 7, .94) 86%, var(--void));
+  }
+  .kyo-read { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 var(--gutter) calc(22px + env(safe-area-inset-bottom, 0px)); }
+  .kyo-lede { max-width: 25em; margin: 0; font-size: 14px; line-height: 1.55; color: var(--fg-2); }
+  html[lang="ja"] .kyo-lede { font-size: 13.5px; line-height: 1.85; }
+  /* the address, part by part as it is read: what is still to come waits faintly, what is being read is lit */
+  .kyo-addr { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 18px; margin: 18px 0 0; }
+  .kp { display: flex; flex-direction: column; gap: 4px; opacity: .3; transition: opacity .9s var(--ease-soft), translate .9s var(--ease-soft); }
+  .kp b { font: 600 22px/1.15 var(--font-jp); letter-spacing: .04em; color: var(--fg); transition: color .9s var(--ease-soft); }
+  .kp small { font: 500 11.5px var(--font-sans); letter-spacing: .02em; color: var(--fg-3); transition: color .9s var(--ease-soft); }
+  html[lang="ja"] .kp small { font-family: var(--font-jp); }
+  .kp[data-p="w"] b { font-size: 15px; line-height: 1.75; font-weight: 500; color: var(--fg-2); }
+  .kyo-addr.read .kp, .kp.on { opacity: 1; }
+  .kp.now b { color: var(--jade-100); }
+  .kp.now small { color: var(--jade-300); }
+  .kyo-addr.done .kp[data-p="t"] b { color: var(--jade-100); }
+  .kyo-addr.gone .kp { opacity: 0; translate: 0 -6px; transition-duration: .7s; }
+  .kyo-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; }
+  .kyo-next {
+    display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 18px; border: 0; border-radius: 999px; cursor: pointer;
+    background: var(--tone-2); color: var(--fg); font: 500 14px var(--font-sans);
+  }
+  html[lang="ja"] .kyo-next { font-family: var(--font-jp); }
+  .kyo-next i { font-style: normal; color: var(--jade-300); }
+  .kyo-src { font-size: 11.5px; color: var(--fg-3); }
+  /* the places the city names: quietly, and never over the address */
+  .kyo-lm .stag { translate: -50% -50%; text-align: center; font: 500 11px/1.3 var(--font-jp); letter-spacing: .14em; color: var(--fg-3); }
+  .kyo-lm .stag small { margin-top: 1px; font-size: 10px; letter-spacing: .04em; opacity: .8; }
+  .kyo-lm .stag.on { opacity: .62; }
   .chart-wrap.glass { display: flex; flex-direction: column; gap: 22px; margin-top: 0; padding: 24px 18px 20px; border-radius: 28px; background: var(--card); text-shadow: none; }
   .chart-wrap > div:not(.chart) { order: -1; }
   .chart-wrap h3 { font-size: 24.5px; font-weight: 600; font-stretch: 90%; line-height: 1.1; letter-spacing: -.025em; }
@@ -1762,7 +1793,194 @@ html[lang="ja"] .paper .cite-copy { font-family: var(--font-jp); }
 @media (max-width: 380px) { .eyebrow .sep:has(+ #heroVersion), #heroVersion { display: none; } }
 
 @keyframes mq { to { transform: translateX(-50%); } }
+/* a map that does not move (a software renderer) or is not there: Kyoto is not held while the page scrolls on */
+@media (max-width: 720px) {
+  html:is(.no-webgl, .map-still) .kyo-scene { height: auto; }
+  html:is(.no-webgl, .map-still) .kyo-win { position: relative; height: 92svh; }
+}
 @media (max-width: 720px) and (prefers-reduced-motion: reduce) {
+  .kyo-scene { height: auto; }
+  .kyo-win { position: relative; height: 92svh; }
+  .kp, .kp b, .kp small { transition: none; }
   .mq-track { animation: none; }
   .pmenu, .pmenu-nav a, .pmenu-foot, .bar-try, .menu-btn i { transition: none; }
+}
+
+/* ---------------------------------------------------------------- a press is answered (press.js), each kind of button in
+   its own way. What spills out of a button rides a layer of its own over the page; what is drawn inside one keeps under
+   its words. */
+.pfx { position: fixed; inset: 0; z-index: 60; pointer-events: none; contain: strict; }
+.pfx > * { position: absolute; display: block; pointer-events: none; }
+.fx-ring { box-sizing: border-box; }
+.fx-ring.fx-in { position: absolute; inset: 0; pointer-events: none; }
+.fx-spark { width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: var(--jade-100); box-shadow: 0 0 8px rgba(116, 240, 194, .9); }
+.fx-slip { font: 600 15px/1 var(--font-sans); color: var(--jade-300); text-shadow: 0 0 12px rgba(47, 211, 154, .7); }
+.fx-fly { white-space: nowrap; color: var(--jade-100); text-shadow: 0 0 14px rgba(47, 211, 154, .6); }
+.fx-line { height: 1.5px; border-radius: 1px; background: var(--jade-300); box-shadow: 0 0 8px rgba(116, 240, 194, .7); }
+.go { position: relative; overflow: hidden; isolation: isolate; }
+.fx-sweep { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(100deg, transparent 25%, rgba(255, 255, 255, .6) 50%, transparent 75%); }
+.tab { isolation: isolate; }
+.fx-ink { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: rgba(116, 240, 194, .2); }
+.fx-ch, [data-arrow] { display: inline-block; }
+/* the switch: its knob stretches under the finger and springs across */
+.switch input::after { transition: transform .5s cubic-bezier(.3, 1.6, .4, 1), width .3s var(--ease-soft), background .25s; }
+.switch input:active::after { width: 19px; }
+.switch input:checked:active::after { transform: translateX(9px); }
+@media (prefers-reduced-motion: reduce) {
+  .switch input::after { transition: background .25s; }
+  .switch input:active::after { width: 14px; }
+  .switch input:checked:active::after { transform: translateX(14px); }
+}
+/* a press now answers for itself, so the browser's own grey flash is not laid over it */
+:is(.brand, .back, .pm-back, .nav a, .pmenu-nav a, .dock-menu a, .foot-grid a, .foot-bottom a, .btn, .go, .tab, .chip, .suggest li, .copy,
+  .small-btn, .seemap, .res-more, .key-toggle, .dock-now, .pill-btn, .pm-pill, .menu-btn, .bar-try, .engine, .engine-line, .kyo-next, .switch) { -webkit-tap-highlight-color: transparent; }
+
+/* ---------------------------------------------------------------- the pointer over a button, on a desk: each kind of
+   button answers it in its own way, and lets go more slowly than it came */
+@media (hover: hover) and (pointer: fine) {
+  /* the main calls: a light runs once across the jade */
+  .btn-jade::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .5) 50%, transparent 62%) 110% 0 / 250% 100% no-repeat;
+  }
+  .btn-jade:hover::after { animation: sheen 1.2s cubic-bezier(.45, .05, .25, 1) both; }
+  /* a link out of the page: a line is drawn under its words */
+  .btn-ghost > span:first-child { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size .8s var(--ease-soft); }
+  .btn-ghost:hover > span:first-child { background-size: 100% 1px; transition-duration: .5s; }
+  /* a check key: light rises in it from below, like water filling */
+  .go::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(to top, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 75%); translate: 0 101%; transition: translate .9s var(--ease-soft); }
+  .go:hover::after { translate: 0 0; transition-duration: .55s; }
+  /* a tab: a plate of light grows behind the word */
+  .tab::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: rgba(255, 255, 255, .055); opacity: 0; scale: .78; transition: opacity .7s var(--ease-soft), scale .8s var(--ease-soft); pointer-events: none; }
+  .tab:hover::before { opacity: 1; scale: 1; transition-duration: .35s, .45s; }
+  .tab[aria-selected="true"]::before { opacity: 0; }
+  /* an example: a jade line runs along its foot */
+  .chip:not(.chip-more) { position: relative; }
+  .chip:not(.chip-more)::after { content: ""; position: absolute; left: 11px; right: 11px; bottom: 3px; height: 1px; border-radius: 1px; background: var(--jade-300); scale: 0 1; transform-origin: left; transition: scale .8s var(--ease-soft); pointer-events: none; }
+  .chip:not(.chip-more):hover::after { scale: 1 1; transition-duration: .5s; }
+  /* the language: it tips like a flap about to turn */
+  #langBtn:hover { animation: flapPeek .8s var(--ease-soft); }
+  /* GitHub: its mark turns a little toward you */
+  .gh-btn svg { transition: rotate .9s cubic-bezier(.2, 1.35, .3, 1); }
+  .gh-btn:hover svg { rotate: -16deg; transition-duration: .5s; }
+  /* the engine: its ring turns once */
+  .engine:not([data-state="busy"]):hover .engine-ring { animation: spin 1.1s var(--ease-soft); }
+  /* the page's name: it takes the jade's light */
+  .brand .word { transition: color .9s var(--ease-soft), text-shadow .9s var(--ease-soft); }
+  .brand:hover .word { color: var(--jade-100); text-shadow: 0 0 18px rgba(116, 240, 194, .45); transition-duration: .45s; }
+  /* back to sushilraj.dev: it leans the way it goes */
+  .back { transition: color .8s var(--ease-soft), translate .7s cubic-bezier(.2, 1.35, .3, 1); }
+  .back:hover { translate: -4px 0; transition-duration: .4s; }
+  /* the small actions and a copy: they swell, a little and a little more */
+  .small-btn { transition: color .8s var(--ease-soft), border-color .8s var(--ease-soft), background-color .8s var(--ease-soft), box-shadow .8s var(--ease-soft), scale .6s cubic-bezier(.2, 1.4, .3, 1); }
+  .small-btn:hover { scale: 1.04; }
+  .copy { transition: color .8s var(--ease-soft), border-color .8s var(--ease-soft), background-color .8s var(--ease-soft), scale .6s cubic-bezier(.2, 1.5, .3, 1); }
+  .copy:hover { scale: 1.08; }
+  /* a footer link: its line steps down from the words */
+  .foot-grid a { transition: text-decoration-color .9s var(--ease-soft), color .9s var(--ease-soft), text-underline-offset .7s var(--ease-soft); }
+  .foot-grid a:hover { text-underline-offset: 7px; transition-duration: .45s; }
+  /* back to the top: its arrow keeps rising while the pointer waits */
+  .foot-bottom a:hover::before { animation: bob 1.1s var(--ease-soft) infinite; }
+}
+@keyframes sheen { from { background-position: 110% 0; } to { background-position: -10% 0; } }
+@keyframes flapPeek { 35% { transform: perspective(160px) rotateX(-26deg); } 70% { transform: perspective(160px) rotateX(6deg); } }
+@keyframes bob { 0%, 100% { translate: 0 0; } 45% { translate: 0 -4px; } }
+@media (prefers-reduced-motion: reduce) {
+  .btn-jade:hover::after, #langBtn:hover, .engine:hover .engine-ring, .foot-bottom a:hover::before { animation: none; }
+  .back:hover, .small-btn:hover, .copy:hover { translate: none; scale: none; }
+  .gh-btn:hover svg { rotate: none; }
+}
+
+/* ---------------------------------------------------------------- the page moves as it is read. Where a browser can tie an
+   animation to the scroll (Chrome, Edge, Safari 26), the headings come up out of a slot, and each section's contents
+   come in their own way: one way on a desk, another on a phone. Elsewhere the page keeps its quiet fade (the .rv
+   observer); nothing here moves for a visitor who asks for less motion. */
+@keyframes scSlot { from { clip-path: inset(-20% -6% 100% -6%); translate: 0 26px; } to { clip-path: inset(-20% -6% -30% -6%); } }
+@keyframes scKick { from { clip-path: inset(-40% 100% -40% -6%); translate: -18px 0; } to { clip-path: inset(-40% -6% -40% -6%); } }
+@keyframes scRise { from { opacity: 0; translate: 0 56px; } 45% { opacity: 1; } }
+@keyframes scPop { from { opacity: 0; translate: 0 44px; scale: .9; } 45% { opacity: 1; } }
+@keyframes scLeft { from { opacity: 0; translate: -64px 0; } 45% { opacity: 1; } }
+@keyframes scRight { from { opacity: 0; translate: 72px 0; } 45% { opacity: 1; } }
+@keyframes scNudge { from { translate: -44px 0; } }
+@keyframes scWipe { from { clip-path: inset(-40px 100% -40px -40px); } to { clip-path: inset(-40px -40px -40px -40px); } }
+@keyframes scPrint { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 -12px 0); } }
+@keyframes scTilt { from { opacity: 0; transform: perspective(1100px) rotateX(20deg); translate: 0 60px; } 45% { opacity: 1; } }
+@keyframes scSheet { from { opacity: 0; translate: 0 110px; rotate: -2.4deg; } 45% { opacity: 1; } }
+@keyframes scLay { from { opacity: 0; transform: perspective(900px) rotateX(16deg); translate: 0 70px; } 45% { opacity: 1; } }
+@keyframes scLift { to { opacity: 0; translate: 0 -16vh; } }
+@keyframes scSink { to { opacity: 0; scale: .92; } }
+/* two doors drawn as one shape: the left one and the right one, joined along the foot, parting from the middle */
+@keyframes scDoors { from { clip-path: polygon(0 0, 50% 0, 50% 100%, 50% 100%, 50% 0, 100% 0, 100% 100%, 0 100%); } to { clip-path: polygon(0 0, 0 0, 0 100%, 100% 100%, 100% 0, 100% 0, 100% 100%, 0 100%); } }
+@keyframes scShut { to { scale: 1 0; } }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* what the observer would have faded is handed to the scroll. A small block is at rest once it is wholly on the
+       screen; a tall one, once it is well up it. */
+    :is(.stat, .chart-wrap, .feat, .feat-more, .paper-main, .paper-side).rv { opacity: 1; transform: none; }
+    /* the headings: up out of a slot; the section's number slides in ahead of them */
+    main > section:not(.hero) :is(h2.title, .paper-title) { animation: scSlot linear both; animation-timeline: view(); animation-range: cover 0% cover 32%; }
+    main > section:not(.hero) .kicker { animation: scKick linear both; animation-timeline: view(); animation-range: cover 0% cover 26%; }
+
+    @media (min-width: 721px) {
+      /* the opening rises away faster than the page, and goes dark */
+      .hero { view-timeline: --hero block; }
+      .hero-inner { animation: scLift linear both; animation-timeline: --hero; animation-range: exit 0% exit 90%; }
+      /* Try: the console comes up as one piece */
+      .console .panel { animation: scPop linear both; animation-timeline: view(); animation-range: cover 0% cover 30%; }
+      /* How: the steps come in from the left, the stage from the right */
+      .how-step { animation: scNudge linear both; animation-timeline: view(); animation-range: cover 0% cover 40%; }
+      /* Results: the four numbers come up one after another; the chart is drawn across */
+      .stat { animation: scPop linear both; animation-timeline: view(); animation-range: entry calc(var(--d, 0) * .1%) entry calc(70% + var(--d, 0) * .1%); }
+      .chart-wrap { animation: scWipe linear both; animation-timeline: view(); animation-range: cover 4% cover 40%; }
+      /* Features: each tips up into place */
+      .feat { animation: scTilt linear both; animation-timeline: view(); animation-range: entry calc(var(--d, 0) * .15%) entry calc(72% + var(--d, 0) * .15%); }
+      .feat-more { animation: scRise linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
+      /* Use: the words from the left, the code card from the right, its code printed line by line */
+      .use-grid > div:first-child > :not(.kicker, .title) { animation: scLeft linear both; animation-timeline: view(); animation-range: cover 0% cover 30%; }
+      .code-card { animation: scRight linear both; animation-timeline: view(); animation-range: cover 0% cover 30%; }
+      .code-card pre { animation: scPrint linear both; animation-timeline: view(); animation-range: cover 6% cover 42%; }
+      /* Paper: laid down like a sheet; what is in it comes from the side */
+      .paper-main { animation: scSheet linear both; animation-timeline: view(); animation-range: cover 0% cover 32%; }
+      .paper-side { animation: scRight linear both; animation-timeline: view(); animation-range: cover 4% cover 36%; }
+      /* the footer's columns rise one after another */
+      .foot-grid > div { animation: scRise linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+      .foot-grid > div:nth-child(2) { animation-range: entry 10% entry 80%; }
+      .foot-grid > div:nth-child(3) { animation-range: entry 20% entry 90%; }
+      .foot-grid > div:nth-child(4) { animation-range: entry 30% entry 100%; }
+    }
+
+    @media (max-width: 720px) {
+      /* the opening sinks back under the bar as the page comes up over it */
+      .hero { view-timeline: --hero block; }
+      .hero-inner { animation: scSink linear both; animation-timeline: --hero; animation-range: exit 10% exit 95%; }
+      /* Try: the tools are dealt in from the right; the map's card opens like sliding doors */
+      #toolTabs .tab { animation: scRight linear both; animation-timeline: view(); animation-range: entry 0% cover 24%; }
+      #toolTabs .tab:nth-child(2) { animation-range: entry 6% cover 27%; }
+      #toolTabs .tab:nth-child(3) { animation-range: entry 12% cover 30%; }
+      #toolTabs .tab:nth-child(4) { animation-range: entry 18% cover 33%; }
+      #toolTabs .tab:nth-child(5) { animation-range: entry 24% cover 36%; }
+      #toolTabs .tab:nth-child(6) { animation-range: entry 30% cover 39%; }
+      #toolTabs .tab:nth-child(7) { animation-range: entry 36% cover 42%; }
+      .map-card::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; background: var(--void); pointer-events: none; animation: scDoors linear both; animation-timeline: view(); animation-range: entry 30% cover 50%; }
+      /* How: the window onto the river opens from a slit, top and bottom drawing back */
+      .cover-win { position: relative; }
+      .cover-win::before, .cover-win::after { content: ""; position: absolute; left: 0; right: 0; height: calc(50% + 1px); background: var(--void); pointer-events: none; animation: scShut linear both; animation-timeline: view(); animation-range: entry 20% cover 46%; }
+      .cover-win::before { top: -1px; transform-origin: top; }
+      .cover-win::after { bottom: -1px; transform-origin: bottom; }
+      /* Results: the numbers come up as cards, and sink back as they go under the bar */
+      .stat { animation: scPop linear both, scSink linear both; animation-timeline: view(), view(); animation-range: entry 0% entry 100%, exit 20% exit 100%; }
+      .chart-wrap { animation: scRise linear both; animation-timeline: view(); animation-range: entry 0% cover 26%; }
+      /* Features: each is drawn in across the screen */
+      .feat { animation: scWipe linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
+      .feat-more { animation: scRise linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
+      /* Use: the command and the code print themselves line by line */
+      .install, .badges { animation: scRise linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
+      .code-card pre { animation: scPrint linear both; animation-timeline: view(); animation-range: entry 20% cover 45%; }
+      /* Paper: a sheet tipped down onto the table (on a phone it does not turn, so nothing reaches past the screen) */
+      .paper-main { transform-origin: 50% 100%; animation: scLay linear both; animation-timeline: view(); animation-range: entry 0% cover 30%; }
+      .paper-side { animation: scRise linear both; animation-timeline: view(); animation-range: entry 0% cover 30%; }
+      /* the footer's columns, one after another */
+      .foot-grid > div { animation: scRise linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
+    }
+  }
 }

@@ -1,14 +1,16 @@
-// The phone lens's Kyoto, as it is: every light is put down on the real city, drawn from the 国土地理院 map (地理院
+// The phone's Kyoto, as it is: every light is put down on the real city, drawn from the 国土地理院 map (地理院
 // ベクトルタイル): street lamps along the true centre-lines of the streets, brighter on the wider ones; window lights over
 // the real buildings, standing as tall as their kind (low town houses, mid-rise, high-rise); traffic both ways on the
 // avenues; light on the Kamo river. Nijo Castle, the palace grounds and the temples stay dark because nothing is built
-// there. Loaded only on a phone, when the lens comes near.
+// there. Loaded only on a phone, when the scene comes near.
 //
 // What comes back is four whole numbers a light (x and y in decimetres east and north of the city's middle, its height
-// in decimetres, and what it is), drawn by field.js as its fifth form, and the real addresses the lens shows.
+// in decimetres, and what it is), drawn by field.js as its fifth form; the real addresses the scene reads, each with the
+// stretch of street that is its town; and the places it names.
 
-// a light's kind (field.js reads the same numbers)
-export const LAMP = 0, WINDOW = 16, WATER = 32, TRAFFIC = 48;
+// a light's kind (field.js reads the same numbers). A beam light has no place of its own: it stands in the column of
+// light raised over the town an address names, wherever that is.
+export const LAMP = 0, WINDOW = 16, WATER = 32, TRAFFIC = 48, BEAM = 64;
 
 function rng(seed) {                                         // mulberry32: the same city on every load
   let a = seed >>> 0;
@@ -47,10 +49,10 @@ async function pixels(url) {
 
 // n lights; base: where data/ is; pause: a moment for the page between long pieces of work
 export async function buildKyoto(n, base, pause) {
-  const [data, ras] = await Promise.all([fetch(base + "kyoto.json").then((r) => r.json()), pixels(base + "kyoto.png")]);
+  const [data, ras] = await Promise.all([fetch(base + "kyoto.json?v=2").then((r) => r.json()), pixels(base + "kyoto.png")]);
   await pause();
   const [X0, X1, Y0, Y1] = data.box, cell = data.cell;
-  // the lights gather where the lens looks: the grid between Horikawa and the river, Gojo and Marutamachi
+  // the lights gather where the scene looks: the grid between Horikawa and the river, Gojo and Marutamachi
   const near = (x, y) => (Math.abs(x + 40) < 980 && y > -1350 && y < 1500 ? 1 : 0.3);
   // the streets: pieces of centre-line, weighted by their length and how wide the street is
   const RANK = [0.4, 1, 1.35, 1.8, 2.6], HALF = [1.2, 1.6, 3.5, 7, 13];
@@ -85,7 +87,9 @@ export async function buildKyoto(n, base, pause) {
     if (i % 24000 === 23999) await pause();
     const u = R();
     let x, y, z = 0, kind;
-    if (u < 0.45) {                                          // a street lamp
+    if (u < 0.008) {                                         // a beam light: placed by field.js
+      x = 0; y = 0; kind = BEAM;
+    } else if (u < 0.45) {                                   // a street lamp
       const j = pickRoad(R()), t = R(), rk = srk[j];
       const dx = sx1[j] - sx0[j], dy = sy1[j] - sy0[j], L = Math.hypot(dx, dy) || 1;
       // across the street: the wide ones are lit along both kerbs, the narrow ones down the middle
@@ -110,5 +114,5 @@ export async function buildKyoto(n, base, pause) {
     }
     out[4 * i] = Math.round(x * 10); out[4 * i + 1] = Math.round(y * 10); out[4 * i + 2] = Math.round(z * 10); out[4 * i + 3] = kind;
   }
-  return { pos: out, addr: data.addr, box: data.box };
+  return { pos: out, addr: data.addr, box: data.box, lm: data.lm || [] };
 }
