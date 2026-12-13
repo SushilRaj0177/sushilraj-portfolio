@@ -21,7 +21,7 @@ export const STRINGS = {
     "engine.pop.package": "Package", "engine.pop.python": "Python", "engine.pop.data": "Town data", "engine.pop.records": "Records", "engine.pop.time": "Start-up",
 
     "hero.eyebrow": "Japanese address engine",
-    "hero.title": "It answers only<br>when it’s <em>sure.</em>",
+    "hero.title": "Knowing when you <em>don’t</em> know where.",
     "hero.lede": "JADEN cleans up a Japanese address and checks its prefecture, municipality, town and 丁目 against official government data. If one place fits, it returns that place. If several fit, it lists them all.",
     "hero.lede.short": "JADEN cleans up a Japanese address and checks each part against official government data. If several places fit, it lists them all.",
     "hero.try": "Try it live", "hero.code": "Source on GitHub",
@@ -217,7 +217,7 @@ export const STRINGS = {
     "engine.pop.package": "パッケージ", "engine.pop.python": "Python", "engine.pop.data": "町字データ", "engine.pop.records": "件数", "engine.pop.time": "起動時間",
 
     "hero.eyebrow": "日本の住所エンジン",
-    "hero.title": "確かなときだけ、<br><em>答える</em>。",
+    "hero.title": "どこか<em>分からない</em>とき、<br>分からないと言える。",
     "hero.lede": "JADEN は、入力された日本の住所を整え、都道府県・市区町村・町字・丁目を国の公的データと照らし合わせます。当てはまる場所が一つならその場所を、複数あればそのすべてを示します。",
     "hero.lede.short": "日本の住所を整え、その一つひとつを国の公的データと照らし合わせます。当てはまる場所が複数あれば、すべてを示します。",
     "hero.try": "いま試す", "hero.code": "GitHub でソースを見る",
