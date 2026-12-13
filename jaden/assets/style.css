@@ -1394,7 +1394,7 @@ html[lang="ja"] .chip.chip-more { font-family: var(--font-jp); }
 .paper-figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 34px; margin: 16px 0 0; }
 .paper-figs div { min-width: 0; }
 .paper-figs dt { font: 500 clamp(22px, 2vw, 28px)/1.1 var(--font-display); letter-spacing: -.012em; color: var(--jade-100); white-space: nowrap; }
-html[lang="ja"] .paper-figs dt { font-family: var(--font-jp-display, var(--font-jp)); letter-spacing: 0; }
+html[lang="ja"] .paper-figs dt { font-family: var(--font-jp-display, var(--font-jp)); letter-spacing: 0; white-space: normal; word-break: keep-all; }   /* breaks only at its plain space: 22 件中 / 10 件 */
 .paper-figs dd { margin: 8px 0 0; font-size: 14px; line-height: 1.55; color: var(--fg-2); text-wrap: pretty; }
 .paper-side .sec-label + .cite { margin-top: 10px; }
 .paper-side .paper-figs + .sec-label { margin-top: 44px; }
@@ -1789,8 +1789,11 @@ html[lang="ja"] .paper .cite-copy { font-family: var(--font-jp); }
   html.field-hold :is(.maplabels, .callouts, .scenelabels, .hud) { visibility: hidden; }
 }
 
-/* the narrowest phones: the eyebrow keeps to one line (the version is in the footer) */
-@media (max-width: 380px) { .eyebrow .sep:has(+ #heroVersion), #heroVersion { display: none; } }
+/* the narrowest phones: the eyebrow keeps to one line (the version is in the footer); the paper's Japanese figures stay inside their columns */
+@media (max-width: 380px) {
+  .eyebrow .sep:has(+ #heroVersion), #heroVersion { display: none; }
+  html[lang="ja"] .paper-figs dt { font-size: 23px; }
+}
 
 @keyframes mq { to { transform: translateX(-50%); } }
 /* a map that does not move (a software renderer) or is not there: Kyoto is not held while the page scrolls on */

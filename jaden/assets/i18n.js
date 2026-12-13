@@ -21,7 +21,7 @@ export const STRINGS = {
     "engine.pop.package": "Package", "engine.pop.python": "Python", "engine.pop.data": "Town data", "engine.pop.records": "Records", "engine.pop.time": "Start-up",
 
     "hero.eyebrow": "Japanese address engine",
-    "hero.title": "Read and check Japanese <em>addresses.</em>",
+    "hero.title": "It answers only<br>when it’s <em>sure.</em>",
     "hero.lede": "JADEN cleans up a Japanese address and checks its prefecture, municipality, town and 丁目 against official government data. If one place fits, it returns that place. If several fit, it lists them all.",
     "hero.lede.short": "JADEN cleans up a Japanese address and checks each part against official government data. If several places fit, it lists them all.",
     "hero.try": "Try it live", "hero.code": "Source on GitHub",
@@ -217,7 +217,7 @@ export const STRINGS = {
     "engine.pop.package": "パッケージ", "engine.pop.python": "Python", "engine.pop.data": "町字データ", "engine.pop.records": "件数", "engine.pop.time": "起動時間",
 
     "hero.eyebrow": "日本の住所エンジン",
-    "hero.title": "日本の住所を読み取り、<br><em>確かめる</em>。",
+    "hero.title": "確かなときだけ、<br><em>答える</em>。",
     "hero.lede": "JADEN は、入力された日本の住所を整え、都道府県・市区町村・町字・丁目を国の公的データと照らし合わせます。当てはまる場所が一つならその場所を、複数あればそのすべてを示します。",
     "hero.lede.short": "日本の住所を整え、その一つひとつを国の公的データと照らし合わせます。当てはまる場所が複数あれば、すべてを示します。",
     "hero.try": "いま試す", "hero.code": "GitHub でソースを見る",
@@ -345,8 +345,8 @@ export const STRINGS = {
     "paper.meta": "Sushil Raj・2026 年 11 月・プレプリント（査読前）",
     "paper.abs": "手入力された日本の住所の約 20 件に 1 件は市区町村が書かれておらず、残った町名は多くの場所に存在します。論文では、市区町村の特定を「証拠がそろったときだけ答える」選択的予測として扱い、JADEN を 2 つの事前登録された盲検テストと、2 つの事前登録研究で検証しています（英語）。",
     "paper.read": "論文を読む（PDF・英語）", "paper.data": "プロトコルと結果",
-    "paper.f1.n": "22 件中 10 件", "paper.f1": "事前登録した仮説のうち成立したもの。22 件すべてを論文に載せています。",
-    "paper.f2.n": "580 万件", "paper.f2": "4 つの公開台帳のレコード。市区町村コードが自らの住所と矛盾しないかを照合",
+    "paper.f1.n": "22\u00a0件中 10\u00a0件", "paper.f1": "事前登録した仮説のうち成立したもの。22 件すべてを論文に載せています。",
+    "paper.f2.n": "580\u00a0万件", "paper.f2": "4 つの公開台帳のレコード。市区町村コードが自らの住所と矛盾しないかを照合",
     "paper.f3.n": "527,900", "paper.f3": "2 つの盲検テストの施設住所。どれも JADEN の開発中には使っていないデータ",
     "paper.f4.n": "9,878", "paper.f4": "今はない市区町村名で書かれた住所",
 
