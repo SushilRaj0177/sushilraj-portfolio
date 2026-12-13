@@ -977,9 +977,21 @@ button.sw[aria-pressed="true"]::after { content: ""; position: absolute; inset: 
   if (get('sr-grain') !== 'on') root.classList.add('grain-off');
   var p = get('sr-pal');
   root.dataset.palette = /^(sumi|indigo|ember|aurora|pixels)$/.test(p || '') ? p : 'indigo';
-  // Language: the visitor's own choice, or Japanese when the browser's first language is Japanese.
+  // Language: the visitor's own choice (the button, here or on a project's page, is kept for the whole site), or
+  // Japanese for a Japanese reader and English for everyone else. A Japanese reader is a browser whose first language
+  // is Japanese, or one set to Japan's time zone that lists Japanese among its languages (a Japanese visitor on a
+  // device set to English). The same test runs on /jaden/ and /sumi/.
+  function jaReader() {
+    var n = navigator, list = [];
+    try { if (n.languages && n.languages.length) list = [].slice.call(n.languages); } catch (e) {}
+    if (!list.length) list = [n.language || n.userLanguage || ''];
+    function ja(x) { return /^ja(?:[-_]|$)/i.test(String(x || '')); }
+    if (ja(list[0])) return true;
+    var tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+    return /^(Asia\/Tokyo|Japan)$/.test(tz) && list.some(ja);
+  }
   var l = get('sr-lang');
-  if (l !== 'en' && l !== 'ja') l = /^ja\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || '') ? 'ja' : 'en';
+  if (l !== 'en' && l !== 'ja') l = jaReader() ? 'ja' : 'en';
   root.dataset.lang = l; root.lang = l;
   if (l === 'ja') {
     // all of the Mincho, for Japanese running text (English pages only fetch the few characters they use)

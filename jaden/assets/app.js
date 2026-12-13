@@ -22,15 +22,8 @@ const store = {
 };
 
 // ------------------------------------------------------------------------------------------------ language
-let lang = (() => {
-  const pre = document.documentElement.dataset.lang;          // index.html worked it out before the page was drawn
-  if (pre === "ja" || pre === "en") return pre;
-  const q = new URLSearchParams(location.search).get("lang");
-  if (q === "ja" || q === "en") return q;
-  const saved = store.get("jaden.lang");
-  if (saved === "ja" || saved === "en") return saved;
-  return (navigator.languages || [navigator.language || "en"]).some((l) => /^ja\b/i.test(l)) ? "ja" : "en";
-})();
+// index.html works it out before the page is drawn (a link's ?lang, the visitor's choice, or whether they read Japanese)
+let lang = document.documentElement.dataset.lang === "ja" ? "ja" : "en";
 const has = (key) => key in STRINGS.en;
 const t = (key, vars) => format(STRINGS[lang][key] ?? STRINGS.en[key] ?? key, vars);
 const tl = (key, fallback, vars) => (has(key) ? t(key, vars) : fallback);   // a label, or the raw value when there is none
@@ -2013,7 +2006,7 @@ $("#codeCopy").addEventListener("click", (e) => {
 });
 $("#langBtn").addEventListener("click", () => {
   lang = lang === "ja" ? "en" : "ja";
-  store.set("jaden.lang", lang);
+  store.set("sr-lang", lang);                                 // the choice is the whole site's: the home page keeps it too
   applyLang();
   $("#hero-title").classList.add("in");
 });

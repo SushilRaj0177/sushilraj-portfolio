@@ -29,12 +29,23 @@
   var OPTIN = 'https://play.google.com/apps/testing/app.sumi';
   var MAIL = 'sushilraj0177@gmail.com';
 
-  // theme and language follow the main site's choices
+  // theme and language follow the main site's choices; with no choice made, Japanese for a Japanese reader (a browser
+  // whose first language is Japanese, or one set to Japan's time zone that lists Japanese among its languages) and
+  // English for everyone else, as on the home page
   (function () {
     function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function jaReader() {
+      var n = navigator, list = [];
+      try { if (n.languages && n.languages.length) list = [].slice.call(n.languages); } catch (e) {}
+      if (!list.length) list = [n.language || n.userLanguage || ''];
+      function ja(x) { return /^ja(?:[-_]|$)/i.test(String(x || '')); }
+      if (ja(list[0])) return true;
+      var tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+      return /^(Asia\/Tokyo|Japan)$/.test(tz) && list.some(ja);
+    }
     var r = document.documentElement, t = get('sr-theme'), l = get('sr-lang');
     if (t === 'dark' || t === 'light') r.dataset.theme = t;
-    r.lang = l === 'ja' || l === 'en' ? l : /^ja\b/i.test(navigator.language || '') ? 'ja' : 'en';
+    r.lang = l === 'ja' || l === 'en' ? l : jaReader() ? 'ja' : 'en';
   })();
 </script>
 <style>
