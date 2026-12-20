@@ -151,7 +151,7 @@ export const STRINGS = {
     "paper.read": "Read the paper (PDF)", "paper.data": "Protocols and results",
     "paper.f1.n": "10 of 22", "paper.f1": "pre-registered hypotheses held. The paper reports all 22.",
     "paper.f2.n": "5.8 million", "paper.f2": "records in four public registers, checked for codes that contradict their own address",
-    "paper.f3.n": "527,900", "paper.f3": "facility addresses in two blind tests, none of them seen while JADEN was built",
+    "paper.f3.n": "527,900", "paper.f3": "facility addresses in two blind tests, on held-out files, kept out of JADEN's development",
     "paper.f4.n": "9,878", "paper.f4": "addresses written with municipalities that no longer exist",
 
     "foot.made": "JADEN is made by <a href=\"https://sushilraj.dev\">Sushil Raj</a>.",
@@ -347,7 +347,7 @@ export const STRINGS = {
     "paper.read": "論文を読む（PDF・英語）", "paper.data": "プロトコルと結果",
     "paper.f1.n": "22\u00a0件中 10\u00a0件", "paper.f1": "事前登録した仮説のうち成立したもの。22 件すべてを論文に載せています。",
     "paper.f2.n": "580\u00a0万件", "paper.f2": "4 つの公開台帳のレコード。市区町村コードが自らの住所と矛盾しないかを照合",
-    "paper.f3.n": "527,900", "paper.f3": "2 つの盲検テストの施設住所。どれも JADEN の開発中には使っていないデータ",
+    "paper.f3.n": "527,900", "paper.f3": "2 つの盲検テストの施設住所。開発から切り離したデータで検証",
     "paper.f4.n": "9,878", "paper.f4": "今はない市区町村名で書かれた住所",
 
     "foot.made": "JADEN は <a href=\"https://sushilraj.dev\">Sushil Raj</a> が開発しています。",
